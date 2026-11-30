@@ -61,6 +61,231 @@
     return { diets, allergens, dislikes };
   }
 
+  function ingName(id) {
+    return (DB[id]?.name || id).split(' (')[0].toLowerCase();
+  }
+
+  function joinNames(ids) {
+    const names = [...new Set(ids.map(ingName))];
+    if (names.length <= 1) return names[0] || '';
+    return names.slice(0, -1).join(', ') + ' и ' + names[names.length - 1];
+  }
+
+  function buildRealSteps(name, meal, time, apps, ings) {
+    const low = name.toLowerCase();
+    const ids = ings.map(([id]) => id);
+    const has = id => ids.includes(id);
+    const hasPrefix = pref => ids.some(i => i.startsWith(pref));
+    const appSet = new Set(apps || []);
+
+    const meats = ids.filter(i => ['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(i));
+    const fishes = ids.filter(i => ['salmon', 'pollock', 'shrimp', 'mackerel'].includes(i));
+    const grains = ids.filter(i => ['rice', 'buckwheat', 'bulgur', 'quinoa'].includes(i));
+    const pastas = ids.filter(i => ['pasta', 'gf_pasta'].includes(i));
+    const potatoes = ids.filter(i => ['potato', 'sweet_potato'].includes(i));
+    const cookVeg = ids.filter(i => ['onion', 'carrot', 'bell_pepper', 'broccoli', 'zucchini', 'eggplant', 'mushrooms', 'cabbage', 'green_beans', 'beet', 'spinach'].includes(i));
+    const freshVeg = ids.filter(i => ['tomato', 'cucumber', 'avocado', 'greens'].includes(i));
+    const cheeses = ids.filter(i => i.startsWith('cheese') || ['feta', 'mozzarella', 'cream_cheese'].includes(i));
+    const dairySauces = ids.filter(i => i.startsWith('greek_yogurt') || i.startsWith('sour_cream') || i === 'cream');
+    const canned = ids.filter(i => ['beans', 'chickpeas', 'corn_can', 'olives', 'tuna_can'].includes(i));
+    const fruits = ids.filter(i => ['banana', 'apple', 'berries', 'orange'].includes(i));
+    const toppers = ids.filter(i => ['nuts', 'seeds', 'sesame', 'honey', 'peanut_butter', 'dark_choc', 'chia'].includes(i));
+
+    const steps = [];
+
+    // 1. Смузи / коктейли
+    if (low.includes('смузи') || low.includes('коктейл')) {
+      steps.push(`Очисти и нарежь крупно ${joinNames(fruits.length ? fruits : ids.slice(0, 2))}.`);
+      steps.push(`Сложи все ингредиенты (${joinNames(ids)}) в чашу блендера и взбей 40–60 секунд до однородной кремовой текстуры.`);
+      steps.push('Перелей в бокал или боул, при желании посыпь семечками/овсянкой и сразу подавай.');
+      return steps;
+    }
+
+    // 2. Чиа-пудинг / быстрые творожные/йогуртовые боулы и перекусы без готовки
+    if (appSet.has('none') && !appSet.has('stove') && !appSet.has('oven') && !appSet.has('microwave') && !appSet.has('airfryer')) {
+      if (low.includes('чиа')) {
+        steps.push(`Смешай семена чиа с основой (${joinNames(ids.filter(i => i.includes('milk') || i.includes('yogurt') || i === 'kefir' || i.startsWith('cottage')))}), тщательно перемешай и оставь набухать на 15–20 мин (или на ночь в холодильнике).`);
+        steps.push(`Нарежь ${joinNames(fruits.length ? fruits : ['berries'])}, выложи сверху${toppers.length ? ` и добавь ${joinNames(toppers)}` : ''}.`);
+        return steps;
+      }
+      if (low.includes('ролл') || low.includes('лаваш') || low.includes('сэндвич') || low.includes('тост')) {
+        const base = has('lavash') ? 'тонкий лаваш' : (has('bread') ? 'ломтики цельнозернового хлеба' : 'хлебцы');
+        steps.push(`Подготовь начинку: нарежь ${joinNames([...freshVeg, ...fishes, ...meats, ...cheeses].slice(0, 4))}${has('tuna_can') ? ', слей жидкость с тунца и разомни вилкой' : ''}.`);
+        steps.push(`Смажь ${base} ${dairySauces.length ? joinNames(dairySauces) : (has('cream_cheese') ? 'творожным сыром' : 'соусом')}, выложи начинку и аккуратно сверни рулетом или собери сэндвич.`);
+        steps.push('Разрежь пополам по диагонали и сразу подавай.');
+        return steps;
+      }
+      if (low.includes('салат')) {
+        steps.push(`Промой и нарежь удобными кусочками ${joinNames([...freshVeg, ...cookVeg, ...cheeses, ...canned])}.`);
+        steps.push(`Переложи всё в глубокую миску, заправь ${has('olive_oil') ? 'оливковым маслом' : (dairySauces.length ? joinNames(dairySauces) : 'лимонным соком')}, посоли, поперчи и аккуратно перемешай.`);
+        return steps;
+      }
+      steps.push(`Подготовь продукты: нарежь ${joinNames([...fruits, ...freshVeg, ...cookVeg, ...cheeses].filter(Boolean)) || 'основные ингредиенты'} удобными кусочками.`);
+      steps.push(`Выложи в тарелку или пиалу ${joinNames(ids.filter(i => !fruits.includes(i) && !toppers.includes(i)).slice(0, 3)) || 'основу'}, добавь ${joinNames([...fruits, ...toppers].slice(0, 3)) || 'дополнения'} и подавай.`);
+      return steps;
+    }
+
+    // 3. Овсяноблин / панкейки / оладьи / сырники / вафли / ленивые вареники
+    if (low.includes('овсяноблин') || low.includes('панкейк') || low.includes('оладь') || low.includes('сырник') || low.includes('вареник') || low.includes('вафл')) {
+      if (low.includes('вареник')) {
+        steps.push('Разомни творог с яйцом и мукой до мягкого однородного теста, скатай колбаску и нарежь небольшими кусочками.');
+        steps.push('Опусти вареники в кипящую слегка подсоленную воду и вари 2–3 мин после всплытия.');
+        steps.push(`Достань шумовкой и подавай тёплыми с ${joinNames([...dairySauces, ...fruits, ...toppers]) || 'йогуртом'}.`);
+        return steps;
+      }
+      if (low.includes('сырник')) {
+        steps.push(`Смешай творог, яйцо и ${has('rice_flour') ? 'рисовую муку' : 'муку'}${has('carrot') ? ' с тёртой морковью и яблоком' : ''}${has('greens') ? ' с рубленой зеленью и сыром' : ''}, сформируй аккуратные шайбы.`);
+        steps.push(appSet.has('oven') && !appSet.has('stove')
+          ? 'Выложи сырники на пергамент и запекай при 180 °C 18–20 мин до золотистого цвета.'
+          : 'Обжарь сырники на антипригарной сковороде под крышкой по 3–4 мин с каждой стороны на умеренном огне.');
+        steps.push(`Подавай горячими${dairySauces.length || fruits.length ? ` с ${joinNames([...dairySauces, ...fruits])}` : ''}.`);
+        return steps;
+      }
+      if (low.includes('овсяноблин')) {
+        steps.push('Взбей вилкой яйца с овсяными хлопьями (и молоком, если есть), дай постоять 3 минуты.');
+        steps.push('Вылей массу на разогретую антипригарную сковороду, накрой крышкой и жарь 3–4 мин на среднем огне, затем переверни на 1–2 мин.');
+        steps.push(`Выложи на одну половину блина начинку (${joinNames(ids.filter(i => !['oats', 'eggs', 'milk', 'milk_05'].includes(i)))}), сложи пополам и подавай.`);
+        return steps;
+      }
+      steps.push(`Смешай в миске ${joinNames(ids.filter(i => ['eggs', 'oats', 'flour', 'rice_flour', 'kefir', 'banana', 'apple', 'zucchini', 'tofu'].includes(i)))} до густого однородного теста.`);
+      steps.push('Выкладывай ложкой на разогретую антипригарную сковороду (или в вафельницу) и готовь по 2–3 мин с каждой стороны до румяности.');
+      steps.push(`Подавай тёплыми${dairySauces.length || fruits.length ? ` с ${joinNames([...dairySauces, ...fruits])}` : ''}.`);
+      return steps;
+    }
+
+    // 4. Каши (овсянка, рисовая, гречневая) и брауни/кекс в кружке
+    if (low.includes('в кружке') || low.includes('в микроволновке')) {
+      steps.push(`Смешай все ингредиенты (${joinNames(ids)}) прямо в глубокой кружке или форме для микроволновки до однородности.`);
+      steps.push(`Готовь в микроволновке на максимальной мощности (800 Вт) ${low.includes('запеканк') ? '4–5 мин' : '2.5–3 мин'} до подъёма и плотной текстуры.`);
+      steps.push('Дай остыть 1–2 минуты и подавай прямо в кружке или переложив на тарелку.');
+      return steps;
+    }
+    if (low.includes('каша') || low.includes('овсянка')) {
+      const grain = has('oats') ? 'овсяные хлопья' : (has('rice') ? 'промытый рис' : 'гречку');
+      const liq = has('coconut_milk') ? 'кокосовым молоком и водой' : (hasPrefix('milk') ? 'молоком' : 'водой');
+      steps.push(`Залей ${grain} ${liq} (пропорция 1:2.5), доведи до кипения и вари на слабом огне ${has('oats') ? '5–7 мин' : '15–18 мин'} до мягкости.`);
+      if (has('eggs') || has('mushrooms')) {
+        steps.push(`Отдельно приготовь ${joinNames(ids.filter(i => ['eggs', 'mushrooms', 'tomato'].includes(i)))} на сковороде 4–5 мин.`);
+      }
+      steps.push(`Выложи кашу в глубокую тарелку, добавь сверху ${joinNames(ids.filter(i => !['oats', 'rice', 'buckwheat', 'milk', 'milk_05', 'plant_milk', 'coconut_milk'].includes(i))) || 'топпинги'} и подавай горячей.`);
+      return steps;
+    }
+
+    // 5. Омлеты, шакшука, яичница, скрэмбл, фриттата, пашот
+    if (low.includes('омлет') || low.includes('яичниц') || low.includes('скрэмбл') || low.includes('шакшук') || low.includes('фриттат') || low.includes('пашот') || low.includes('яйца в перце')) {
+      if (low.includes('пашот')) {
+        if (grains.length) steps.push(`Отвари ${joinNames(grains)} в подсоленной воде 12–15 мин до готовности.`);
+        steps.push('Доведи в сотейнике воду до лёгкого кипения, сделай воронку ложкой и аккуратно опусти яйца; вари 3 мин до жидкого желтка.');
+        steps.push(`Выложи яйца на основу (${joinNames(ids.filter(i => i !== 'eggs'))}), посыпь специями и подавай.`);
+        return steps;
+      }
+      if (cookVeg.length || meats.length || fishes.length) {
+        steps.push(`Нарежь ${joinNames([...cookVeg, ...meats, ...fishes])} и быстро обжарь на разогретой сковороде 4–6 мин до мягкости.`);
+      }
+      steps.push(low.includes('скрэмбл')
+        ? 'Влей слегка взбитые яйца на умеренный огонь и постоянно помешивай лопаткой 2–3 мин до нежных мягких хлопьев.'
+        : (low.includes('шакшук') || low.includes('яичниц') || low.includes('яйца в перце')
+          ? 'Аккуратно вбей яйца на сковороду, накрой крышкой и готовь 4–5 мин до схватывания белка.'
+          : `Взбей яйца со щепоткой соли${hasPrefix('milk') ? ' и молоком' : ''}, вылей на сковороду${cheeses.length ? `, посыпь ${joinNames(cheeses)}` : ''} и готовь под крышкой 5–7 мин.`));
+      steps.push(`Подавай сразу${freshVeg.length || has('bread') || has('crispbread') ? ` с ${joinNames([...freshVeg, ...(has('bread') ? ['bread'] : []), ...(has('crispbread') ? ['crispbread'] : [])])}` : ', посыпав зеленью'}.`);
+      return steps;
+    }
+
+    // 6. Супы, борщи, щи, харчо, похлёбки
+    if (low.includes('суп') || low.includes('борщ') || low.includes('щи ') || low.includes('свекольник') || low.includes('харчо') || low.includes('похлёбк')) {
+      if (meats.length || fishes.length) {
+        steps.push(`Нарежь ${joinNames([...meats, ...fishes])} кусочками, залей водой (400–500 мл на порцию), доведи до кипения, сними пену и вари 10–12 мин.`);
+      } else {
+        steps.push('Вскипяти в кастрюле воду (400–500 мл на порцию) и слегка посоли.');
+      }
+      steps.push(`Нарежь ${joinNames([...potatoes, ...cookVeg, ...grains, ...(has('lentils') ? ['lentils'] : [])]) || 'овощи'} и отправь в кастрюлю; вари на среднем огне 12–15 мин до мягкости.`);
+      if (low.includes('пюре') || low.includes('крем-суп')) {
+        steps.push(`Пробей суп погружным блендером до бархатной текстуры${dairySauces.length || cheeses.length ? `, вмешай ${joinNames([...dairySauces, ...cheeses])}` : ''} и прогрей 2 мин.`);
+      } else {
+        steps.push(`Добавь ${joinNames([...canned, ...(has('tomato_paste') ? ['tomato_paste'] : []), ...(has('garlic') ? ['garlic'] : [])]) || 'специи и зелень'}, провари ещё 4–5 мин и дай настояться.`);
+      }
+      steps.push(`Подавай горячим${dairySauces.length || has('bread') ? ` с ${joinNames([...dairySauces, ...(has('bread') ? ['bread'] : [])])}` : ''}.`);
+      return steps;
+    }
+
+    // 7. Паста и лапша вок
+    if (pastas.length) {
+      steps.push(`Отвари ${joinNames(pastas)} в кипящей подсоленной воде ${has('gf_pasta') ? '5–7 мин' : '8–10 мин'} до состояния al dente, сохранив пару ложек воды от варки.`);
+      steps.push(`На разогретой сковороде обжарь ${joinNames([...meats, ...fishes, ...(has('tofu') ? ['tofu'] : []), ...cookVeg])} 6–8 мин до готовности.`);
+      steps.push(`Соедини пасту с начинкой прямо в сковороде, добавь ${joinNames([...dairySauces, ...cheeses, ...(has('tomato_paste') ? ['tomato_paste'] : []), ...(has('soy_sauce') ? ['soy_sauce'] : []), ...(has('peanut_butter') ? ['peanut_butter'] : []), ...(has('sun_dried_tomato') ? ['sun_dried_tomato'] : []), ...canned]) || 'соус и специи'}, прогрей 1–2 мин и подавай.`);
+      return steps;
+    }
+
+    // 8. Шаурма, кесадилья, пицца на лаваше, гибаница, сэндвич-гриль, горячие бутерброды
+    if (has('lavash') || low.includes('сэндвич') || low.includes('бутерброд') || low.includes('тост')) {
+      if (meats.length || fishes.length || cookVeg.length) {
+        steps.push(`Нарежь ${joinNames([...meats, ...fishes, ...cookVeg])} и быстро обжарь или запеки 7–9 мин до готовности.`);
+      }
+      if (low.includes('гибаниц')) {
+        steps.push('Смешай творог, фету, яйца и йогурт, переслои с кусочками лаваша в форме и запекай при 180 °C 15–18 мин до румяной корочки.');
+      } else {
+        steps.push(`Выложи начинку (${joinNames(ids.filter(i => i !== 'lavash' && i !== 'bread'))}) на ${has('lavash') ? 'лаваш' : 'хлеб'}, ${has('lavash') ? 'сверни плотным роллом или треугольником' : 'собери бутерброд'}.`);
+        steps.push(appSet.has('airfryer') || appSet.has('oven')
+          ? 'Подрумянь в аэрогриле или духовке 5–7 мин при 190 °C до хрустящей корочки и расплавленного сыра.'
+          : 'Подрумянь на сухой сковороде-гриль по 2 мин с каждой стороны и сразу подавай.');
+      }
+      return steps;
+    }
+
+    // 9. Котлеты, плескавица, тефтели, голубцы, фаршированные овощи
+    if (low.includes('котлет') || low.includes('плескавиц') || low.includes('тефтел') || low.includes('голубц') || low.includes('фарширован') || low.includes('лодочк')) {
+      if (grains.length) steps.push(`Отвари ${joinNames(grains)} в подсоленной воде 15 мин до готовности.`);
+      if (potatoes.length) steps.push(`Нарежь ${joinNames(potatoes)} и ${low.includes('пюре') ? 'отвари 15–18 мин, затем разомни в пюре с тёплым молоком' : 'запеки дольками при 200 °C 20–25 мин'}.`);
+      steps.push(`Смешай основу (${joinNames([...meats, ...fishes, ...(has('lentils') ? ['lentils'] : []), ...(has('onion') ? ['onion'] : []), ...(has('eggs') ? ['eggs'] : [])])}) со специями${low.includes('лодочк') || low.includes('фарширован') ? ` и начини подготовленные ${joinNames(cookVeg.slice(0, 2))}` : ' и сформируй плоские котлеты / тефтели'}.`);
+      steps.push(appSet.has('oven') || appSet.has('airfryer')
+        ? `Запекай при 190 °C 20–25 мин${cheeses.length ? `, за 5 мин до конца посыпав ${joinNames(cheeses)}` : ''}.`
+        : `Готовь на сковороде ${has('tomato_paste') ? 'в томатном соусе под крышкой 15–18 мин' : 'по 4–5 мин с каждой стороны под крышкой до готовности'}.`);
+      steps.push(`Подавай горячим${freshVeg.length || dairySauces.length ? ` (дополни: ${joinNames([...freshVeg, ...dairySauces])})` : ''}.`);
+      return steps;
+    }
+
+    // 10. Запеканки и запечённые блюда в духовке / аэрогриле
+    if (low.includes('запеканк') || low.includes('рататуй') || low.includes('запечённ') || low.includes('аэрогриле') || low.includes('в фольге') || low.includes('в духовке')) {
+      if (grains.length) steps.push(`Отвари ${joinNames(grains)} 14–16 мин в подсоленной воде.`);
+      steps.push(`Нарежь ${joinNames([...meats, ...fishes, ...potatoes, ...cookVeg, ...(has('tofu') ? ['tofu'] : [])])} порционными кусочками, посоли, добавь специи${has('olive_oil') ? ' и слегка сбрызгни маслом' : ''}.`);
+      steps.push(appSet.has('airfryer')
+        ? `Выложи в корзину аэрогриля и готовь при 190 °C ${Math.max(12, time - 6)} мин, один раз перевернув в середине.`
+        : `Выложи в форму (или фольгу)${has('eggs') ? ', залей яично-молочной смесью' : ''}${cheeses.length ? `, сверху добавь: ${joinNames(cheeses)}` : ''} и запекай в духовке при 190 °C ${Math.max(15, time - 8)} мин до румяности.`);
+      steps.push(`Подавай тёплым${freshVeg.length || dairySauces.length ? ` (дополни: ${joinNames([...freshVeg, ...dairySauces])})` : ''}.`);
+      return steps;
+    }
+
+    // 11. Салаты и боулы с готовкой белка/гарнира
+    if (low.includes('салат') || low.includes('боул') || low.includes('поке')) {
+      if (grains.length || potatoes.length) {
+        steps.push(`Отвари ${joinNames([...grains, ...potatoes])} до готовности (15–18 мин) и слегка остуди.`);
+      }
+      if (meats.length || fishes.length || has('eggs')) {
+        steps.push(`Приготовь ${joinNames([...meats, ...fishes, ...(has('eggs') ? ['eggs'] : [])])}: ${has('eggs') && !meats.length && !fishes.length ? 'свари яйца вкрутую (8 мин) и очисти' : 'обжарь на сковороде-гриль или запеки 7–10 мин до румяности, затем нарежь ломтиками'}.`);
+      }
+      steps.push(`Подготовь и выложи в глубокую тарелку: ${joinNames([...freshVeg, ...cookVeg, ...cheeses, ...canned]) || 'овощи'}. Добавь заправку (${dairySauces.length ? joinNames(dairySauces) : (has('soy_sauce') ? 'соевый соус' : 'оливковое масло и сок лимона')}) и подавай.`);
+      return steps;
+    }
+
+    // 12. Плов, рагу, карри, стирфрай, терияки, тушёное и горячее на сковороде/пару
+    if (grains.length) {
+      steps.push(`Промой ${joinNames(grains)} и отвари в подсоленной воде ${has('quinoa') || has('bulgur') ? '13–15 мин' : '15–18 мин'} до рассыпчатости${low.includes('плов') ? ' (или готовь прямо вместе с мясом и овощами под крышкой)' : ''}.`);
+    }
+    if (potatoes.length) {
+      steps.push(`Очисти и нарежь ${joinNames(potatoes)} кубиками, готовь в кастрюле или сковороде 15–18 мин до мягкости.`);
+    }
+    if (meats.length || fishes.length || has('tofu')) {
+      steps.push(appSet.has('steamer')
+        ? `Выложи ${joinNames([...meats, ...fishes, ...cookVeg])} в пароварку, посоли, сбрызгни лимоном и готовь на пару 15–18 мин.`
+        : `Нарежь ${joinNames([...meats, ...fishes, ...(has('tofu') ? ['tofu'] : [])])} кусочками и обжарь на разогретой сковороде 6–8 мин до румяной корочки.`);
+    }
+    if (cookVeg.length || canned.length || has('lentils')) {
+      steps.push(`Добавь ${joinNames([...cookVeg, ...canned, ...(has('lentils') ? ['lentils'] : [])])}${has('soy_sauce') || has('coconut_milk') || has('tomato_paste') || dairySauces.length ? ` и соус (${joinNames([...dairySauces, ...(has('soy_sauce') ? ['soy_sauce'] : []), ...(has('coconut_milk') ? ['coconut_milk'] : []), ...(has('tomato_paste') ? ['tomato_paste'] : []), ...(has('mustard') ? ['mustard'] : []), ...(has('honey') ? ['honey'] : [])])})` : ''}, потуши под крышкой 7–10 мин на умеренном огне.`);
+    }
+    steps.push(`Выложи на тарелку${grains.length ? ` вместе с ${joinNames(grains)}` : ''}${freshVeg.length || toppers.length ? `, дополни ${joinNames([...freshVeg, ...toppers])}` : ''} и подавай горячим.`);
+    return steps;
+  }
+
   function buildRecipe(meal, idx, def) {
     const [name, time, tasteGroup, apps, ings, steps] = def;
     const macros = calcMacros(ings);
@@ -80,11 +305,7 @@
       tasteGroup,
       ...macros,
       ingredients: ings.map(([id, qty]) => ({ id, qty })),
-      steps: steps || [
-        'Подготовь и нарежь все ингредиенты по списку.',
-        'Приготовь основу выбранным способом (плита, духовка или аэрогриль) до готовности.',
-        'Собери блюдо, добавь зелень или специи по вкусу и подавай.',
-      ],
+      steps: steps || buildRealSteps(name, meal, time, apps, ings),
     };
   }
 
