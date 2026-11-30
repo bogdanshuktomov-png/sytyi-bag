@@ -32,6 +32,7 @@ window.GeoStores = (() => {
     aman_rs: ['aman', 'аман'],
     mercator_rs: ['mercator', 'меркатор'],
     svetofor_rs: ['svetofor', 'светофор', 'mere'],
+    sunce_rs: ['sunce', 'сунце'],
     wolt_rs: ['wolt'],
     glovo_rs: ['glovo'],
   };
@@ -199,6 +200,7 @@ window.GeoStores = (() => {
         result.aroma_rs = { available: true, reason: 'в городе', distance: null };
         result.aman_rs = { available: true, reason: 'в городе', distance: null };
         result.mercator_rs = { available: true, reason: 'в городе', distance: null };
+        result.sunce_rs = { available: true, reason: 'в городе', distance: null };
       }
       if (hasWolt) {
         result.wolt_rs = { available: true, reason: 'доставка 20–35 мин', distance: null };

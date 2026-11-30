@@ -36,7 +36,8 @@ window.STORES_DATA = [
   { id: 'aroma_rs', country: 'rs', name: 'Aroma', short: 'AR', color: '#2B8A3E', bg: '#EAF6EC', multiplier: 1.08, tier: 'У дома', delivery: false },
   { id: 'aman_rs', country: 'rs', name: 'Aman', short: 'AM', color: '#1E40AF', bg: '#E8EEFC', multiplier: 0.97, tier: 'У дома', delivery: false },
   { id: 'mercator_rs', country: 'rs', name: 'Mercator', short: 'MC', color: '#004E9E', bg: '#E7F0FA', multiplier: 1.12, tier: 'Гипермаркет', delivery: true },
-  { id: 'svetofor_rs', country: 'rs', name: 'Svetofor', short: 'SV', color: '#C92A2A', bg: '#FDECEC', multiplier: 0.80, tier: 'Жёсткий дискаунтер', delivery: false },
+  { id: 'svetofor_rs', country: 'rs', name: 'Svetofor (Mere)', short: 'SV', color: '#C92A2A', bg: '#FDECEC', multiplier: 0.80, tier: 'Жёсткий дискаунтер', delivery: false },
+  { id: 'sunce_rs', country: 'rs', name: 'Sunce', short: 'SN', color: '#F59E0B', bg: '#FEF3C7', multiplier: 0.99, tier: 'Супермаркет / у дома', delivery: false },
   { id: 'wolt_rs', country: 'rs', name: 'Wolt Market', short: 'W', color: '#009DE0', bg: '#E5F6FD', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
   { id: 'glovo_rs', country: 'rs', name: 'Glovo Market', short: 'GL', color: '#FFC244', bg: '#FFF7E0', multiplier: 1.25, tier: 'Экспресс-доставка', delivery: true },
 ];
