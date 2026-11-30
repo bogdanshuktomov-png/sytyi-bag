@@ -128,6 +128,7 @@ window.Visuals = (() => {
     if (text.includes('чиа')) return 'chia_pudding.jpg';
     if (text.includes('смузи')) return 'smoothie_bowl.jpg';
     if (text.includes('брауни') || text.includes('мусс') || text.includes('шоколад')) return 'mug_brownie.jpg';
+    if (text.includes('суп') || text.includes('борщ') || text.includes('щи ') || text.includes('харчо') || text.includes('карри')) return 'lunch_soup.jpg';
     if (text.includes('сырник') || text.includes('панкейк') || text.includes('блин') || text.includes('запеканк')) return 'breakfast_syrniki.jpg';
     if (text.includes('омлет') || text.includes('шакшук') || text.includes('яичниц') || text.includes('пашот') || text.includes('чылбыр') || text.includes('тост') || text.includes('панини')) return 'breakfast_eggs.jpg';
     if (text.includes('овсян') || text.includes('каша')) return 'breakfast_oats.jpg';
@@ -136,12 +137,11 @@ window.Visuals = (() => {
     if (text.includes('батат') || text.includes('картофел')) return 'sweet_potato_bake.jpg';
     if (text.includes('кабач')) return 'zucchini_boats.jpg';
     if (text.includes('тофу')) return 'tofu_mushrooms.jpg';
-    if (text.includes('лапш') || text.includes('вок') || text.includes('терияки') || text.includes('swicy')) return 'asian_noodles_wok.jpg';
-    if (text.includes('паст') || text.includes('болоньезе') || text.includes('карбонар') || text.includes('макарон')) return 'lunch_pasta.jpg';
-    if (text.includes('суп') || text.includes('борщ') || text.includes('карри')) return 'lunch_soup.jpg';
-    if (text.includes('нут') || text.includes('фасол') || text.includes('bean')) return 'bean_chickpea_bowl.jpg';
+    if (text.includes('лапш') || /(^|[^а-яa-z])вок([^а-яa-z]|$)/.test(text) || text.includes('терияки') || text.includes('swicy')) return 'asian_noodles_wok.jpg';
+    if ((!text.includes('арахисов') && text.includes('паст')) || text.includes('болоньезе') || text.includes('карбонар') || text.includes('макарон')) return 'lunch_pasta.jpg';
     if (text.includes('лосос') || text.includes('сёмг') || text.includes('минтай') || text.includes('скумбр') || text.includes('поке')) return 'lunch_fish.jpg';
     if (text.includes('салат') || text.includes('боул') || text.includes('кревет')) return 'dinner_salad.jpg';
+    if (text.includes('нут') || text.includes('фасол') || text.includes('bean')) return 'bean_chickpea_bowl.jpg';
     if (recipe.meal === 'snack') return 'snack_fresh.jpg';
     if (recipe.meal === 'breakfast') return 'breakfast_oats.jpg';
     if (recipe.meal === 'dinner') return 'dinner_salad.jpg';
