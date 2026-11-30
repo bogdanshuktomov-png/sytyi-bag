@@ -343,13 +343,74 @@ window.RationEngine = (() => {
     return pool;
   }
 
-  // Оценка рецепта с учётом вкусов, бюджета, акций недели и «что в холодильнике»
+  const TASTE_CATEGORIES = [
+    { id: 'eggs', label: 'Яйца и тосты', emoji: '🍳', photo: 'breakfast_eggs.jpg' },
+    { id: 'cottage', label: 'Творожное', emoji: '🥣', photo: 'breakfast_syrniki.jpg' },
+    { id: 'porridge', label: 'Каши и крупы', emoji: '🌾', photo: 'breakfast_oats.jpg' },
+    { id: 'sweet', label: 'Сладкие ПП', emoji: '🍰', photo: 'chia_pudding.jpg' },
+    { id: 'soups', label: 'Супы', emoji: '🍲', photo: 'lunch_soup.jpg' },
+    { id: 'pasta', label: 'Паста и Италия', emoji: '🍝', photo: 'lunch_pasta.jpg' },
+    { id: 'asian', label: 'Азия и вок', emoji: '🍜', photo: 'asian_noodles_wok.jpg' },
+    { id: 'streetfood', label: 'Стритфуд ПП', emoji: '🌯', photo: 'streetfood_shawarma.jpg' },
+    { id: 'classic', label: 'Домашняя классика', emoji: '🍖', photo: 'cutlets_puree.jpg' },
+    { id: 'fish', label: 'Рыба и морепродукты', emoji: '🐟', photo: 'lunch_fish.jpg' },
+    { id: 'bowls', label: 'Салаты и боулы', emoji: '🥗', photo: 'dinner_salad.jpg' },
+    { id: 'balkan', label: 'Балканская кухня', emoji: '🇷🇸', photo: 'burger_taco.jpg' },
+  ];
+
+  function getRecipeTasteCategories(recipe) {
+    if (!recipe) return [];
+    const text = `${recipe.name || ''} ${recipe.tasteGroup || ''}`.toLowerCase();
+    const ingIds = new Set((recipe.ingredients || []).map(i => i.id));
+    const cats = [];
+
+    if (text.includes('балкан') || text.includes('серби') || text.includes('плескавиц') || text.includes('шопск') || text.includes('мучкалиц') || text.includes('пасул') || text.includes('гибаниц')) cats.push('balkan');
+    if (text.includes('суп') || text.includes('борщ') || text.includes('щи ') || text.includes('свекольн') || text.includes('харчо') || text.includes('похлёбк')) cats.push('soups');
+    if (text.includes('паст') || text.includes('макарон') || text.includes('карбонар') || text.includes('болоньез') || text.includes('итал') || ingIds.has('pasta')) cats.push('pasta');
+    if (text.includes('азиат') || text.includes('вок') || text.includes('терияки') || text.includes('swicy') || text.includes('карри') || text.includes('стирфрай') || text.includes('лапш')) cats.push('asian');
+    if (text.includes('стритфуд') || text.includes('шаурм') || text.includes('бургер') || text.includes('тако') || text.includes('пицц') || text.includes('кесадиль') || text.includes('чебурек') || text.includes('ролл') || text.includes('сэндвич')) cats.push('streetfood');
+    if (text.includes('рыб') || text.includes('морепродукт') || ingIds.has('salmon') || ingIds.has('pollock') || ingIds.has('tuna_can') || ingIds.has('shrimp') || ingIds.has('mackerel')) cats.push('fish');
+    if (text.includes('творож') || text.includes('сырник') || text.includes('вареник') || ingIds.has('cottage_cheese') || ingIds.has('cottage_cheese_05') || ingIds.has('cottage_cheese_9')) cats.push('cottage');
+    if (text.includes('яйц') || text.includes('омлет') || text.includes('скрэмбл') || text.includes('шакшук') || text.includes('яичниц') || text.includes('тост') || text.includes('фриттат')) cats.push('eggs');
+    if (text.includes('каш') || text.includes('овсян') || text.includes('гречк') || text.includes('булгур')) cats.push('porridge');
+    if (text.includes('сладк') || text.includes('панкейк') || text.includes('брауни') || text.includes('мусс') || text.includes('десерт') || text.includes('кекс') || text.includes('пудинг') || text.includes('смузи')) cats.push('sweet');
+    if (text.includes('салат') || text.includes('боул') || text.includes('поке')) cats.push('bowls');
+    if (cats.length === 0 || text.includes('домашн') || text.includes('классик') || text.includes('котлет') || text.includes('плов') || text.includes('тефтел') || text.includes('голубц') || text.includes('рагу') || text.includes('запеканк')) cats.push('classic');
+
+    return cats;
+  }
+
+  // Оценка рецепта с учётом умной вкусовой карты, дообучения, бюджета, акций и холодильника
   function scoreRecipe(recipe, profile, storeMultiplier, targetMealCost, usedCounts, promos) {
     let score = 50;
 
+    // 1. Точечные лайки/дизлайки конкретных блюд (в т.ч. из меню)
     if (profile.swipes) {
-      if (profile.swipes[recipe.id] === 'like') score += 35;
-      if (profile.swipes[recipe.id] === 'dislike') score -= 45;
+      if (profile.swipes[recipe.id] === 'like') score += 38;
+      if (profile.swipes[recipe.id] === 'dislike') score -= 55;
+    }
+
+    // 2. Умная вкусовая карта по направлениям (влияет на все 278 блюд!)
+    const tastePrefs = profile.tastePrefs || {};
+    const cats = getRecipeTasteCategories(recipe);
+    for (const cid of cats) {
+      if (tastePrefs[cid] === 'like') score += 26;
+      if (tastePrefs[cid] === 'dislike') score -= 36;
+    }
+
+    // 3. Мягкое дообучение из лайков/дизлайков в меню по категориям
+    if (profile.swipes && Object.keys(profile.swipes).length > 0) {
+      let catBias = 0;
+      for (const [rId, verdict] of Object.entries(profile.swipes)) {
+        if (rId === recipe.id) continue;
+        const other = findRecipe(rId);
+        if (!other) continue;
+        const otherCats = getRecipeTasteCategories(other);
+        if (otherCats.some(c => cats.includes(c))) {
+          catBias += verdict === 'like' ? 4 : -6;
+        }
+      }
+      score += Math.max(-18, Math.min(18, catBias));
     }
 
     if (profile.hasKids && recipe.kidFriendly) score += 12;
@@ -1273,6 +1334,8 @@ window.RationEngine = (() => {
     DAYS_SHORT,
     MEAL_LABELS,
     PERIOD_OPTIONS,
+    TASTE_CATEGORIES,
+    getRecipeTasteCategories,
     getPeriodMeta,
     getStore,
     getCountryMeta,

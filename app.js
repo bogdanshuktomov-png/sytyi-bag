@@ -8,7 +8,7 @@
     { name: 'Бюджет и срок', title: 'Период закупки и бюджет', sub: 'Выбери, на сколько дней закупаешься — посчитаем упаковки и бюджет точно под этот срок.' },
     { name: 'Параметры и цель', title: 'Для точного расчёта КБЖУ', sub: 'Считаем дневную норму по формуле Миффлина — Сан-Жеора.' },
     { name: 'Тип питания', title: 'Какой у тебя тип питания?', sub: 'Отфильтруем блюда, которые точно тебе подходят.' },
-    { name: 'Вкусы', title: 'Что тебе нравится?', sub: 'Свайпни вправо — нравится, влево — нет. Соберём вкусовую карту.' },
+    { name: 'Вкусы', title: 'Что тебе нравится?', sub: '1 тап — ❤️ чаще в меню · 2 тапа — 👎 реже · не трогай — обычно.' },
     { name: 'Аллергии', title: 'Аллергии и стоп-лист', sub: 'Отметь всё, что не должно попасть в меню, или впиши своё.' },
     { name: 'Кухня', title: 'Что есть на кухне?', sub: 'Рецепты подберём только под твою технику и ритм.' },
   ];
@@ -60,6 +60,7 @@
       activity: 1.375,
       members: [], // индивидуальные профили при adults > 1
       diet: 'omnivore',
+      tastePrefs: {}, // { [catId]: 'like' | 'dislike' }
       swipes: {},
       swipeHistory: [],
       allergies: [],
@@ -653,70 +654,43 @@
     }
 
     if (step === 7) {
-      const deck = getSwipeDeck();
-      const remaining = deck.filter(r => !p.swipes[r.id]);
-      const likedCount = deck.filter(r => p.swipes[r.id] === 'like').length;
-      const store = window.RationEngine.getStore(p.storeId);
-
-      if (remaining.length === 0) {
-        return `
-          <div class="swipe-stage">
-            <div class="swipe-done-box">
-              <div style="font-size:20px; font-weight:800; font-family:var(--font-display);">Вкусовая карта готова</div>
-              <div style="font-size:14px; color:var(--ink-muted); max-width:290px;">
-                Понравилось ${likedCount} из ${deck.length} блюд — этого хватит, чтобы собрать меню на неделю.
-              </div>
-              <button id="btn-reset-swipes" class="link-btn" style="margin-top:6px;">Пройти заново</button>
-            </div>
-          </div>
-        `;
-      }
-
-      const current = remaining[0];
-      const nextCard = remaining[1];
-      const price = window.RationEngine.calcRecipeBaseCost(current, store.multiplier);
-      const curPhoto = window.Visuals.getRecipePhoto(current);
-      const nextPhoto = nextCard ? window.Visuals.getRecipePhoto(nextCard) : '';
+      const cats = window.RationEngine.TASTE_CATEGORIES || [];
+      const prefs = p.tastePrefs || {};
+      const liked = cats.filter(c => prefs[c.id] === 'like');
+      const disliked = cats.filter(c => prefs[c.id] === 'dislike');
 
       return `
-        <div class="swipe-stage">
-          ${nextCard ? `
-            <div class="swipe-card bg-card">
-              <img class="swipe-photo" src="${nextPhoto}" alt="${nextCard.name}" />
-              <div class="swipe-scrim">
-                <div></div>
-                <h3 class="swipe-title">${nextCard.name}</h3>
-              </div>
-            </div>
-          ` : ''}
-          <div class="swipe-card" id="active-swipe-card" data-recipe-id="${current.id}">
-            <img class="swipe-photo" src="${curPhoto}" alt="${current.name}" />
-            <div class="swipe-badge like" id="badge-like">НРАВИТСЯ</div>
-            <div class="swipe-badge nope" id="badge-nope">МИМО</div>
-            <div class="swipe-scrim">
-              <div class="swipe-top-pill">${current.tasteGroup} · ${deck.length - remaining.length + 1} из ${deck.length}</div>
-              <div>
-                <h3 class="swipe-title">${current.name}</h3>
-                <div class="swipe-tags tabular">
-                  <span class="glass-tag">${current.time} мин</span>
-                  <span class="glass-tag">${current.kcal} ккал</span>
-                  <span class="glass-tag">≈ ${price} ₽ / порц.</span>
+        <div class="taste-legend">
+          <span>Нажимай на плитки:</span>
+          <span class="taste-leg-pill like">❤️ 1 тап — чаще</span>
+          <span class="taste-leg-pill nope">👎 2 тапа — реже</span>
+        </div>
+
+        <div class="taste-grid">
+          ${cats.map(cat => {
+            const st = prefs[cat.id] || '';
+            return `
+              <button type="button" class="taste-tile ${st === 'like' ? 'is-like' : (st === 'dislike' ? 'is-nope' : '')}" data-taste-cat="${cat.id}">
+                <img class="taste-tile-img" src="${cat.photo}" alt="${cat.label}" loading="lazy" />
+                <div class="taste-tile-scrim">
+                  <div class="taste-tile-top">
+                    ${st === 'like' ? '<span class="taste-state-badge like">❤️ Чаще</span>' : ''}
+                    ${st === 'dislike' ? '<span class="taste-state-badge nope">👎 Реже</span>' : ''}
+                  </div>
+                  <div class="taste-tile-label">${cat.emoji} ${cat.label}</div>
                 </div>
-              </div>
-            </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="callout good" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="font-size:13px;">
+            ${(liked.length === 0 && disliked.length === 0)
+              ? '<strong>Все направления включены равномерно</strong> — отметь любимое или сразу жми «Далее».'
+              : `<strong>Твоя вкусовая карта:</strong> ${liked.length > 0 ? `❤️ ${liked.map(c => c.label).join(', ')}` : ''}${liked.length > 0 && disliked.length > 0 ? ' · ' : ''}${disliked.length > 0 ? `👎 ${disliked.map(c => c.label).join(', ')}` : ''}`}
           </div>
-        </div>
-
-        <div class="swipe-controls">
-          <button id="swipe-nope" class="swipe-btn nope" aria-label="Не нравится">${window.Visuals.icon('x', 22)}</button>
-          <button id="swipe-undo" class="swipe-btn undo" aria-label="Отменить" ${p.swipeHistory.length === 0 ? 'disabled style="opacity:0.35;"' : ''}>${window.Visuals.icon('undo', 18)}</button>
-          <button id="swipe-like" class="swipe-btn like" aria-label="Нравится">${window.Visuals.icon('heart', 22)}</button>
-        </div>
-
-        <div style="text-align:center; margin-top:12px;">
-          <button id="swipe-skip-all" class="link-btn" style="color:var(--ink-muted); font-size:13px;">
-            Пропустить — мне подходят все блюда
-          </button>
+          ${(liked.length > 0 || disliked.length > 0) ? '<button type="button" id="btn-reset-taste" class="link-btn" style="font-size:12.5px;">Сбросить</button>' : ''}
         </div>
       `;
     }
@@ -1110,19 +1084,20 @@
 
     document.querySelectorAll('[data-diet]').forEach(el => el.addEventListener('click', () => { state.profile.diet = el.dataset.diet; render(); }));
 
-    bindSwipeCard();
-    document.getElementById('swipe-like')?.addEventListener('click', () => triggerSwipe('like'));
-    document.getElementById('swipe-nope')?.addEventListener('click', () => triggerSwipe('dislike'));
-    document.getElementById('swipe-undo')?.addEventListener('click', () => {
-      const lastId = state.profile.swipeHistory.pop();
-      if (lastId) { delete state.profile.swipes[lastId]; render(); }
+    document.querySelectorAll('[data-taste-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!state.profile.tastePrefs) state.profile.tastePrefs = {};
+        const id = btn.dataset.tasteCat;
+        const cur = state.profile.tastePrefs[id];
+        if (!cur) state.profile.tastePrefs[id] = 'like';
+        else if (cur === 'like') state.profile.tastePrefs[id] = 'dislike';
+        else delete state.profile.tastePrefs[id];
+        render();
+      });
     });
-    document.getElementById('swipe-skip-all')?.addEventListener('click', () => {
-      getSwipeDeck().forEach(r => { if (!state.profile.swipes[r.id]) state.profile.swipes[r.id] = 'like'; });
+    document.getElementById('btn-reset-taste')?.addEventListener('click', () => {
+      state.profile.tastePrefs = {};
       render();
-    });
-    document.getElementById('btn-reset-swipes')?.addEventListener('click', () => {
-      state.profile.swipes = {}; state.profile.swipeHistory = []; render();
     });
 
     document.querySelectorAll('[data-allergy]').forEach(el => el.addEventListener('click', () => { toggleArr(state.profile.allergies, el.dataset.allergy); render(); }));
@@ -1415,7 +1390,13 @@
               </div>
               <div class="meal-body">
                 <div>
-                  <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${r.name}</h3>
+                  <div class="meal-title-row">
+                    <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${r.name}</h3>
+                    <div class="meal-vote-btns">
+                      <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'like' ? 'active-like' : ''}" data-vote-recipe="${r.id}" data-vote-dir="like" title="Любимое блюдо (показывать чаще)">❤️</button>
+                      <button type="button" class="vote-btn" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
+                    </div>
+                  </div>
                   <div class="meal-meta-row tabular">
                     <span>${kcal} ккал</span>
                     <span>Б ${p} / Ж ${f} / У ${c}</span>
@@ -1849,6 +1830,31 @@
 
     document.querySelectorAll('[data-open-recipe]').forEach(el => {
       el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
+    });
+
+    // Дообучение вкусовой карты прямо из Меню (❤️ любимое / 👎 не предлагать + заменить)
+    document.querySelectorAll('[data-vote-recipe]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const rId = btn.dataset.voteRecipe;
+        const dir = btn.dataset.voteDir;
+        if (!state.profile.swipes) state.profile.swipes = {};
+        if (dir === 'like') {
+          if (state.profile.swipes[rId] === 'like') {
+            delete state.profile.swipes[rId];
+            render();
+            showToast('Убрали из любимых.');
+          } else {
+            state.profile.swipes[rId] = 'like';
+            render();
+            showToast('❤️ Добавлено в любимые — похожие блюда будут попадаться чаще.');
+          }
+        } else {
+          state.profile.swipes[rId] = 'dislike';
+          state.plan = window.RationEngine.swapMeal(state.plan, Number(btn.dataset.dayIdx), btn.dataset.mealKey, state.profile);
+          render();
+          showToast('👎 Запомнили, больше не предлагаем. Подобрали замену!');
+        }
+      });
     });
 
     // Дневник дня: отметить блюдо съеденным / сменить порцию / быстрые доборы

@@ -2645,6 +2645,164 @@ img {
   padding-bottom: 0;
 }
 
+/* ===== Visual Taste Map Grid (Step 7 — Option A) ===== */
+.taste-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 12px;
+}
+
+.taste-leg-pill {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.taste-leg-pill.like {
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+}
+
+.taste-leg-pill.nope {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.taste-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .taste-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+.taste-tile {
+  position: relative;
+  height: 112px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  background: #1E293B;
+  text-align: left;
+  transition: transform 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.taste-tile:active {
+  transform: scale(0.97);
+}
+
+.taste-tile.is-like {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25);
+}
+
+.taste-tile.is-nope {
+  border-color: var(--danger);
+}
+
+.taste-tile.is-nope .taste-tile-img {
+  filter: grayscale(75%) brightness(0.6);
+}
+
+.taste-tile-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  outline: none;
+}
+
+.taste-tile-scrim {
+  position: absolute;
+  inset: 0;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.15) 0%, rgba(15, 23, 42, 0.78) 100%);
+}
+
+.taste-tile-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.taste-state-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.taste-state-badge.like {
+  background: var(--brand);
+}
+
+.taste-state-badge.nope {
+  background: var(--danger);
+}
+
+.taste-tile-label {
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.25;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ===== Meal Card ❤️ / 👎 Learning Controls ===== */
+.meal-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meal-vote-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.vote-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.vote-btn:active {
+  transform: scale(0.92);
+}
+
+.vote-btn.active-like {
+  background: #FEE2E2;
+  border-color: #EF4444;
+}
+
 @media (max-width: 600px) {
   .diary-bars {
     grid-template-columns: 1fr;
