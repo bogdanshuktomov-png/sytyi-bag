@@ -1,0 +1,10 @@
+{
+  "name": "Сытый План — рацион и корзина",
+  "short_name": "Сытый План",
+  "description": "Бесплатный конструктор меню на неделю и списка покупок под твой магазин и бюджет.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F6F7F4",
+  "theme_color": "#1F7A4C",
+  "lang": "ru"
+}

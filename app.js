@@ -1,0 +1,1799 @@
+(() => {
+  const STORAGE_KEY = 'sytyi_plan_state_v3';
+
+  const STEP_META = [
+    { name: 'Магазин', title: 'Где покупаешь продукты?', sub: 'Подстроим цены, фасовки и акции недели под полки твоего магазина.' },
+    { name: 'Кто ест', title: 'Кто будет питаться?', sub: 'Посчитаем точный размер порций и объём закупки.' },
+    { name: 'Приёмы пищи', title: 'Сколько приёмов пищи в день?', sub: 'Отметь, что готовишь себе, а что — на всю семью.' },
+    { name: 'Бюджет и срок', title: 'Период закупки и бюджет', sub: 'Выбери, на сколько дней закупаешься — посчитаем упаковки и бюджет точно под этот срок.' },
+    { name: 'Параметры и цель', title: 'Для точного расчёта КБЖУ', sub: 'Считаем дневную норму по формуле Миффлина — Сан-Жеора.' },
+    { name: 'Тип питания', title: 'Какой у тебя тип питания?', sub: 'Отфильтруем блюда, которые точно тебе подходят.' },
+    { name: 'Вкусы', title: 'Что тебе нравится?', sub: 'Свайпни вправо — нравится, влево — нет. Соберём вкусовую карту.' },
+    { name: 'Аллергии', title: 'Аллергии и стоп-лист', sub: 'Отметь всё, что не должно попасть в меню, или впиши своё.' },
+    { name: 'Кухня', title: 'Что есть на кухне?', sub: 'Рецепты подберём только под твою технику и ритм.' },
+  ];
+
+  const POPULAR_FRIDGE_IDS = [
+    'chicken_breast', 'eggs', 'cottage_cheese', 'milk', 'cheese',
+    'potato', 'carrot', 'cabbage', 'zucchini', 'tomato', 'cucumber',
+    'buckwheat', 'rice', 'pasta', 'oats', 'banana', 'apple', 'mushrooms', 'pollock', 'beef_mince'
+  ];
+
+  const defaultState = {
+    view: 'wizard',
+    step: 1,
+    activeTab: 'menu',
+    activeDay: 0,
+    weekNumber: 1,
+    usePromos: true,
+    reminderHour: 8,
+    fridgeSearch: '',
+    isSharedView: false,
+    geoLoading: false,
+    showAllStores: false,
+    location: {
+      city: '',
+      source: '',
+      availability: null, // null = не фильтруем, object = { storeId: { available, distance, reason } }
+    },
+    profile: {
+      storeId: 'pyaterochka',
+      adults: 1,
+      hasKids: false,
+      kidsCount: 1,
+      myMeals: { breakfast: true, lunch: true, dinner: true, snack: false },
+      familyMeals: { breakfast: false, lunch: true, dinner: true, snack: false },
+      periodDays: 7,
+      weeklyBudget: 6000,
+      gender: 'male',
+      goal: 'maintain',
+      age: 28,
+      weight: 76,
+      height: 178,
+      activity: 1.375,
+      diet: 'omnivore',
+      swipes: {},
+      swipeHistory: [],
+      allergies: [],
+      dislikes: [],
+      customStops: [],
+      appliances: ['stove', 'oven', 'microwave'],
+      maxCookTime: 35,
+      batchCooking: true,
+      fridgeIds: [],
+      carryoverStock: {}, // { ingredientId: remainingQty } с прошлой недели
+    },
+    plan: null,
+    customRecipes: [],
+    ownedIngredients: {},
+  };
+
+  let state = loadState();
+  checkIncomingShareLink();
+
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    try { tg.ready(); tg.expand(); } catch (_) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(defaultState);
+      const parsed = JSON.parse(raw);
+      return {
+        ...structuredClone(defaultState),
+        ...parsed,
+        profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
+      };
+    } catch (_) {
+      return structuredClone(defaultState);
+    }
+  }
+
+  function checkIncomingShareLink() {
+    if (!location.hash.startsWith('#share=')) return;
+    const encoded = location.hash.slice('#share='.length);
+    const decoded = window.RationEngine.decodeShareState(encoded);
+    if (decoded && decoded.pl && decoded.p) {
+      state.profile = { ...state.profile, ...decoded.p };
+      state.plan = decoded.pl;
+      state.customRecipes = decoded.cr || [];
+      state.usePromos = decoded.up !== false;
+      state.ownedIngredients = {};
+      (decoded.ow || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.view = 'dashboard';
+      state.activeTab = 'shopping';
+      state.isSharedView = true;
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  function getSwipeDeck() {
+    const p = state.profile;
+    return window.RECIPES_DB.filter(r => r.diets.includes(p.diet) && r.meal !== 'snack').slice(0, 18);
+  }
+
+  function render() {
+    saveState();
+    const root = document.getElementById('app');
+    if (state.view === 'dashboard' && state.plan) {
+      root.innerHTML = renderDashboard();
+      bindDashboardEvents();
+    } else {
+      root.innerHTML = renderWizard();
+      bindWizardEvents();
+    }
+  }
+
+  // ==================== WIZARD ====================
+  function renderWizard() {
+    const meta = STEP_META[state.step - 1];
+    const segs = Array.from({ length: 9 }, (_, i) => {
+      const idx = i + 1;
+      const cls = idx < state.step ? 'done' : idx === state.step ? 'active' : '';
+      return `<div class="progress-seg ${cls}"></div>`;
+    }).join('');
+
+    const isLast = state.step === 9;
+    const ctaText = isLast ? 'Посчитать рацион бесплатно' : 'Далее';
+
+    return `
+      <div class="wizard-container">
+        <div class="top-bar">
+          <button id="btn-back" class="icon-btn ${state.step === 1 ? 'invisible' : ''}" aria-label="Назад">‹</button>
+          <div class="brand-mark">
+            <span>🥗 Сытый План</span>
+            <span class="brand-badge">FREE</span>
+          </div>
+          <button id="btn-jump-plan" class="icon-btn ${state.plan ? '' : 'invisible'}" title="К готовому плану" aria-label="К плану">📋</button>
+        </div>
+
+        <div class="progress-segments">${segs}</div>
+        <div class="step-meta">
+          <span>${meta.name}</span>
+          <span class="tabular">Шаг ${state.step} из 9</span>
+        </div>
+
+        <h1 class="step-title">${meta.title}</h1>
+        <p class="step-subtitle">${meta.sub}</p>
+
+        <div class="step-content">
+          ${renderStepBody(state.step)}
+        </div>
+
+        <div class="footer-actions">
+          <button id="btn-next" class="btn-primary">${ctaText} ${window.Visuals.icon('arrowRight', 17)}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStepBody(step) {
+    const p = state.profile;
+
+    if (step === 1) {
+      const store = window.RationEngine.getStore(p.storeId);
+      const promoCount = Object.keys(window.RationEngine.getStorePromos(p.storeId)).length;
+      const loc = state.location || {};
+      const avail = loc.availability;
+
+      let storesToShow = [...window.STORES_DATA];
+      if (avail) {
+        // Сортируем: сначала ближайшие по GPS, затем доступные доставки/в городе, затем недоступные
+        storesToShow.sort((a, b) => {
+          const aa = avail[a.id];
+          const ba = avail[b.id];
+          const aOk = aa?.available ? 1 : 0;
+          const bOk = ba?.available ? 1 : 0;
+          if (aOk !== bOk) return bOk - aOk;
+          const aDist = aa?.distance != null ? aa.distance : 999999;
+          const bDist = ba?.distance != null ? ba.distance : 999999;
+          return aDist - bDist;
+        });
+        if (!state.showAllStores) {
+          storesToShow = storesToShow.filter(s => avail[s.id]?.available);
+        }
+      }
+      const availCount = avail ? Object.values(avail).filter(x => x.available).length : window.STORES_DATA.length;
+
+      return `
+        <div class="wizard-hero-strip">
+          <img src="assets/lunch_fish.jpg" alt="Рацион на неделю" />
+          <div class="wizard-hero-overlay">
+            <div style="font-size:12px; font-weight:700; opacity:0.88;">Без подписок и скрытых оплат</div>
+            <div style="font-size:17px; font-weight:700; letter-spacing:-0.02em;">Меню на 7 дней + чек по реальным упаковкам</div>
+          </div>
+        </div>
+
+        <div class="geo-bar">
+          <div class="geo-bar-row">
+            <button id="btn-detect-geo" class="btn-secondary" style="width:100%; justify-content:center; border-color:var(--brand); color:var(--brand);" ${state.geoLoading ? 'disabled' : ''}>
+              ${state.geoLoading ? '⏳ Ищу магазины рядом...' : '📍 Определить по GPS (магазины рядом)'}
+            </button>
+          </div>
+          <div class="geo-bar-row">
+            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="Или введи любой город РФ..." value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" />
+            <datalist id="ru-cities-list">
+              ${window.GeoStores.POPULAR_CITIES.map(c => `<option value="${c}"></option>`).join('')}
+            </datalist>
+            <button id="btn-city-apply" class="btn-secondary" style="padding:8px 14px; font-size:13px;" ${state.geoLoading ? 'disabled' : ''}>Найти</button>
+          </div>
+          ${loc.city ? `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--ink-muted);">
+              <span>📍 <strong>${escapeHtml(loc.city)}</strong> · доступно <strong>${availCount}</strong> из ${window.STORES_DATA.length}</span>
+              ${availCount < window.STORES_DATA.length ? `
+                <button id="btn-toggle-all-stores" class="link-btn" style="font-size:12px; padding:0;">
+                  ${state.showAllStores ? 'Только доступные' : `Показать все ${window.STORES_DATA.length}`}
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="store-grid">
+          ${storesToShow.map(s => {
+            const info = avail ? avail[s.id] : null;
+            const isUnavail = avail && !info?.available;
+            return `
+            <div class="select-card ${p.storeId === s.id ? 'selected' : ''} ${isUnavail ? 'unavailable' : ''}" data-store="${s.id}">
+              <span class="check-dot">✓</span>
+              <div class="store-logo-svg">${window.Visuals.getStoreLogoSvg(s.id)}</div>
+              <div class="card-label">${s.name}</div>
+              ${info?.reason ? `<div class="store-dist-badge tabular">${info.reason}</div>` : (isUnavail ? `<div style="font-size:10.5px; color:var(--ink-muted);">нет рядом</div>` : '')}
+            </div>
+          `;
+          }).join('')}
+        </div>
+        <div class="callout good" style="margin-top:14px;">
+          <span>🏷️</span>
+          <div>
+            <strong>${store.name}</strong> — ${store.tier}.<br/>
+            <span style="color:var(--ink-muted); font-size:13px;">Найдено ${promoCount} акций недели (до −30%). После расчёта сравним чек с другими сетями.</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (step === 2) {
+      const totalPeople = p.adults + (p.hasKids ? p.kidsCount : 0);
+      const infoTitle = totalPeople === 1 ? 'Готовим на одного' : `Готовим на семью (${totalPeople} чел.)`;
+      const infoText = totalPeople === 1
+        ? 'Каждое блюдо — одна порция, без лишних остатков.'
+        : 'На следующем шаге выберешь, какие приёмы пищи общие, а какие — только для тебя.';
+
+      return `
+        <div class="panel">
+          <div class="panel-label">ВЗРОСЛЫЕ</div>
+          <div class="counter-row">
+            <button class="counter-btn" id="adults-minus">−</button>
+            <div class="counter-val tabular">${p.adults}</div>
+            <button class="counter-btn plus" id="adults-plus">+</button>
+          </div>
+          <div style="text-align:center; font-size:13px; color:var(--ink-muted);">Влияет на размер порций и объём закупки</div>
+        </div>
+
+        <div class="panel">
+          <div class="toggle-row">
+            <div>
+              <div style="font-weight:800; font-size:15px;">Есть дети?</div>
+              <div style="font-size:13px; color:var(--ink-muted);">Порции меньше (×0.6), меню мягче</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="kids-toggle" ${p.hasKids ? 'checked' : ''} />
+              <span class="slider-pill"></span>
+            </label>
+          </div>
+          ${p.hasKids ? `
+            <div class="counter-row" style="margin-top:14px; margin-bottom:2px;">
+              <button class="counter-btn" id="kids-minus">−</button>
+              <div class="counter-val tabular" style="font-size:30px;">${p.kidsCount}</div>
+              <button class="counter-btn plus" id="kids-plus">+</button>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="callout">
+          <div>
+            <strong>${infoTitle}</strong><br/>
+            <span style="color:var(--ink-muted); font-size:13.5px;">${infoText}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (step === 3) {
+      const mealItems = [
+        { key: 'breakfast', label: 'Завтрак', famLabel: 'Общие завтраки', icon: '☕' },
+        { key: 'lunch', label: 'Обед', famLabel: 'Общие обеды', icon: '🍜' },
+        { key: 'dinner', label: 'Ужин', famLabel: 'Общие ужины', icon: '🍽️' },
+        { key: 'snack', label: 'Перекус', famLabel: 'Общие перекусы', icon: '🍏' },
+      ];
+      const hasFamily = p.adults > 1 || p.hasKids;
+
+      return `
+        <div class="section-caption">ТВОИ ПРИЁМЫ ПИЩИ</div>
+        <div class="check-list">
+          ${mealItems.map(m => `
+            <div class="check-row ${p.myMeals[m.key] ? 'checked' : ''}" data-my-meal="${m.key}">
+              <div class="check-row-left"><span>${m.icon}</span><span>${m.label}</span></div>
+              <div class="check-box">${p.myMeals[m.key] ? '✓' : ''}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        ${hasFamily ? `
+          <div class="section-caption">СЕМЬЯ (ГОТОВИМ НА ВСЕХ)</div>
+          <div class="check-list">
+            ${mealItems.filter(m => p.myMeals[m.key]).map(m => `
+              <div class="check-row ${p.familyMeals[m.key] ? 'checked' : ''}" data-fam-meal="${m.key}">
+                <div class="check-row-left"><span>${m.icon}</span><span>${m.famLabel}</span></div>
+                <div class="check-box">${p.familyMeals[m.key] ? '✓' : ''}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <div class="callout">
+          <span>⏰</span>
+          <div>${hasFamily
+            ? 'Общие приёмы считаем сразу на всех, остальные — одной порцией для тебя.'
+            : 'Все выбранные приёмы пищи рассчитаем точно под твои калории.'}</div>
+        </div>
+      `;
+    }
+
+    if (step === 4) {
+      const periodDays = Number(p.periodDays) || 7;
+      const periodMeta = window.RationEngine.getPeriodMeta(periodDays);
+      const periodFactor = periodDays / 7;
+      const eqPeople = p.adults + (p.hasKids ? p.kidsCount * 0.6 : 0);
+      const minBudget = Math.round(2200 * eqPeople * periodFactor / 100) * 100;
+      const maxBudget = Math.round(25000 * Math.max(1, eqPeople * 0.7) * periodFactor / 500) * 500;
+      const perPersonWeek = Math.round((p.weeklyBudget / periodFactor) / eqPeople);
+      const perDay = Math.round(p.weeklyBudget / periodDays);
+
+      let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = 'Хороший бюджет', calloutText = 'Хватит на птицу, рыбу, сезонные овощи и фрукты.';
+      if (perPersonWeek < 3200) {
+        tierTitle = 'Экономный режим';
+        tierSub = 'Упор на крупы, курицу, яйца и сезонные овощи';
+        calloutCls = 'warm';
+        calloutTitle = 'Плотный бюджет';
+        calloutText = 'Соберём сытное и недорогое меню без дорогих деликатесов.';
+      } else if (perPersonWeek >= 5500) {
+        tierTitle = 'Свободно';
+        tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
+        calloutCls = 'good';
+        calloutTitle = 'Комфортный бюджет';
+        calloutText = 'Хватит с запасом — сможем добавить лосось, креветки, ягоды и заготовки.';
+      }
+
+      return `
+        <div class="section-caption" style="margin-top:0;">ПЕРИОД ЗАКУПКИ</div>
+        <div class="pill-group" style="margin-bottom:18px;">
+          ${window.RationEngine.PERIOD_OPTIONS.map(opt => `
+            <button class="pill-btn ${periodDays === opt.days ? 'active' : ''}" data-period-days="${opt.days}" style="flex:1; text-align:center;">
+              ${opt.label} (${opt.short})
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="budget-hero">
+          <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em; margin-bottom:6px;">
+            БЮДЖЕТ НА ${periodMeta.genitive.toUpperCase()}
+          </div>
+          <div class="budget-input-wrap">
+            <input id="budget-input" class="budget-input tabular" type="number" min="1500" max="500000" step="100" value="${p.weeklyBudget}" />
+            <span class="budget-currency">₽</span>
+          </div>
+          <div id="budget-per-info" style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;" class="tabular">
+            ≈ ${window.RationEngine.formatRub(perPersonWeek)} на чел. в неделю · ${window.RationEngine.formatRub(perDay)} в день
+          </div>
+          <div id="budget-tier-title" style="margin-top:16px; font-weight:800; font-size:18px;">${tierTitle}</div>
+          <div id="budget-tier-sub" style="font-size:13.5px; color:var(--ink-muted);">${tierSub}</div>
+        </div>
+
+        <input id="budget-slider" class="range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="100" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
+        <div class="range-bounds tabular">
+          <span>${window.RationEngine.formatRub(minBudget)}<br/><small>минимум</small></span>
+          <span style="text-align:right;">${window.RationEngine.formatRub(maxBudget)}+</span>
+        </div>
+
+        <div id="budget-callout" class="callout ${calloutCls}" style="margin-top:16px;">
+          <div>
+            <strong id="budget-callout-title">${calloutTitle}</strong><br/>
+            <span id="budget-callout-text" style="font-size:13.5px; color:var(--ink-muted);">${calloutText}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (step === 5) {
+      const targets = window.RationEngine.calcDailyTargets(p);
+      return `
+        <div class="grid-2">
+          <div class="select-card ${p.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
+            <span class="check-dot">✓</span>
+            <span class="emoji-lg">👩</span>
+            <div class="card-label" style="font-size:15px;">Женский</div>
+          </div>
+          <div class="select-card ${p.gender === 'male' ? 'selected' : ''}" data-gender="male" style="padding:18px 12px;">
+            <span class="check-dot">✓</span>
+            <span class="emoji-lg">👨</span>
+            <div class="card-label" style="font-size:15px;">Мужской</div>
+          </div>
+        </div>
+
+        <div class="section-caption">ТВОЯ ЦЕЛЬ</div>
+        <div class="pill-group">
+          <button class="pill-btn ${p.goal === 'lose' ? 'active' : ''}" data-goal="lose">🔥 Похудение</button>
+          <button class="pill-btn ${p.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">⚖️ Поддержание</button>
+          <button class="pill-btn ${p.goal === 'gain' ? 'active' : ''}" data-goal="gain">💪 Набор массы</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-field">
+            <label for="inp-age">Возраст</label>
+            <input id="inp-age" class="tabular" type="number" min="14" max="90" value="${p.age}" />
+          </div>
+          <div class="stat-field">
+            <label for="inp-weight">Вес (кг)</label>
+            <input id="inp-weight" class="tabular" type="number" min="35" max="200" value="${p.weight}" />
+          </div>
+          <div class="stat-field">
+            <label for="inp-height">Рост (см)</label>
+            <input id="inp-height" class="tabular" type="number" min="130" max="220" value="${p.height}" />
+          </div>
+        </div>
+
+        <div class="section-caption">АКТИВНОСТЬ</div>
+        <div class="pill-group">
+          <button class="pill-btn ${p.activity === 1.2 ? 'active' : ''}" data-activity="1.2">Сидячая</button>
+          <button class="pill-btn ${p.activity === 1.375 ? 'active' : ''}" data-activity="1.375">Лёгкая</button>
+          <button class="pill-btn ${p.activity === 1.55 ? 'active' : ''}" data-activity="1.55">Средняя</button>
+          <button class="pill-btn ${p.activity === 1.725 ? 'active' : ''}" data-activity="1.725">Высокая</button>
+        </div>
+
+        <div class="callout good" style="margin-top:16px;">
+          <div class="tabular">
+            <strong>Твоя норма: ${targets.kcal} ккал / день</strong><br/>
+            <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (step === 6) {
+      const diets = [
+        { id: 'omnivore', label: 'Всеядный', sub: 'Ем всё', icon: '🥩' },
+        { id: 'pescatarian', label: 'Пескетарианец', sub: 'Рыба и морепродукты', icon: '🐟' },
+        { id: 'vegetarian', label: 'Вегетарианец', sub: 'Без мяса и рыбы', icon: '🥗' },
+        { id: 'vegan', label: 'Веган', sub: 'Только растительное', icon: '🌱' },
+      ];
+      return `
+        <div class="grid-2">
+          ${diets.map(d => `
+            <div class="select-card ${p.diet === d.id ? 'selected' : ''}" data-diet="${d.id}" style="padding:20px 12px;">
+              <span class="check-dot">✓</span>
+              <span class="emoji-lg">${d.icon}</span>
+              <div class="card-label" style="font-size:15px;">${d.label}</div>
+              <div class="card-sub">${d.sub}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    if (step === 7) {
+      const deck = getSwipeDeck();
+      const remaining = deck.filter(r => !p.swipes[r.id]);
+      const likedCount = deck.filter(r => p.swipes[r.id] === 'like').length;
+      const store = window.RationEngine.getStore(p.storeId);
+
+      if (remaining.length === 0) {
+        return `
+          <div class="swipe-stage">
+            <div class="swipe-done-box">
+              <div style="font-size:20px; font-weight:800; font-family:var(--font-display);">Вкусовая карта готова</div>
+              <div style="font-size:14px; color:var(--ink-muted); max-width:290px;">
+                Понравилось ${likedCount} из ${deck.length} блюд — этого хватит, чтобы собрать меню на неделю.
+              </div>
+              <button id="btn-reset-swipes" class="link-btn" style="margin-top:6px;">Пройти заново</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const current = remaining[0];
+      const nextCard = remaining[1];
+      const price = window.RationEngine.calcRecipeBaseCost(current, store.multiplier);
+      const curPhoto = window.Visuals.getRecipePhoto(current);
+      const nextPhoto = nextCard ? window.Visuals.getRecipePhoto(nextCard) : '';
+
+      return `
+        <div class="swipe-stage">
+          ${nextCard ? `
+            <div class="swipe-card bg-card">
+              <img class="swipe-photo" src="${nextPhoto}" alt="${nextCard.name}" />
+              <div class="swipe-scrim">
+                <div></div>
+                <h3 class="swipe-title">${nextCard.name}</h3>
+              </div>
+            </div>
+          ` : ''}
+          <div class="swipe-card" id="active-swipe-card" data-recipe-id="${current.id}">
+            <img class="swipe-photo" src="${curPhoto}" alt="${current.name}" />
+            <div class="swipe-badge like" id="badge-like">НРАВИТСЯ</div>
+            <div class="swipe-badge nope" id="badge-nope">МИМО</div>
+            <div class="swipe-scrim">
+              <div class="swipe-top-pill">${current.tasteGroup} · ${deck.length - remaining.length + 1} из ${deck.length}</div>
+              <div>
+                <h3 class="swipe-title">${current.name}</h3>
+                <div class="swipe-tags tabular">
+                  <span class="glass-tag">${current.time} мин</span>
+                  <span class="glass-tag">${current.kcal} ккал</span>
+                  <span class="glass-tag">≈ ${price} ₽ / порц.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="swipe-controls">
+          <button id="swipe-nope" class="swipe-btn nope" aria-label="Не нравится">${window.Visuals.icon('x', 22)}</button>
+          <button id="swipe-undo" class="swipe-btn undo" aria-label="Отменить" ${p.swipeHistory.length === 0 ? 'disabled style="opacity:0.35;"' : ''}>${window.Visuals.icon('undo', 18)}</button>
+          <button id="swipe-like" class="swipe-btn like" aria-label="Нравится">${window.Visuals.icon('heart', 22)}</button>
+        </div>
+
+        <div style="text-align:center; margin-top:12px;">
+          <button id="swipe-skip-all" class="link-btn" style="color:var(--ink-muted); font-size:13px;">
+            Пропустить — мне подходят все блюда
+          </button>
+        </div>
+      `;
+    }
+
+    if (step === 8) {
+      return `
+        <div class="section-caption">АЛЛЕРГИИ</div>
+        <div class="grid-4">
+          ${window.ALLERGIES_LIST.map(a => `
+            <div class="select-card ${p.allergies.includes(a.id) ? 'selected' : ''}" data-allergy="${a.id}" style="padding:11px 6px;">
+              <span class="check-dot">✓</span>
+              <span class="emoji-md">${a.icon}</span>
+              <div class="card-label" style="font-size:12px;">${a.label}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="section-caption">НЕ ЛЮБЛЮ</div>
+        <div class="grid-4">
+          ${window.DISLIKES_LIST.map(d => `
+            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected' : ''}" data-dislike="${d.id}" style="padding:11px 6px;">
+              <span class="check-dot">✓</span>
+              <span class="emoji-md">${d.icon}</span>
+              <div class="card-label" style="font-size:12px;">${d.label}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="section-caption">ЧЕГО-ТО НЕ ХВАТАЕТ?</div>
+        <div class="input-row">
+          <input id="custom-stop-input" class="text-input" type="text" placeholder="Напиши продукт, добавим в стоп-лист" />
+          <button id="custom-stop-add" class="add-btn" aria-label="Добавить">+</button>
+        </div>
+        ${p.customStops.length > 0 ? `
+          <div class="tags-wrap">
+            ${p.customStops.map((s, idx) => `
+              <span class="chip-tag">${escapeHtml(s)} <button data-remove-stop="${idx}">×</button></span>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    if (step === 9) {
+      return `
+        <div class="grid-2">
+          ${window.APPLIANCES_LIST.map(a => `
+            <div class="select-card ${p.appliances.includes(a.id) ? 'selected' : ''}" data-appliance="${a.id}" style="padding:16px 10px;">
+              <span class="check-dot">✓</span>
+              <span class="emoji-md">${a.icon}</span>
+              <div class="card-label">${a.label}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="section-caption">ВРЕМЯ НА ГОТОВКУ БЛЮДА</div>
+        <div class="pill-group">
+          <button class="pill-btn ${p.maxCookTime === 20 ? 'active' : ''}" data-cooktime="20">⚡ До 20 мин</button>
+          <button class="pill-btn ${p.maxCookTime === 35 ? 'active' : ''}" data-cooktime="35">🍳 До 35 мин</button>
+          <button class="pill-btn ${p.maxCookTime === 99 ? 'active' : ''}" data-cooktime="99">🍽️ Не важно</button>
+        </div>
+
+        <div class="panel" style="margin-top:14px;">
+          <div class="toggle-row">
+            <div>
+              <div style="font-weight:800; font-size:14.5px;">Готовка на 2 дня (Batch Cooking)</div>
+              <div style="font-size:12.5px; color:var(--ink-muted);">Готовим обед/ужин сразу на 2 дня — экономит до 3 часов в неделю</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="batch-toggle" ${p.batchCooking ? 'checked' : ''} />
+              <span class="slider-pill"></span>
+            </label>
+          </div>
+        </div>
+      `;
+    }
+    return '';
+  }
+
+  function bindWizardEvents() {
+    document.getElementById('btn-back')?.addEventListener('click', () => {
+      if (state.step > 1) { state.step--; render(); }
+    });
+    document.getElementById('btn-jump-plan')?.addEventListener('click', () => {
+      if (state.plan) { state.view = 'dashboard'; render(); }
+    });
+    document.getElementById('btn-next')?.addEventListener('click', () => {
+      if (state.step < 9) {
+        state.step++;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        state.weekNumber = 1;
+        state.profile.carryoverStock = {};
+        state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+        state.ownedIngredients = {};
+        (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+        state.view = 'dashboard';
+        state.activeTab = 'menu';
+        state.activeDay = 0;
+        state.isSharedView = false;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast('Рацион, чек по упаковкам и остатки на следующую неделю готовы.');
+      }
+    });
+
+    document.getElementById('btn-detect-geo')?.addEventListener('click', async () => {
+      state.geoLoading = true;
+      render();
+      try {
+        const res = await window.GeoStores.detectByGPS();
+        state.location = { city: res.city, source: res.source, availability: res.availability };
+        state.showAllStores = false;
+        // Если текущий магазин недоступен рядом — автоматически выбираем ближайший доступный
+        if (!res.availability[state.profile.storeId]?.available) {
+          const best = window.STORES_DATA
+            .filter(s => res.availability[s.id]?.available)
+            .sort((a, b) => (res.availability[a.id]?.distance ?? 999999) - (res.availability[b.id]?.distance ?? 999999))[0];
+          if (best) state.profile.storeId = best.id;
+        }
+        state.geoLoading = false;
+        render();
+        showToast(res.foundOsmCount > 0
+          ? `Нашли магазины рядом (${res.city})!`
+          : `Подобрали доступные сети для г. ${res.city}`);
+      } catch (err) {
+        state.geoLoading = false;
+        render();
+        showToast(err.message || 'Не удалось определить местоположение');
+      }
+    });
+
+    const applyCitySearch = async () => {
+      const inp = document.getElementById('city-input');
+      const city = (inp?.value || '').trim();
+      if (!city) {
+        state.location = { city: '', source: '', availability: null };
+        render();
+        return;
+      }
+      state.geoLoading = true;
+      render();
+      try {
+        const res = await window.GeoStores.detectByCityName(city);
+        state.location = { city: res.city, source: res.source, availability: res.availability };
+        state.showAllStores = false;
+        if (!res.availability[state.profile.storeId]?.available) {
+          const firstOk = window.STORES_DATA.find(s => res.availability[s.id]?.available);
+          if (firstOk) state.profile.storeId = firstOk.id;
+        }
+        state.geoLoading = false;
+        render();
+        showToast(res.foundOsmCount > 0
+          ? `Нашли реальные магазины в г. ${res.city}!`
+          : `Показаны доступные сети и доставки: ${res.city}`);
+      } catch (err) {
+        state.geoLoading = false;
+        render();
+        showToast(err.message || 'Не удалось найти город');
+      }
+    };
+
+    document.getElementById('btn-city-apply')?.addEventListener('click', applyCitySearch);
+    document.getElementById('city-input')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') applyCitySearch();
+    });
+
+    document.getElementById('btn-toggle-all-stores')?.addEventListener('click', () => {
+      state.showAllStores = !state.showAllStores;
+      render();
+    });
+
+    document.querySelectorAll('[data-store]').forEach(el => {
+      el.addEventListener('click', () => { state.profile.storeId = el.dataset.store; render(); });
+    });
+
+    document.getElementById('adults-minus')?.addEventListener('click', () => { state.profile.adults = Math.max(1, state.profile.adults - 1); render(); });
+    document.getElementById('adults-plus')?.addEventListener('click', () => { state.profile.adults = Math.min(8, state.profile.adults + 1); render(); });
+    document.getElementById('kids-toggle')?.addEventListener('change', e => { state.profile.hasKids = e.target.checked; render(); });
+    document.getElementById('kids-minus')?.addEventListener('click', () => { state.profile.kidsCount = Math.max(1, state.profile.kidsCount - 1); render(); });
+    document.getElementById('kids-plus')?.addEventListener('click', () => { state.profile.kidsCount = Math.min(6, state.profile.kidsCount + 1); render(); });
+
+    document.querySelectorAll('[data-my-meal]').forEach(el => {
+      el.addEventListener('click', () => {
+        const key = el.dataset.myMeal;
+        const activeCount = Object.values(state.profile.myMeals).filter(Boolean).length;
+        if (state.profile.myMeals[key] && activeCount <= 1) { showToast('Нужен хотя бы один приём пищи'); return; }
+        state.profile.myMeals[key] = !state.profile.myMeals[key];
+        render();
+      });
+    });
+    document.querySelectorAll('[data-fam-meal]').forEach(el => {
+      el.addEventListener('click', () => {
+        const key = el.dataset.famMeal;
+        state.profile.familyMeals[key] = !state.profile.familyMeals[key];
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-period-days]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const prevDays = Number(state.profile.periodDays) || 7;
+        const nextDays = Number(btn.dataset.periodDays) || 7;
+        if (prevDays !== nextDays) {
+          state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / 100) * 100;
+          state.profile.periodDays = nextDays;
+          render();
+        }
+      });
+    });
+
+    const updateBudgetLiveUI = (val, fromInput = false) => {
+      state.profile.weeklyBudget = val;
+      const p = state.profile;
+      const periodDays = Number(p.periodDays) || 7;
+      const periodFactor = periodDays / 7;
+      const eqPeople = p.adults + (p.hasKids ? p.kidsCount * 0.6 : 0);
+      const perPersonWeek = Math.round((val / periodFactor) / eqPeople);
+      const perDay = Math.round(val / periodDays);
+
+      let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = 'Хороший бюджет', calloutText = 'Хватит на птицу, рыбу, сезонные овощи и фрукты.';
+      if (perPersonWeek < 3200) {
+        tierTitle = 'Экономный режим';
+        tierSub = 'Упор на крупы, курицу, яйца и сезонные овощи';
+        calloutCls = 'warm';
+        calloutTitle = 'Плотный бюджет';
+        calloutText = 'Соберём сытное и недорогое меню без дорогих деликатесов.';
+      } else if (perPersonWeek >= 5500) {
+        tierTitle = 'Свободно';
+        tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
+        calloutCls = 'good';
+        calloutTitle = 'Комфортный бюджет';
+        calloutText = 'Хватит с запасом — сможем добавить лосось, креветки, ягоды и заготовки.';
+      }
+
+      const inp = document.getElementById('budget-input');
+      const sld = document.getElementById('budget-slider');
+      if (inp && !fromInput) inp.value = String(val);
+      if (sld && fromInput) sld.value = String(Math.min(Number(sld.max), Math.max(Number(sld.min), val)));
+
+      const perInfo = document.getElementById('budget-per-info');
+      if (perInfo) perInfo.textContent = `≈ ${window.RationEngine.formatRub(perPersonWeek)} на чел. в неделю · ${window.RationEngine.formatRub(perDay)} в день`;
+      const tTitle = document.getElementById('budget-tier-title');
+      if (tTitle) tTitle.textContent = tierTitle;
+      const tSub = document.getElementById('budget-tier-sub');
+      if (tSub) tSub.textContent = tierSub;
+      const callout = document.getElementById('budget-callout');
+      if (callout) callout.className = `callout ${calloutCls}`;
+      const cTitle = document.getElementById('budget-callout-title');
+      if (cTitle) cTitle.textContent = calloutTitle;
+      const cText = document.getElementById('budget-callout-text');
+      if (cText) cText.textContent = calloutText;
+    };
+
+    document.getElementById('budget-slider')?.addEventListener('input', e => {
+      updateBudgetLiveUI(Number(e.target.value), false);
+    });
+    document.getElementById('budget-slider')?.addEventListener('change', () => {
+      saveState();
+    });
+    document.getElementById('budget-input')?.addEventListener('input', e => {
+      const val = Number(e.target.value);
+      if (val >= 1500 && val <= 500000) updateBudgetLiveUI(val, true);
+    });
+    document.getElementById('budget-input')?.addEventListener('change', e => {
+      const val = Math.max(1500, Math.min(500000, Number(e.target.value) || 6000));
+      updateBudgetLiveUI(val, false);
+      saveState();
+    });
+
+    document.querySelectorAll('[data-gender]').forEach(el => el.addEventListener('click', () => { state.profile.gender = el.dataset.gender; render(); }));
+    document.querySelectorAll('[data-goal]').forEach(el => el.addEventListener('click', () => { state.profile.goal = el.dataset.goal; render(); }));
+    document.querySelectorAll('[data-activity]').forEach(el => el.addEventListener('click', () => { state.profile.activity = Number(el.dataset.activity); render(); }));
+    document.getElementById('inp-age')?.addEventListener('change', e => { state.profile.age = Math.max(14, Math.min(90, Number(e.target.value) || 28)); render(); });
+    document.getElementById('inp-weight')?.addEventListener('change', e => { state.profile.weight = Math.max(35, Math.min(200, Number(e.target.value) || 70)); render(); });
+    document.getElementById('inp-height')?.addEventListener('change', e => { state.profile.height = Math.max(130, Math.min(220, Number(e.target.value) || 175)); render(); });
+
+    document.querySelectorAll('[data-diet]').forEach(el => el.addEventListener('click', () => { state.profile.diet = el.dataset.diet; render(); }));
+
+    bindSwipeCard();
+    document.getElementById('swipe-like')?.addEventListener('click', () => triggerSwipe('like'));
+    document.getElementById('swipe-nope')?.addEventListener('click', () => triggerSwipe('dislike'));
+    document.getElementById('swipe-undo')?.addEventListener('click', () => {
+      const lastId = state.profile.swipeHistory.pop();
+      if (lastId) { delete state.profile.swipes[lastId]; render(); }
+    });
+    document.getElementById('swipe-skip-all')?.addEventListener('click', () => {
+      getSwipeDeck().forEach(r => { if (!state.profile.swipes[r.id]) state.profile.swipes[r.id] = 'like'; });
+      render();
+    });
+    document.getElementById('btn-reset-swipes')?.addEventListener('click', () => {
+      state.profile.swipes = {}; state.profile.swipeHistory = []; render();
+    });
+
+    document.querySelectorAll('[data-allergy]').forEach(el => el.addEventListener('click', () => { toggleArr(state.profile.allergies, el.dataset.allergy); render(); }));
+    document.querySelectorAll('[data-dislike]').forEach(el => el.addEventListener('click', () => { toggleArr(state.profile.dislikes, el.dataset.dislike); render(); }));
+    const addCustomStop = () => {
+      const inp = document.getElementById('custom-stop-input');
+      const val = (inp?.value || '').trim();
+      if (!val) return;
+      if (!state.profile.customStops.includes(val)) state.profile.customStops.push(val);
+      render();
+    };
+    document.getElementById('custom-stop-add')?.addEventListener('click', addCustomStop);
+    document.getElementById('custom-stop-input')?.addEventListener('keydown', e => { if (e.key === 'Enter') addCustomStop(); });
+    document.querySelectorAll('[data-remove-stop]').forEach(btn => btn.addEventListener('click', () => {
+      state.profile.customStops.splice(Number(btn.dataset.removeStop), 1); render();
+    }));
+
+    document.querySelectorAll('[data-appliance]').forEach(el => el.addEventListener('click', () => {
+      toggleArr(state.profile.appliances, el.dataset.appliance);
+      if (state.profile.appliances.length === 0) state.profile.appliances.push('stove');
+      render();
+    }));
+    document.querySelectorAll('[data-cooktime]').forEach(el => el.addEventListener('click', () => { state.profile.maxCookTime = Number(el.dataset.cooktime); render(); }));
+    document.getElementById('batch-toggle')?.addEventListener('change', e => { state.profile.batchCooking = e.target.checked; render(); });
+  }
+
+  function triggerSwipe(verdict) {
+    const card = document.getElementById('active-swipe-card');
+    if (!card) return;
+    const recipeId = card.dataset.recipeId;
+    const dir = verdict === 'like' ? 1 : -1;
+    card.style.transform = `translateX(${dir * 320}px) rotate(${dir * 14}deg)`;
+    card.style.opacity = '0';
+    setTimeout(() => {
+      state.profile.swipes[recipeId] = verdict;
+      state.profile.swipeHistory.push(recipeId);
+      render();
+    }, 180);
+  }
+
+  function bindSwipeCard() {
+    const card = document.getElementById('active-swipe-card');
+    if (!card) return;
+    const likeBadge = document.getElementById('badge-like');
+    const nopeBadge = document.getElementById('badge-nope');
+    let startX = 0, currentX = 0, dragging = false;
+
+    const onStart = x => { dragging = true; startX = x; currentX = 0; card.classList.add('dragging'); };
+    const onMove = x => {
+      if (!dragging) return;
+      currentX = x - startX;
+      card.style.transform = `translateX(${currentX}px) rotate(${currentX * 0.05}deg)`;
+      const ratio = Math.min(1, Math.abs(currentX) / 90);
+      likeBadge.style.opacity = currentX > 10 ? String(ratio) : '0';
+      nopeBadge.style.opacity = currentX < -10 ? String(ratio) : '0';
+    };
+    const onEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      card.classList.remove('dragging');
+      if (currentX > 85) triggerSwipe('like');
+      else if (currentX < -85) triggerSwipe('dislike');
+      else { card.style.transform = ''; likeBadge.style.opacity = '0'; nopeBadge.style.opacity = '0'; }
+    };
+
+    card.addEventListener('pointerdown', e => { card.setPointerCapture(e.pointerId); onStart(e.clientX); });
+    card.addEventListener('pointermove', e => onMove(e.clientX));
+    card.addEventListener('pointerup', onEnd);
+    card.addEventListener('pointercancel', onEnd);
+  }
+
+  // ==================== RESULTS DASHBOARD ====================
+  function renderDashboard() {
+    const p = state.profile;
+    const plan = state.plan;
+    const summary = window.RationEngine.computePlanSummary(plan, p, state.ownedIngredients, {
+      usePromos: state.usePromos,
+      customRecipes: state.customRecipes,
+    });
+    const budget = Number(p.weeklyBudget) || 6000;
+    const diff = budget - summary.totalCost;
+    const isOver = diff < 0;
+    const toBuyCount = summary.shoppingList.filter(i => !i.owned).length;
+    const leftoversCount = summary.nextWeekLeftovers.length;
+
+    return `
+      <div class="dashboard-container">
+        ${state.isSharedView ? `
+          <div class="share-banner">
+            <div><strong>Открыта совместная корзина семьи</strong> — вычёркивай купленное и делись обновлённой ссылкой.</div>
+            <button id="btn-dismiss-shared" class="btn-secondary" style="padding:6px 10px; font-size:12px;">Скрыть</button>
+          </div>
+        ` : ''}
+
+        <div class="dash-hero">
+          <img class="dash-hero-bg" src="assets/dinner_salad.jpg" alt="" />
+          <div class="dash-hero-content">
+            <div>
+              <div class="brand-mark">
+                <span>🥗 Сытый План</span>
+                <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
+              </div>
+              <div style="font-size:13.5px; color:rgba(255,255,255,0.86); margin-top:5px;">
+                Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
+                ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
+                Бюджет: ${window.RationEngine.formatRub(budget)}
+              </div>
+              <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
+                ${window.RationEngine.PERIOD_OPTIONS.map(opt => `
+                  <button class="btn-glass" data-dash-period="${opt.days}" style="min-height:30px; padding:4px 10px; font-size:12px; ${summary.periodDays === opt.days ? 'background:#059669; border-color:#059669;' : ''}">
+                    ${opt.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btn-open-craving" class="btn-accent">✨ Хочу блюдо</button>
+              <button id="btn-edit-quiz" class="btn-glass">✏️ Анкета</button>
+              <button id="btn-regen-week" class="btn-glass">🎲 Обновить</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-summary-strip tabular">
+          <div class="kpi-card">
+            <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
+            <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.totalCost)}</div>
+            <div class="kpi-sub">съедим на ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Осталось на кассе</div>
+            <div class="kpi-value">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
+            <div class="kpi-sub">${summary.carryoverSavings > 0
+              ? `С прошлой недели: −${window.RationEngine.formatRub(summary.carryoverSavings)}`
+              : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Среднее КБЖУ / день</div>
+            <div class="kpi-value">${summary.avgDayKcal} ккал</div>
+            <div class="kpi-sub">Цель: ${plan.targets.kcal} ккал</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Баланс Б / Ж / У</div>
+            <div class="kpi-value" style="font-size:18px;">${summary.avgDayP} / ${summary.avgDayF} / ${summary.avgDayC} г</div>
+            <div class="kpi-sub">в среднем за день</div>
+          </div>
+        </div>
+
+        ${isOver ? `
+          <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+            <div>
+              <strong>Чек выше бюджета на ${window.RationEngine.formatRub(-diff)}</strong><br/>
+              <span style="font-size:13.5px;">Заменим самые дорогие блюда на более выгодные или вычеркни то, что уже есть дома.</span>
+            </div>
+            <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
+          </div>
+        ` : ''}
+
+        <div class="tab-bar">
+          <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu">📅 Меню</button>
+          <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping">🛒 Корзина (${toBuyCount})</button>
+          <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge">🧊 Остатки (${leftoversCount})</button>
+          <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics">📊 Аналитика</button>
+        </div>
+
+        <div>
+          ${state.activeTab === 'menu' ? renderMenuTab(plan, summary) : ''}
+          ${state.activeTab === 'shopping' ? renderShoppingTab(summary) : ''}
+          ${state.activeTab === 'fridge' ? renderFridgeTab(summary) : ''}
+          ${state.activeTab === 'analytics' ? renderAnalyticsTab(plan, summary) : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMenuTab(plan, summary) {
+    const day = plan.days[state.activeDay] || plan.days[0];
+    const daySum = summary.daySummaries[state.activeDay];
+    const promos = state.usePromos ? summary.promos : null;
+    const carryKeys = new Set(Object.keys(state.profile.carryoverStock || {}).filter(k => state.profile.carryoverStock[k] > 0));
+
+    return `
+      <div class="day-pills">
+        ${plan.days.map((d, idx) => `
+          <button class="day-pill ${idx === state.activeDay ? 'active' : ''}" data-day="${idx}">
+            <div class="day-pill-name">${d.dayShort}</div>
+            <div class="day-pill-meta tabular">${summary.daySummaries[idx].dKcal} ккал</div>
+          </button>
+        `).join('')}
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 10px; flex-wrap:wrap; gap:8px;">
+        <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
+        <div style="font-size:13.5px; color:var(--ink-muted); font-weight:700;" class="tabular">
+          ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · себестоимость ≈ ${window.RationEngine.formatRub(daySum.dCost)}
+        </div>
+      </div>
+
+      <div class="meals-grid">
+        ${Object.entries(day.meals).map(([mealKey, entry]) => {
+          const r = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+          if (!r) return '';
+          const scale = entry.calScale || 1;
+          const kcal = Math.round(r.kcal * scale);
+          const p = Math.round(r.p * scale);
+          const f = Math.round(r.f * scale);
+          const c = Math.round(r.c * scale);
+          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, summary.store.multiplier, promos) * entry.portionFactor * scale);
+          const portionLabel = entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция';
+          const usesFridge = (state.profile.fridgeIds || []).some(fid => r.ingredients.some(i => i.id === fid));
+          const usesCarry = r.ingredients.some(i => carryKeys.has(i.id));
+          const photo = window.Visuals.getRecipePhoto(r);
+
+          return `
+            <div class="meal-card">
+              <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">
+                <img src="${photo}" alt="${r.name}" loading="lazy" />
+                <div class="meal-photo-badges">
+                  <span class="meal-type-glass">${window.RationEngine.MEAL_LABELS[mealKey]}</span>
+                  <span class="meal-time-glass tabular">${r.time} мин</span>
+                </div>
+                ${(entry.isBatchCookDay || entry.isBatchRepeat || usesFridge || usesCarry || r.trend2026) ? `
+                  <div class="meal-photo-bottom-tags">
+                    ${r.trend2026 ? '<span class="meal-type-glass" style="background:rgba(5,150,105,0.92);">2026</span>' : ''}
+                    ${entry.isBatchCookDay ? '<span class="batch-badge">На 2 дня</span>' : ''}
+                    ${entry.isBatchRepeat ? '<span class="batch-badge">Из заготовки</span>' : ''}
+                    ${usesCarry ? '<span class="fridge-pill">Из остатков нед. ' + (state.weekNumber - 1) + '</span>' : (usesFridge ? '<span class="fridge-pill">Из холодильника</span>' : '')}
+                  </div>
+                ` : ''}
+              </div>
+              <div class="meal-body">
+                <div>
+                  <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${r.name}</h3>
+                  <div class="meal-meta-row tabular">
+                    <span>${kcal} ккал</span>
+                    <span>Б ${p} / Ж ${f} / У ${c}</span>
+                    <span>${portionLabel}</span>
+                  </div>
+                </div>
+                <div class="meal-footer">
+                  <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">Рецепт</button>
+                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Заменить</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderShoppingTab(summary) {
+    const grouped = {};
+    summary.shoppingList.forEach(item => {
+      if (!grouped[item.cat]) grouped[item.cat] = [];
+      grouped[item.cat].push(item);
+    });
+
+    return `
+      <div class="promo-toggle-bar">
+        <div>
+          <div style="font-weight:800; font-size:14.5px;">🏷️ Акции недели в «${summary.store.name}»</div>
+          <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
+            ${state.usePromos
+              ? `Учтены скидки до −30% · экономия на этой корзине: <strong>${window.RationEngine.formatRub(summary.promoSavings)}</strong>`
+              : 'Скидки отключены — показаны обычные цены на полке'}
+          </div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-promos" ${state.usePromos ? 'checked' : ''} />
+          <span class="slider-pill"></span>
+        </label>
+      </div>
+
+      ${summary.periodDays > 7 ? `
+        <div class="callout good" style="margin-top:0; margin-bottom:12px;">
+          <span>🗓️</span>
+          <div class="tabular">
+            <strong>Умный график закупки на ${summary.periodMeta.genitive} (${summary.periodDays} дн.)</strong><br/>
+            <span style="font-size:13px; color:var(--ink-muted);">
+              Впрок 1 раз (крупы, бакалея, масла, заморозка): <strong>${window.RationEngine.formatRub(summary.pantryTotal)}</strong> ·
+              Свежее (докупать раз в неделю — овощи, молочка, мясо): <strong>${window.RationEngine.formatRub(summary.freshTotal)}</strong>
+              (≈ ${window.RationEngine.formatRub(summary.freshTotal / (summary.periodDays / 7))} / нед.)
+            </span>
+          </div>
+        </div>
+      ` : ''}
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="font-size:13.5px; color:var(--ink-muted);">
+          Считаем <strong>целыми упаковками и банками</strong>, как на кассе. Нажми на товар, если он уже есть дома.
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-mark-pantry" class="btn-secondary">🧂 Масло и специи уже дома</button>
+          <button id="btn-share-family" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">🔗 Поделиться</button>
+          <button id="btn-copy-tg" class="btn-secondary">📋 В Telegram</button>
+          <button id="btn-download-txt" class="btn-secondary">⬇️ .txt</button>
+        </div>
+      </div>
+
+      ${Object.entries(grouped).map(([cat, items]) => `
+        <div class="shop-cat-card">
+          <div class="shop-cat-title">${cat}</div>
+          ${items.map(item => {
+            const buyLabel = item.coveredByCarryover
+              ? 'Покупать не нужно'
+              : (item.packsCount
+                ? `${item.packsCount} × ${item.packLabel}`
+                : `на развес · ${window.RationEngine.formatQty(item.boughtQty, item.unit)}`);
+
+            let usageLine = '';
+            if (item.coveredByCarryover) {
+              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · закрыто остатком с прошлой недели` +
+                (item.leftoverQty > 0 ? ` (ещё останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)})` : '');
+            } else if (item.usedFromCarry > 0) {
+              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)}`;
+            } else if (item.leftoverQty > 0) {
+              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)} в запас`;
+            } else {
+              usageLine = `уйдёт полностью (${window.RationEngine.formatQty(item.qty, item.unit)})`;
+            }
+
+            return `
+            <div class="shop-item ${item.owned ? 'owned' : ''}" data-toggle-owned="${item.id}">
+              <div class="shop-item-left">
+                <div class="check-box" style="${item.owned ? 'background:var(--brand); border-color:var(--brand);' : ''}">${item.owned ? window.Visuals.icon('check', 13) : ''}</div>
+                <div>
+                  <div>
+                    <span style="font-weight:700; font-size:14.5px;">${item.name}</span>
+                    ${item.discountPct > 0 ? `<span class="promo-pill">−${item.discountPct}%</span>` : ''}
+                    ${item.coveredByCarryover ? `<span class="carry-pill">Остаток нед. ${state.weekNumber - 1}</span>` : ''}
+                    ${item.fromFridge && !item.coveredByCarryover ? `<span class="fridge-pill-soft">дома</span>` : ''}
+                  </div>
+                  <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;" class="tabular">${usageLine}</div>
+                </div>
+              </div>
+              <div class="shop-item-right tabular">
+                <div class="shop-price">
+                  ${item.discountPct > 0 ? `<span class="old-price">${window.RationEngine.formatRub(item.oldPrice)}</span>` : ''}
+                  ${window.RationEngine.formatRub(item.price)}
+                </div>
+                <div class="shop-qty">${buyLabel}</div>
+              </div>
+            </div>
+          `;
+          }).join('')}
+        </div>
+      `).join('')}
+    `;
+  }
+
+  function renderFridgeTab(summary) {
+    const selected = new Set(state.profile.fridgeIds || []);
+    const q = (state.fridgeSearch || '').trim().toLowerCase();
+    const leftovers = summary.nextWeekLeftovers || [];
+    const hasCarryover = Object.keys(state.profile.carryoverStock || {}).length > 0;
+
+    const listIds = q
+      ? Object.entries(window.INGREDIENTS_DB)
+          .filter(([, db]) => db.name.toLowerCase().includes(q))
+          .map(([id]) => id)
+          .slice(0, 24)
+      : POPULAR_FRIDGE_IDS;
+
+    return `
+      <div class="panel">
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🧊 Остатки в холодильнике после Недели ${state.weekNumber}</h3>
+            <p style="margin:0; font-size:13.5px; color:var(--ink-muted);">
+              Поскольку продукты покупаются целыми упаковками, эти остатки точно останутся дома — перенеси их в Неделю ${state.weekNumber + 1}, чтобы не покупать лишнее.
+            </p>
+          </div>
+          <div class="tabular" style="font-weight:800; font-size:16px; color:var(--brand); white-space:nowrap;">
+            Запас: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}
+          </div>
+        </div>
+
+        ${leftovers.length > 0 ? `
+          <div class="leftover-table tabular">
+            ${leftovers.slice(0, 14).map(item => `
+              <div class="leftover-row">
+                <div>
+                  <strong>${item.name}</strong>
+                  <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">${item.cat}</span>
+                </div>
+                <div style="text-align:right; white-space:nowrap;">
+                  <strong>${window.RationEngine.formatQty(item.qty, item.unit)}</strong>
+                  <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">≈ ${window.RationEngine.formatRub(item.value)}</span>
+                </div>
+              </div>
+            `).join('')}
+            ${leftovers.length > 14 ? `
+              <div class="leftover-row" style="color:var(--ink-muted); font-size:13px;">
+                И ещё ${leftovers.length - 14} позиций в запасе
+              </div>
+            ` : ''}
+          </div>
+        ` : `<div style="font-size:14px; color:var(--ink-muted); margin:10px 0;">Все купленные продукты расходуются полностью.</div>`}
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
+          <button id="btn-carryover-next-week" class="btn-primary" style="width:auto; min-height:42px; padding:10px 18px; font-size:14px;">
+            Перенести остатки в Неделю ${state.weekNumber + 1} ${window.Visuals.icon('arrowRight', 16)}
+          </button>
+          ${(state.weekNumber > 1 || hasCarryover) ? `
+            <button id="btn-reset-carryover" class="btn-secondary">Сбросить перенос (Неделя 1)</button>
+          ` : ''}
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 6px; font-size:17px; font-weight:700;">Добавить вручную, что уже лежит дома</h3>
+        <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
+          Отметь продукты, которые уже есть в холодильнике прямо сейчас — пересоберём текущую неделю вокруг них и вычеркнем из чека.
+        </p>
+
+        <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск продукта (например: творог, кабачок, фарш)..." value="${escapeHtml(state.fridgeSearch)}" />
+
+        <div class="fridge-chips-grid">
+          ${listIds.map(id => {
+            const db = window.INGREDIENTS_DB[id];
+            if (!db) return '';
+            const isSel = selected.has(id);
+            return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}</button>`;
+          }).join('')}
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+          <div style="font-size:14px; font-weight:700;" class="tabular">
+            Выбрано вручную: <strong>${selected.size}</strong>
+            ${summary.fridgeSavings > 0 ? ` · Экономия: <span style="color:var(--brand);">${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
+          </div>
+          <div style="display:flex; gap:8px;">
+            ${selected.size > 0 ? `<button id="btn-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
+            <button id="btn-fridge-apply" class="btn-secondary" style="border-color:var(--brand); color:var(--brand);">Встроить в меню</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAnalyticsTab(plan, summary) {
+    const pct = (val, target) => Math.min(100, Math.round((val / Math.max(1, target)) * 100));
+
+    return `
+      <div class="meals-grid">
+        <div class="panel" style="margin-bottom:0;">
+          <h3 style="margin:0 0 14px; font-size:17px; font-weight:700;">🎯 Попадание в норму КБЖУ</h3>
+          <div class="bar-row tabular">
+            <div class="bar-head"><span>Калории</span><span>${summary.avgDayKcal} / ${plan.targets.kcal} ккал</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayKcal, plan.targets.kcal)}%;"></div></div>
+          </div>
+          <div class="bar-row tabular">
+            <div class="bar-head"><span>Белки</span><span>${summary.avgDayP} / ${plan.targets.p} г</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayP, plan.targets.p)}%; background:#047857;"></div></div>
+          </div>
+          <div class="bar-row tabular">
+            <div class="bar-head"><span>Жиры</span><span>${summary.avgDayF} / ${plan.targets.f} г</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayF, plan.targets.f)}%; background:#D97706;"></div></div>
+          </div>
+          <div class="bar-row tabular" style="margin-bottom:0;">
+            <div class="bar-head"><span>Углеводы</span><span>${summary.avgDayC} / ${plan.targets.c} г</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayC, plan.targets.c)}%; background:#0284C7;"></div></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:0;">
+          <h3 style="margin:0 0 10px; font-size:17px; font-weight:700;">🏪 Эта же корзина в других сетях</h3>
+          <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;">
+            Сравнение реального чека по целым упаковкам. Нажми на сеть, чтобы пересчитать.
+          </div>
+          ${summary.storeComparison.map(st => `
+            <div class="compare-row ${st.isCurrent ? 'current' : ''}" data-switch-store="${st.id}" style="cursor:pointer;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="store-logo-sm">${window.Visuals.getStoreLogoSvg(st.id)}</div>
+                <div>
+                  <div style="font-weight:800; font-size:14px;">${st.name} ${st.isCurrent ? '· выбран' : ''}</div>
+                  <div style="font-size:12px; color:var(--ink-muted);">${st.tier}</div>
+                </div>
+              </div>
+              <div class="tabular" style="text-align:right;">
+                <div style="font-weight:800; font-size:14.5px;">${window.RationEngine.formatRub(st.price)}</div>
+                ${!st.isCurrent ? `
+                  <div style="font-size:12px; font-weight:700; color:${st.diff < 0 ? 'var(--brand)' : 'var(--danger)'};">
+                    ${st.diff < 0 ? `−${window.RationEngine.formatRub(-st.diff)}` : `+${window.RationEngine.formatRub(st.diff)}`}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="meals-grid" style="margin-top:12px;">
+        <div class="panel" style="margin-bottom:0;">
+          <h3 style="margin:0 0 10px; font-size:17px; font-weight:700;">⏰ Утренние напоминания и разморозка</h3>
+          <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
+            Добавь план на 7 дней в Календарь телефона — утром придёт меню дня, а вечером в 20:30 напоминание достать мясо или рыбу из морозилки.
+          </p>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+            <span style="font-size:13.5px; font-weight:700;">Время утром:</span>
+            ${[7, 8, 9].map(h => `
+              <button class="pill-btn ${state.reminderHour === h ? 'active' : ''}" data-rem-hour="${h}" style="padding:6px 12px; font-size:13px;">0${h}:00</button>
+            `).join('')}
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-download-ics" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📆 В Календарь (.ics)</button>
+            <button id="btn-test-notify" class="btn-secondary">🔔 Тест уведомления</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:0;">
+          <h3 style="margin:0 0 10px; font-size:17px; font-weight:700;">План заготовок на воскресенье</h3>
+          <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:14px;">
+            ${summary.prepTips.map(t => `<li>${t}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindDashboardEvents() {
+    document.getElementById('btn-dismiss-shared')?.addEventListener('click', () => {
+      state.isSharedView = false;
+      history.replaceState(null, '', location.pathname);
+      render();
+    });
+
+    document.querySelectorAll('[data-dash-period]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const prevDays = Number(state.profile.periodDays) || 7;
+        const nextDays = Number(btn.dataset.dashPeriod) || 7;
+        if (prevDays !== nextDays) {
+          state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / 100) * 100;
+          state.profile.periodDays = nextDays;
+          render();
+          const meta = window.RationEngine.getPeriodMeta(nextDays);
+          showToast(`Закупка пересчитана на ${meta.genitive} (${meta.short}).`);
+        }
+      });
+    });
+
+    document.getElementById('btn-edit-quiz')?.addEventListener('click', () => {
+      state.view = 'wizard'; state.step = 1; render();
+    });
+
+    document.getElementById('btn-regen-week')?.addEventListener('click', () => {
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      render();
+      showToast(`Обновили меню на Неделю ${state.weekNumber}`);
+    });
+
+    document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
+
+    document.getElementById('btn-optimize-budget')?.addEventListener('click', () => {
+      state.plan = window.RationEngine.optimizePlanForBudget(state.plan, state.profile, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+      });
+      render();
+      showToast('Блюда оптимизированы под твой бюджет.');
+    });
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => { state.activeTab = btn.dataset.tab; render(); });
+    });
+
+    document.querySelectorAll('[data-day]').forEach(btn => {
+      btn.addEventListener('click', () => { state.activeDay = Number(btn.dataset.day); render(); });
+    });
+
+    document.querySelectorAll('[data-swap-meal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.plan = window.RationEngine.swapMeal(state.plan, Number(btn.dataset.dayIdx), btn.dataset.swapMeal, state.profile);
+        render();
+        showToast('Блюдо заменено, чек пересчитан.');
+      });
+    });
+
+    document.querySelectorAll('[data-open-recipe]').forEach(el => {
+      el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
+    });
+
+    document.getElementById('toggle-promos')?.addEventListener('change', e => {
+      state.usePromos = e.target.checked;
+      render();
+      showToast(state.usePromos ? 'Акции недели включены.' : 'Показаны обычные цены.');
+    });
+
+    document.querySelectorAll('[data-toggle-owned]').forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.toggleOwned;
+        state.ownedIngredients[id] = !state.ownedIngredients[id];
+        render();
+      });
+    });
+
+    document.getElementById('btn-mark-pantry')?.addEventListener('click', () => {
+      const pantryIds = ['olive_oil', 'spices', 'soy_sauce', 'flour', 'sesame', 'honey'];
+      pantryIds.forEach(id => { state.ownedIngredients[id] = true; });
+      render();
+      showToast('Масло, соусы и специи вычеркнуты — чек пересчитан.');
+    });
+
+    document.getElementById('btn-share-family')?.addEventListener('click', () => {
+      const encoded = window.RationEngine.encodeShareState(state);
+      const url = `${location.origin}${location.pathname}#share=${encoded}`;
+      copyText(url, 'Ссылка на совместную корзину скопирована.');
+    });
+
+    document.getElementById('btn-copy-tg')?.addEventListener('click', () => {
+      copyText(buildTelegramExportText(), 'Список покупок и меню скопированы для Telegram.');
+    });
+
+    document.getElementById('btn-download-txt')?.addEventListener('click', () => {
+      downloadFile(`sytyi-plan-week${state.weekNumber}-${state.profile.storeId}.txt`, buildTelegramExportText(), 'text/plain;charset=utf-8');
+      showToast('Файл .txt сохранён.');
+    });
+
+    // Перенос остатков на следующую неделю!
+    document.getElementById('btn-carryover-next-week')?.addEventListener('click', () => {
+      const summary = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+      });
+      const nextStock = {};
+      summary.nextWeekLeftovers.forEach(item => {
+        if (item.qty > 0) nextStock[item.id] = item.qty;
+      });
+      state.profile.carryoverStock = nextStock;
+      state.weekNumber = (state.weekNumber || 1) + 1;
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeTab = 'shopping';
+      state.activeDay = 0;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Собрали Неделю ${state.weekNumber} с учётом ${Object.keys(nextStock).length} остатков из холодильника.`);
+    });
+
+    document.getElementById('btn-reset-carryover')?.addEventListener('click', () => {
+      state.weekNumber = 1;
+      state.profile.carryoverStock = {};
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      render();
+      showToast('Сбросили перенос — снова Неделя 1.');
+    });
+
+    const fridgeSearchEl = document.getElementById('fridge-search');
+    if (fridgeSearchEl) {
+      fridgeSearchEl.addEventListener('input', e => {
+        state.fridgeSearch = e.target.value;
+        render();
+        const nextEl = document.getElementById('fridge-search');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+      });
+    }
+    document.querySelectorAll('[data-fridge-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
+        toggleArr(state.profile.fridgeIds, btn.dataset.fridgeId);
+        render();
+      });
+    });
+    document.getElementById('btn-fridge-clear')?.addEventListener('click', () => {
+      state.profile.fridgeIds = [];
+      render();
+    });
+    document.getElementById('btn-fridge-apply')?.addEventListener('click', () => {
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeTab = 'menu';
+      render();
+      showToast('Меню пересобрано с учётом твоего холодильника.');
+    });
+
+    document.querySelectorAll('[data-switch-store]').forEach(el => {
+      el.addEventListener('click', () => {
+        state.profile.storeId = el.dataset.switchStore;
+        state.plan.storeId = el.dataset.switchStore;
+        render();
+        showToast(`Чек пересчитан под ${window.RationEngine.getStore(state.profile.storeId).name}.`);
+      });
+    });
+    document.querySelectorAll('[data-rem-hour]').forEach(btn => {
+      btn.addEventListener('click', () => { state.reminderHour = Number(btn.dataset.remHour); render(); });
+    });
+    document.getElementById('btn-download-ics')?.addEventListener('click', () => {
+      const ics = window.RationEngine.buildIcsCalendar(state.plan, state.profile, state.reminderHour, state.customRecipes);
+      downloadFile('sytyi-plan-reminders.ics', ics, 'text/calendar;charset=utf-8');
+      showToast('Календарь напоминаний (.ics) скачан.');
+    });
+    document.getElementById('btn-test-notify')?.addEventListener('click', () => {
+      const day0 = state.plan.days[state.activeDay] || state.plan.days[0];
+      const firstMeal = Object.values(day0.meals)[0];
+      const r = firstMeal ? window.RationEngine.findRecipe(firstMeal.recipeId, state.customRecipes) : null;
+      const body = r ? `Сегодня по плану: ${r.name}.` : 'Пора готовить по плану.';
+
+      if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+          new Notification('Сытый План — Напоминание', { body });
+          showToast('Уведомление отправлено.');
+        } else if (Notification.permission !== 'denied') {
+          Notification.requestPermission().then(perm => {
+            if (perm === 'granted') {
+              new Notification('Сытый План — Напоминание', { body });
+              showToast('Уведомления включены.');
+            } else {
+              showToast(`Пример напоминания: ${body}`);
+            }
+          });
+        } else {
+          showToast(`Пример напоминания: ${body}`);
+        }
+      } else {
+        showToast(`Пример напоминания: ${body}`);
+      }
+    });
+  }
+
+  // ===== Модалка «Хочу конкретное блюдо» =====
+  function openCravingModal() {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').innerHTML = window.Visuals.icon('spark', 22);
+    document.getElementById('modal-title').textContent = 'Хочу конкретное блюдо';
+    document.getElementById('modal-subtitle').textContent = 'Напиши желание — подберём ПП-версию, посчитаем КБЖУ и добавим в чек.';
+
+    const activeMeals = Object.keys(state.plan.days[state.activeDay]?.meals || { lunch: true });
+    const presets = [
+      'ПП-шаурма до 200 ₽',
+      'Пицца на лаваше',
+      'Домашний бургер с индейкой',
+      'Поке-боул с лососем',
+      'Паста Карбонара лайт',
+      'ПП-панкейки с бананом',
+    ];
+
+    document.getElementById('modal-body').innerHTML = `
+      <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.04em;">ЧТО ХОЧЕТСЯ ПРИГОТОВИТЬ?</div>
+      <input id="craving-input" class="text-input" style="width:100%;" type="text" placeholder="Например: хочу шаурму ПП до 200 ₽" />
+
+      <div class="craving-prompts">
+        ${presets.map(pr => `<button type="button" class="craving-chip" data-preset="${pr}">${pr}</button>`).join('')}
+      </div>
+
+      <div class="form-grid-2">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">День недели</label>
+          <select id="craving-day" class="select-field">
+            ${state.plan.days.map((d, i) => `<option value="${i}" ${i === state.activeDay ? 'selected' : ''}>${d.dayName}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Приём пищи</label>
+          <select id="craving-meal" class="select-field">
+            ${activeMeals.map(m => `<option value="${m}" ${m === 'lunch' ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Лимит цены за порцию (необязательно, ₽)</label>
+        <input id="craving-max-price" class="text-input tabular" style="width:100%;" type="number" placeholder="Например: 200" />
+      </div>
+
+      <button id="btn-create-craving" class="btn-primary">Добавить в меню и корзину</button>
+    `;
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => { document.getElementById('craving-input').value = btn.dataset.preset; });
+    });
+
+    document.getElementById('btn-create-craving')?.addEventListener('click', () => {
+      const query = document.getElementById('craving-input').value.trim();
+      if (!query) { showToast('Напиши, какое блюдо хочешь.'); return; }
+      const dayIdx = Number(document.getElementById('craving-day').value);
+      const mealKey = document.getElementById('craving-meal').value;
+      const maxPrice = Number(document.getElementById('craving-max-price').value) || null;
+
+      const dish = window.RationEngine.generateCustomDish(query, mealKey, maxPrice, state.profile);
+      state.customRecipes.push(dish);
+
+      const prevEntry = state.plan.days[dayIdx].meals[mealKey] || {
+        portionFactor: window.RationEngine.getPortionFactor(mealKey, state.profile),
+        calScale: state.plan.calScale || 1,
+      };
+      state.plan.days[dayIdx].meals[mealKey] = {
+        ...prevEntry,
+        recipeId: dish.id,
+        isBatchRepeat: false,
+        isBatchCookDay: false,
+      };
+      state.activeDay = dayIdx;
+      state.activeTab = 'menu';
+      document.getElementById('recipe-modal').classList.add('hidden');
+      render();
+      showToast(`Добавили «${dish.name}» в меню.`);
+    });
+  }
+
+  // ===== Модалка рецепта =====
+  function openRecipeModal(recipeId, dayIdx, mealKey) {
+    const r = window.RationEngine.findRecipe(recipeId, state.customRecipes);
+    const entry = state.plan?.days[dayIdx]?.meals[mealKey];
+    if (!r || !entry) return;
+
+    const totalMult = (entry.portionFactor || 1) * (entry.calScale || 1);
+    const scale = entry.calScale || 1;
+    const store = window.RationEngine.getStore(state.profile.storeId);
+    const promos = state.usePromos ? window.RationEngine.getStorePromos(store.id) : null;
+    const cost = Math.round(window.RationEngine.calcRecipeBaseCost(r, store.multiplier, promos) * totalMult);
+
+    document.getElementById('modal-header-std').classList.add('hidden');
+    document.getElementById('modal-hero').classList.remove('hidden');
+    document.getElementById('modal-hero-img').src = window.Visuals.getRecipePhoto(r);
+    document.getElementById('modal-hero-img').alt = r.name;
+    document.getElementById('modal-hero-title').textContent = r.name;
+    document.getElementById('modal-hero-subtitle').textContent =
+      `${r.time} мин · ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)}) · себестоимость ≈ ${window.RationEngine.formatRub(cost)}`;
+
+    const ingHtml = r.ingredients.map(ing => {
+      const db = window.INGREDIENTS_DB[ing.id];
+      if (!db) return '';
+      const qty = db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * totalMult)) : Math.round((ing.qty * totalMult) / 5) * 5;
+      return `<li><span>${db.name}</span><strong class="tabular">${window.RationEngine.formatQty(qty, db.unit)}</strong></li>`;
+    }).join('');
+
+    const stepsHtml = r.steps.map(s => `<li>${s}</li>`).join('');
+
+    document.getElementById('modal-body').innerHTML = `
+      <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.04em;">
+        ИНГРЕДИЕНТЫ (${entry.portionFactor > 1 ? `на семью, ×${entry.portionFactor}` : 'на 1 порцию'})
+      </div>
+      <ul class="recipe-ing-list">${ingHtml}</ul>
+      <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:10px; letter-spacing:0.04em;">КАК ГОТОВИТЬ</div>
+      <ol class="recipe-steps">${stepsHtml}</ol>
+    `;
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+  }
+
+  document.getElementById('modal-close')?.addEventListener('click', () => {
+    document.getElementById('recipe-modal').classList.add('hidden');
+  });
+  document.getElementById('modal-close-hero')?.addEventListener('click', () => {
+    document.getElementById('recipe-modal').classList.add('hidden');
+  });
+  document.getElementById('recipe-modal')?.addEventListener('click', e => {
+    if (e.target.id === 'recipe-modal') document.getElementById('recipe-modal').classList.add('hidden');
+  });
+
+  function buildTelegramExportText() {
+    const summary = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+      usePromos: state.usePromos,
+      customRecipes: state.customRecipes,
+    });
+    const lines = [];
+    lines.push(`СЫТЫЙ ПЛАН — Цикл ${state.weekNumber} (${summary.periodMeta.label}, ${summary.periodDays} дн.)`);
+    lines.push(`Магазин: ${summary.store.name}${state.usePromos ? ` (акции −${window.RationEngine.formatRub(summary.promoSavings)})` : ''}`);
+    lines.push(`Чек на кассе (${summary.periodMeta.short}): ${window.RationEngine.formatRub(summary.totalCost)} (докупить: ${window.RationEngine.formatRub(summary.remainingToBuyTotal)})`);
+    lines.push(`Останется в запас на Неделю ${state.weekNumber + 1}: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}`);
+    lines.push(`Среднее КБЖУ: ${summary.avgDayKcal} ккал (Б ${summary.avgDayP} / Ж ${summary.avgDayF} / У ${summary.avgDayC})`);
+    lines.push('');
+    lines.push('СПИСОК ПОКУПОК:');
+
+    const grouped = {};
+    summary.shoppingList.filter(i => !i.owned).forEach(i => {
+      if (!grouped[i.cat]) grouped[i.cat] = [];
+      grouped[i.cat].push(i);
+    });
+
+    Object.entries(grouped).forEach(([cat, items]) => {
+      lines.push(`\n— ${cat}:`);
+      items.forEach(i => {
+        const promoTxt = i.discountPct > 0 ? ` [−${i.discountPct}%]` : '';
+        const buyTxt = i.packsCount ? `${i.packsCount} × ${i.packLabel}` : window.RationEngine.formatQty(i.boughtQty, i.unit);
+        lines.push(`[ ] ${i.name} — ${buyTxt} (нужно ${window.RationEngine.formatQty(i.qty, i.unit)}) · ≈ ${window.RationEngine.formatRub(i.price)}${promoTxt}`);
+      });
+    });
+
+    lines.push('\nМЕНЮ ПО ДНЯМ:');
+    state.plan.days.forEach(d => {
+      lines.push(`\n${d.dayName}:`);
+      Object.entries(d.meals).forEach(([mKey, entry]) => {
+        const r = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+        if (r) lines.push(`- ${window.RationEngine.MEAL_LABELS[mKey]}: ${r.name}`);
+      });
+    });
+
+    return lines.join('\n');
+  }
+
+  function copyText(text, successMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+    } else {
+      fallbackCopy(text, successMsg);
+    }
+  }
+
+  function fallbackCopy(text, successMsg) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(successMsg);
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function toggleArr(arr, val) {
+    const idx = arr.indexOf(val);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(val);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  render();
+})();

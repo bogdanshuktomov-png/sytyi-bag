@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F7A4C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Сытый План" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Сытый План — бесплатный конструктор рациона и корзины</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800&family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Подключаем Telegram WebApp SDK только при запуске внутри Telegram -->
+  <script>
+    if (location.hash.includes('tgWebApp') || location.search.includes('tgWebApp')) {
+      const s = document.createElement('script');
+      s.src = 'https://telegram.org/js/telegram-web-app.js';
+      s.async = true;
+      document.head.appendChild(s);
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Контент рендерится динамически из app.js -->
+  </div>
+
+  <!-- Модальное окно рецепта / генератора блюд -->
+  <div id="recipe-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-sheet">
+      <div id="modal-hero" class="modal-hero-photo hidden">
+        <img id="modal-hero-img" src="" alt="" />
+        <button id="modal-close-hero" class="modal-close-float" aria-label="Закрыть">✕</button>
+        <div class="modal-hero-scrim">
+          <h2 id="modal-hero-title" class="modal-title"></h2>
+          <p id="modal-hero-subtitle" class="modal-subtitle"></p>
+        </div>
+      </div>
+      <div id="modal-header-std" class="modal-header">
+        <div class="modal-title-wrap">
+          <span id="modal-emoji" class="modal-emoji"></span>
+          <div>
+            <h2 id="modal-title" class="modal-title"></h2>
+            <p id="modal-subtitle" class="modal-subtitle"></p>
+          </div>
+        </div>
+        <button id="modal-close" class="icon-btn" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Всплывающие уведомления -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data/stores.js"></script>
+  <script src="data/geo.js"></script>
+  <script src="data/recipes.js"></script>
+  <script src="data/recipes_2026.js"></script>
+  <script src="data/visuals.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
