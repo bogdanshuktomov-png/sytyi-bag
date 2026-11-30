@@ -1302,15 +1302,17 @@
           </div>
         ` : ''}
 
-        <div class="tab-bar">
+        <div class="tab-bar tab-bar-5">
           <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu">📅 Меню</button>
+          <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary">🔥 Дневник</button>
           <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping">🛒 Корзина (${toBuyCount})</button>
           <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge">🧊 Остатки (${leftoversCount})</button>
-          <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics">📊 Аналитика</button>
+          <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics">📊 Итоги</button>
         </div>
 
         <div>
           ${state.activeTab === 'menu' ? renderMenuTab(plan, summary) : ''}
+          ${state.activeTab === 'diary' ? renderDiaryTab(plan, summary) : ''}
           ${state.activeTab === 'shopping' ? renderShoppingTab(summary) : ''}
           ${state.activeTab === 'fridge' ? renderFridgeTab(summary) : ''}
           ${state.activeTab === 'analytics' ? renderAnalyticsTab(plan, summary) : ''}
@@ -1327,19 +1329,8 @@
     const storeFactor = window.RationEngine.getStorePriceFactor(summary.store);
     const carryKeys = new Set(Object.keys(state.profile.carryoverStock || {}).filter(k => state.profile.carryoverStock[k] > 0));
     const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
-    const fact = window.RationEngine.calcDayFact(day, dayIdx, targets, {
-      customRecipes: state.customRecipes,
-      recipeEdits: state.recipeEdits,
-      dayLogs: state.dayLogs,
-      dayExtras: state.dayExtras,
-    });
     const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
-    const dayExtras = (state.dayExtras && state.dayExtras[dayIdx]) || [];
     const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
-
-    const pct = (val, max) => Math.min(100, Math.round((val / Math.max(1, max)) * 100));
-    const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
-    const deficitName = fact.topDeficit === 'p' ? 'белка' : (fact.topDeficit === 'f' ? 'жиров' : 'углеводов');
 
     return `
       <div class="day-pills">
@@ -1359,37 +1350,6 @@
           `).join('')}
         </div>
       ` : ''}
-
-      <div class="diary-panel tabular">
-        <div class="diary-head">
-          <div>
-            <div class="diary-title">📊 Счётчик КБЖУ · ${day.dayName}</div>
-            <div class="diary-sub">
-              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${daySum.dKcal} ккал
-            </div>
-          </div>
-          <div class="diary-kcal-badge">
-            <strong>${fact.eaten.kcal}</strong> <span>/ ${targets.kcal} ккал</span>
-          </div>
-        </div>
-        <div class="diary-bars">
-          <div class="diary-bar-item">
-            <div class="diary-bar-top"><span>Белки</span><strong>${fact.eaten.p} / ${targets.p} г</strong></div>
-            <div class="diary-bar-track"><div class="diary-bar-fill p" style="width:${pct(fact.eaten.p, targets.p)}%"></div></div>
-            <div class="diary-bar-rem">${remLabel(fact.remaining.p)}</div>
-          </div>
-          <div class="diary-bar-item">
-            <div class="diary-bar-top"><span>Жиры</span><strong>${fact.eaten.f} / ${targets.f} г</strong></div>
-            <div class="diary-bar-track"><div class="diary-bar-fill f" style="width:${pct(fact.eaten.f, targets.f)}%"></div></div>
-            <div class="diary-bar-rem">${remLabel(fact.remaining.f)}</div>
-          </div>
-          <div class="diary-bar-item">
-            <div class="diary-bar-top"><span>Углеводы</span><strong>${fact.eaten.c} / ${targets.c} г</strong></div>
-            <div class="diary-bar-track"><div class="diary-bar-fill c" style="width:${pct(fact.eaten.c, targets.c)}%"></div></div>
-            <div class="diary-bar-rem">${remLabel(fact.remaining.c)}</div>
-          </div>
-        </div>
-      </div>
 
       <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 10px; flex-wrap:wrap; gap:8px;">
         <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
@@ -1448,18 +1408,6 @@
                     <span>${portionLabel}</span>
                   </div>
                 </div>
-                <div class="meal-eaten-bar">
-                  <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}">
-                    ${log.eaten ? '✓ Съедено' : '○ Отметить съеденным'}
-                  </button>
-                  ${log.eaten ? `
-                    <div class="portion-mult-pills tabular">
-                      ${[0.5, 1, 1.5].map(m => `
-                        <button type="button" class="mult-pill ${(Number(log.mult) || 1) === m ? 'active' : ''}" data-eaten-mult="${m}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m}×</button>
-                      `).join('')}
-                    </div>
-                  ` : ''}
-                </div>
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
                   <div style="display:flex; gap:6px;">
@@ -1491,6 +1439,107 @@
           `).join('')}
         </div>
       ` : ''}
+    `;
+  }
+
+  function renderDiaryTab(plan, summary) {
+    const dayIdx = state.activeDay;
+    const day = plan.days[dayIdx] || plan.days[0];
+    const daySum = summary.daySummaries[dayIdx];
+    const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
+    const fact = window.RationEngine.calcDayFact(day, dayIdx, targets, {
+      customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
+      dayLogs: state.dayLogs,
+      dayExtras: state.dayExtras,
+    });
+    const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
+    const dayExtras = (state.dayExtras && state.dayExtras[dayIdx]) || [];
+
+    const pct = (val, max) => Math.min(100, Math.round((val / Math.max(1, max)) * 100));
+    const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
+    const deficitName = fact.topDeficit === 'p' ? 'белка' : (fact.topDeficit === 'f' ? 'жиров' : 'углеводов');
+
+    return `
+      <div class="day-pills">
+        ${plan.days.map((d, idx) => `
+          <button class="day-pill ${idx === dayIdx ? 'active' : ''}" data-day="${idx}">
+            <div class="day-pill-name">${d.dayShort}</div>
+            <div class="day-pill-meta tabular">${summary.daySummaries[idx].dKcal} ккал</div>
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="diary-panel tabular">
+        <div class="diary-head">
+          <div>
+            <div class="diary-title">🔥 Дневник КБЖУ · ${day.dayName}</div>
+            <div class="diary-sub">
+              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${daySum.dKcal} ккал
+            </div>
+          </div>
+          <div class="diary-kcal-badge">
+            <strong>${fact.eaten.kcal}</strong> <span>/ ${targets.kcal} ккал</span>
+          </div>
+        </div>
+        <div class="diary-bars">
+          <div class="diary-bar-item">
+            <div class="diary-bar-top"><span>Белки</span><strong>${fact.eaten.p} / ${targets.p} г</strong></div>
+            <div class="diary-bar-track"><div class="diary-bar-fill p" style="width:${pct(fact.eaten.p, targets.p)}%"></div></div>
+            <div class="diary-bar-rem">${remLabel(fact.remaining.p)}</div>
+          </div>
+          <div class="diary-bar-item">
+            <div class="diary-bar-top"><span>Жиры</span><strong>${fact.eaten.f} / ${targets.f} г</strong></div>
+            <div class="diary-bar-track"><div class="diary-bar-fill f" style="width:${pct(fact.eaten.f, targets.f)}%"></div></div>
+            <div class="diary-bar-rem">${remLabel(fact.remaining.f)}</div>
+          </div>
+          <div class="diary-bar-item">
+            <div class="diary-bar-top"><span>Углеводы</span><strong>${fact.eaten.c} / ${targets.c} г</strong></div>
+            <div class="diary-bar-track"><div class="diary-bar-fill c" style="width:${pct(fact.eaten.c, targets.c)}%"></div></div>
+            <div class="diary-bar-rem">${remLabel(fact.remaining.c)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px; margin-bottom:0;">
+        <div style="font-weight:800; font-size:15px; margin-bottom:10px;">🍽️ Блюда по плану — отметь съеденное</div>
+        <div class="diary-meals-list">
+          ${Object.entries(day.meals).map(([mealKey, entry]) => {
+            const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+            if (!rawR) return '';
+            const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
+            const scale = entry.calScale || 1;
+            const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
+            const mult = log.eaten ? (Number(log.mult) || 1) : 1;
+            const kcal = Math.round(r.kcal * scale * mult);
+            const p = Math.round(r.p * scale * mult);
+            const f = Math.round(r.f * scale * mult);
+            const c = Math.round(r.c * scale * mult);
+
+            return `
+              <div class="diary-meal-row ${log.eaten ? 'is-eaten' : ''}">
+                <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
+                  <div class="diary-meal-type">${window.RationEngine.MEAL_LABELS[mealKey]}</div>
+                  <div class="diary-meal-name">${r.name}</div>
+                  <div class="diary-meal-macros tabular">${kcal} ккал · Б ${p} / Ж ${f} / У ${c}</div>
+                </div>
+                <div class="diary-meal-controls">
+                  <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}">
+                    ${log.eaten ? '✓ Съел' : '○ Съел'}
+                  </button>
+                  ${log.eaten ? `
+                    <div class="portion-mult-pills tabular">
+                      ${[0.5, 1, 1.5].map(m => `
+                        <button type="button" class="mult-pill ${(Number(log.mult) || 1) === m ? 'active' : ''}" data-eaten-mult="${m}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m}×</button>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
 
       <div class="extras-card">
         <div class="extras-header">
@@ -2095,89 +2144,145 @@
     });
   }
 
-  // ===== Модалка «Хочу конкретное блюдо» =====
+  // ===== Модалка «Хочу конкретное блюдо» (выбор из выпадающего списка нашей базы 278 блюд) =====
   function openCravingModal() {
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').innerHTML = window.Visuals.icon('spark', 22);
     document.getElementById('modal-title').textContent = 'Хочу конкретное блюдо';
-    document.getElementById('modal-subtitle').textContent = 'Напиши желание — подберём ПП-версию, посчитаем КБЖУ и добавим в чек.';
+    document.getElementById('modal-subtitle').textContent = 'Выбери любое из 278 блюд нашей базы — добавим в меню и пересчитаем корзину.';
 
-    const activeMeals = Object.keys(state.plan.days[state.activeDay]?.meals || { lunch: true });
-    const cur = window.RationEngine.getCountryMeta(state.profile.country || 'ru').currency;
-    const samplePrice = state.profile.country === 'rs' ? 300 : 200;
-    const presets = [
-      `ПП-шаурма до ${samplePrice} ${cur}`,
-      'Пицца на лаваше',
-      'Домашний бургер с индейкой',
-      'Поке-боул с лососем',
-      'Паста Карбонара лайт',
-      'ПП-панкейки с бананом',
-    ];
+    const activeMeals = Object.keys(state.plan.days[state.activeDay]?.meals || { breakfast: true, lunch: true, dinner: true });
+    const store = window.RationEngine.getStore(state.profile.storeId);
+    const storeFactor = window.RationEngine.getStorePriceFactor(store);
+    const promos = state.usePromos ? window.RationEngine.getStorePromos(store.id) : null;
 
-    document.getElementById('modal-body').innerHTML = `
-      <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.04em;">ЧТО ХОЧЕТСЯ ПРИГОТОВИТЬ?</div>
-      <input id="craving-input" class="text-input" style="width:100%;" type="text" placeholder="Например: хочу шаурму ПП до ${samplePrice} ${cur}" />
+    // Объединяем всю базу рецептов + 6 шаблонов без дублей
+    const allDishes = [
+      ...window.RECIPES_DB,
+      ...(window.CRAVING_TEMPLATES || []).map(t => t.recipe),
+    ].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
-      <div class="craving-prompts">
-        ${presets.map(pr => `<button type="button" class="craving-chip" data-preset="${pr}">${pr}</button>`).join('')}
-      </div>
+    let selectedDay = state.activeDay;
+    let selectedMeal = activeMeals.includes('lunch') ? 'lunch' : activeMeals[0];
+    let filterByMeal = true;
+    let searchQ = '';
+    let selectedRecipeId = '';
 
-      <div class="form-grid-2">
-        <div>
-          <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">День недели</label>
-          <select id="craving-day" class="select-field">
-            ${state.plan.days.map((d, i) => `<option value="${i}" ${i === state.activeDay ? 'selected' : ''}>${d.dayName}</option>`).join('')}
-          </select>
+    const getFilteredDishes = () => {
+      const q = searchQ.trim().toLowerCase();
+      return allDishes.filter(r => {
+        if (filterByMeal && r.meal !== selectedMeal) return false;
+        if (q && !r.name.toLowerCase().includes(q) && !(r.tasteGroup || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+    };
+
+    const renderCravingBody = () => {
+      const list = getFilteredDishes();
+      if (!list.some(r => r.id === selectedRecipeId)) {
+        selectedRecipeId = list[0]?.id || '';
+      }
+      const chosen = list.find(r => r.id === selectedRecipeId) || null;
+      const chosenCost = chosen ? window.RationEngine.calcRecipeBaseCost(chosen, storeFactor, promos) : 0;
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="form-grid-2" style="margin-bottom:12px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">День недели</label>
+            <select id="craving-day" class="select-field">
+              ${state.plan.days.map((d, i) => `<option value="${i}" ${i === selectedDay ? 'selected' : ''}>${d.dayName}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Приём пищи</label>
+            <select id="craving-meal" class="select-field">
+              ${activeMeals.map(m => `<option value="${m}" ${m === selectedMeal ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
+            </select>
+          </div>
         </div>
-        <div>
-          <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Приём пищи</label>
-          <select id="craving-meal" class="select-field">
-            ${activeMeals.map(m => `<option value="${m}" ${m === 'lunch' ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
-          </select>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+          <label for="craving-recipe-select" style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em;">ВЫБЕРИ БЛЮДО (${list.length} ШТ.)</label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--ink-muted); cursor:pointer;">
+            <input type="checkbox" id="craving-filter-meal" ${filterByMeal ? 'checked' : ''} />
+            Только «${window.RationEngine.MEAL_LABELS[selectedMeal]}»
+          </label>
         </div>
-      </div>
 
-      <div style="margin-bottom:16px;">
-        <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Лимит цены за порцию (необязательно, ${cur})</label>
-        <input id="craving-max-price" class="text-input tabular" style="width:100%;" type="number" placeholder="Например: ${samplePrice}" />
-      </div>
+        <input id="craving-search" class="text-input" style="width:100%; margin-bottom:8px;" type="text" placeholder="Быстрый поиск по списку: сырники, паста, плескавица, борщ..." value="${escapeHtml(searchQ)}" />
 
-      <button id="btn-create-craving" class="btn-primary">Добавить в меню и корзину</button>
-    `;
+        <select id="craving-recipe-select" class="select-field" style="margin-bottom:14px;">
+          ${list.length > 0
+            ? list.map(r => {
+                const c = window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos);
+                return `<option value="${r.id}" ${r.id === selectedRecipeId ? 'selected' : ''}>${escapeHtml(r.name)} — ${r.kcal} ккал · ≈ ${window.RationEngine.formatRub(c)}</option>`;
+              }).join('')
+            : '<option value="">Ничего не найдено — очисти поиск или сними галочку</option>'}
+        </select>
 
+        ${chosen ? `
+          <div class="craving-preview-card">
+            <img class="craving-preview-img" src="${window.Visuals.getRecipePhoto(chosen)}" alt="${escapeHtml(chosen.name)}" />
+            <div class="craving-preview-info tabular">
+              <div class="craving-preview-title">${escapeHtml(chosen.name)}</div>
+              <div class="craving-preview-meta">${chosen.time} мин · ${chosen.kcal} ккал · Б ${chosen.p} / Ж ${chosen.f} / У ${chosen.c}</div>
+              <div class="craving-preview-price">≈ ${window.RationEngine.formatRub(chosenCost)} / порц.</div>
+            </div>
+          </div>
+        ` : ''}
+
+        <button id="btn-create-craving" class="btn-primary" ${!chosen ? 'disabled' : ''}>Поставить в меню и обновить корзину</button>
+      `;
+
+      document.getElementById('craving-day')?.addEventListener('change', e => {
+        selectedDay = Number(e.target.value);
+      });
+      document.getElementById('craving-meal')?.addEventListener('change', e => {
+        selectedMeal = e.target.value;
+        renderCravingBody();
+      });
+      document.getElementById('craving-filter-meal')?.addEventListener('change', e => {
+        filterByMeal = e.target.checked;
+        renderCravingBody();
+      });
+      const searchEl = document.getElementById('craving-search');
+      if (searchEl) {
+        searchEl.addEventListener('input', e => {
+          searchQ = e.target.value;
+          renderCravingBody();
+          const next = document.getElementById('craving-search');
+          if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+        });
+      }
+      document.getElementById('craving-recipe-select')?.addEventListener('change', e => {
+        selectedRecipeId = e.target.value;
+        renderCravingBody();
+      });
+
+      document.getElementById('btn-create-craving')?.addEventListener('click', () => {
+        if (!chosen) return;
+        const prevEntry = state.plan.days[selectedDay].meals[selectedMeal] || {
+          portionFactor: window.RationEngine.getPortionFactor(selectedMeal, state.profile),
+          calScale: state.plan.calScale || 1,
+        };
+        state.plan.days[selectedDay].meals[selectedMeal] = {
+          ...prevEntry,
+          recipeId: chosen.id,
+          isBatchRepeat: false,
+          isBatchCookDay: false,
+        };
+        state.activeDay = selectedDay;
+        state.activeTab = 'menu';
+        document.getElementById('recipe-modal').classList.add('hidden');
+        haptic('medium');
+        render();
+        showToast(`Добавили «${chosen.name}» в ${state.plan.days[selectedDay].dayShort} — корзина пересчитана.`);
+      });
+    };
+
+    renderCravingBody();
     document.getElementById('recipe-modal').classList.remove('hidden');
-
-    document.querySelectorAll('[data-preset]').forEach(btn => {
-      btn.addEventListener('click', () => { document.getElementById('craving-input').value = btn.dataset.preset; });
-    });
-
-    document.getElementById('btn-create-craving')?.addEventListener('click', () => {
-      const query = document.getElementById('craving-input').value.trim();
-      if (!query) { showToast('Напиши, какое блюдо хочешь.'); return; }
-      const dayIdx = Number(document.getElementById('craving-day').value);
-      const mealKey = document.getElementById('craving-meal').value;
-      const maxPrice = Number(document.getElementById('craving-max-price').value) || null;
-
-      const dish = window.RationEngine.generateCustomDish(query, mealKey, maxPrice, state.profile);
-      state.customRecipes.push(dish);
-
-      const prevEntry = state.plan.days[dayIdx].meals[mealKey] || {
-        portionFactor: window.RationEngine.getPortionFactor(mealKey, state.profile),
-        calScale: state.plan.calScale || 1,
-      };
-      state.plan.days[dayIdx].meals[mealKey] = {
-        ...prevEntry,
-        recipeId: dish.id,
-        isBatchRepeat: false,
-        isBatchCookDay: false,
-      };
-      state.activeDay = dayIdx;
-      state.activeTab = 'menu';
-      document.getElementById('recipe-modal').classList.add('hidden');
-      render();
-      showToast(`Добавили «${dish.name}» в меню.`);
-    });
   }
 
   // ===== Помощник добавления продукта-добора в день =====

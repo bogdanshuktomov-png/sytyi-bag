@@ -2839,6 +2839,111 @@ img {
   padding: 2px;
 }
 
+/* ===== 5-Tab Bar, Dedicated Diary Checklist & Craving Preview Card ===== */
+.tab-bar-5 {
+  grid-template-columns: repeat(5, 1fr) !important;
+}
+
+@media (max-width: 600px) {
+  .tab-bar-5 {
+    grid-template-columns: repeat(5, 1fr) !important;
+  }
+  .tab-bar-5 .tab-btn {
+    font-size: 10.5px;
+    padding: 7px 2px;
+  }
+}
+
+.diary-meals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diary-meal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+
+.diary-meal-row.is-eaten {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.diary-meal-type {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brand-hover);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.diary-meal-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  margin-top: 1px;
+}
+
+.diary-meal-macros {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.diary-meal-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.craving-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.craving-preview-img {
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.craving-preview-title {
+  font-weight: 800;
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.craving-preview-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.craving-preview-price {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--brand-hover);
+  margin-top: 3px;
+}
+
 @media (max-width: 600px) {
   .diary-bars {
     grid-template-columns: 1fr;
