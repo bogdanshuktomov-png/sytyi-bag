@@ -32,6 +32,7 @@
     geoLoading: false,
     showAllStores: false,
     cityCandidates: [],
+    activeMemberIdx: 0,
     location: {
       city: '',
       source: '',
@@ -57,6 +58,7 @@
       weight: 76,
       height: 178,
       activity: 1.375,
+      members: [], // индивидуальные профили при adults > 1
       diet: 'omnivore',
       swipes: {},
       swipeHistory: [],
@@ -72,6 +74,10 @@
     plan: null,
     customRecipes: [],
     ownedIngredients: {},
+    recipeEdits: {}, // { [recipeId]: { [ingIdx]: { id, qty } } }
+    dayLogs: {},     // { [dayIdx]: { [mealKey]: { eaten: true, mult: 1 } } }
+    dayExtras: {},   // { [dayIdx]: [{ uid, name, emoji, qty, unit, kcal, p, f, c }] }
+    customFoods: [], // сохранённые пользователем продукты для добора
   };
 
   let state = loadState();
@@ -116,6 +122,49 @@
 
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  function ensureMembers() {
+    const p = state.profile;
+    const count = Math.max(1, Number(p.adults) || 1);
+    if (!Array.isArray(p.members)) p.members = [];
+    if (p.members.length === 0) {
+      p.members.push({
+        name: 'Человек 1',
+        gender: p.gender || 'male',
+        goal: p.goal || 'maintain',
+        age: p.age || 28,
+        weight: p.weight || 76,
+        height: p.height || 178,
+        activity: p.activity || 1.375,
+      });
+    } else {
+      // Синхронизируем 1-го участника с базовыми полями
+      p.members[0] = {
+        ...p.members[0],
+        name: p.members[0].name || 'Человек 1',
+        gender: p.gender,
+        goal: p.goal,
+        age: p.age,
+        weight: p.weight,
+        height: p.height,
+        activity: p.activity,
+      };
+    }
+    while (p.members.length < count) {
+      const idx = p.members.length;
+      const altFemale = (idx === 1 && p.gender === 'male');
+      p.members.push({
+        name: `Человек ${idx + 1}`,
+        gender: altFemale ? 'female' : 'male',
+        goal: 'maintain',
+        age: 28,
+        weight: altFemale ? 60 : 78,
+        height: altFemale ? 166 : 178,
+        activity: 1.375,
+      });
+    }
+    if (state.activeMemberIdx >= count) state.activeMemberIdx = 0;
   }
 
   let toastTimer = null;
@@ -458,8 +507,12 @@
     }
 
     if (step === 5) {
+      ensureMembers();
       const targets = window.RationEngine.calcDailyTargets(p);
       const isCustom = p.macroMode === 'custom';
+      const isMulti = !isCustom && p.adults > 1;
+      const mIdx = isMulti ? Math.min(state.activeMemberIdx || 0, p.adults - 1) : 0;
+      const cur = isMulti ? p.members[mIdx] : p;
       return `
         <div class="pill-group" style="margin-bottom:14px;">
           <button class="pill-btn ${!isCustom ? 'active' : ''}" data-macro-mode="auto" style="flex:1; text-align:center;">⚖️ Авторасчёт</button>
@@ -487,57 +540,94 @@
             </div>
           </div>
         ` : `
+          ${isMulti ? `
+            <div class="member-tabs">
+              ${p.members.slice(0, p.adults).map((m, idx) => {
+                const mt = window.RationEngine.calcPersonTargets(m);
+                const icon = m.gender === 'female' ? '👩' : '👨';
+                return `
+                  <button type="button" class="member-tab ${idx === mIdx ? 'active' : ''}" data-member-tab="${idx}">
+                    <span class="member-tab-name">${icon} ${escapeHtml(m.name || `Человек ${idx + 1}`)}</span>
+                    <span class="member-tab-kcal tabular">${mt.kcal} ккал</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="stat-field" style="margin-bottom:12px;">
+              <label for="inp-member-name">Имя участника ${mIdx + 1}</label>
+              <input id="inp-member-name" type="text" maxlength="24" value="${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}" placeholder="Например: Аня или Дима" />
+            </div>
+          ` : ''}
+
           <div class="grid-2">
-            <div class="select-card ${p.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
+            <div class="select-card ${cur.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
               <span class="check-dot">✓</span>
               <span class="emoji-lg">👩</span>
               <div class="card-label" style="font-size:15px;">Женский</div>
             </div>
-            <div class="select-card ${p.gender === 'male' ? 'selected' : ''}" data-gender="male" style="padding:18px 12px;">
+            <div class="select-card ${cur.gender === 'male' ? 'selected' : ''}" data-gender="male" style="padding:18px 12px;">
               <span class="check-dot">✓</span>
               <span class="emoji-lg">👨</span>
               <div class="card-label" style="font-size:15px;">Мужской</div>
             </div>
           </div>
 
-          <div class="section-caption">ТВОЯ ЦЕЛЬ</div>
+          <div class="section-caption">${isMulti ? `ЦЕЛЬ (${escapeHtml(cur.name || `Человек ${mIdx + 1}`).toUpperCase()})` : 'ТВОЯ ЦЕЛЬ'}</div>
           <div class="pill-group">
-            <button class="pill-btn ${p.goal === 'lose' ? 'active' : ''}" data-goal="lose">🔥 Похудение</button>
-            <button class="pill-btn ${p.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">⚖️ Поддержание</button>
-            <button class="pill-btn ${p.goal === 'gain' ? 'active' : ''}" data-goal="gain">💪 Набор массы</button>
+            <button class="pill-btn ${cur.goal === 'lose' ? 'active' : ''}" data-goal="lose">🔥 Похудение</button>
+            <button class="pill-btn ${cur.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">⚖️ Поддержание</button>
+            <button class="pill-btn ${cur.goal === 'gain' ? 'active' : ''}" data-goal="gain">💪 Набор массы</button>
           </div>
 
           <div class="stats-grid">
             <div class="stat-field">
               <label for="inp-age">Возраст</label>
-              <input id="inp-age" class="tabular" type="number" min="14" max="90" value="${p.age}" />
+              <input id="inp-age" class="tabular" type="number" min="14" max="90" value="${cur.age}" />
             </div>
             <div class="stat-field">
               <label for="inp-weight">Вес (кг)</label>
-              <input id="inp-weight" class="tabular" type="number" min="35" max="200" value="${p.weight}" />
+              <input id="inp-weight" class="tabular" type="number" min="35" max="200" value="${cur.weight}" />
             </div>
             <div class="stat-field">
               <label for="inp-height">Рост (см)</label>
-              <input id="inp-height" class="tabular" type="number" min="130" max="220" value="${p.height}" />
+              <input id="inp-height" class="tabular" type="number" min="130" max="220" value="${cur.height}" />
             </div>
           </div>
 
           <div class="section-caption">АКТИВНОСТЬ</div>
           <div class="pill-group">
-            <button class="pill-btn ${p.activity === 1.2 ? 'active' : ''}" data-activity="1.2">Сидячая</button>
-            <button class="pill-btn ${p.activity === 1.375 ? 'active' : ''}" data-activity="1.375">Лёгкая</button>
-            <button class="pill-btn ${p.activity === 1.55 ? 'active' : ''}" data-activity="1.55">Средняя</button>
-            <button class="pill-btn ${p.activity === 1.725 ? 'active' : ''}" data-activity="1.725">Высокая</button>
+            <button class="pill-btn ${cur.activity === 1.2 ? 'active' : ''}" data-activity="1.2">Сидячая</button>
+            <button class="pill-btn ${cur.activity === 1.375 ? 'active' : ''}" data-activity="1.375">Лёгкая</button>
+            <button class="pill-btn ${cur.activity === 1.55 ? 'active' : ''}" data-activity="1.55">Средняя</button>
+            <button class="pill-btn ${cur.activity === 1.725 ? 'active' : ''}" data-activity="1.725">Высокая</button>
           </div>
         `}
 
-        <div class="callout good" style="margin-top:16px;">
-          <span>🎯</span>
-          <div class="tabular">
-            <strong>Цель на день: ${targets.kcal} ккал</strong><br/>
-            <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г (допуск ±10%)</span>
+        ${isMulti && targets.members ? `
+          <div class="callout good" style="margin-top:16px; flex-direction:column; gap:6px;">
+            <div class="tabular" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+              <strong>🎯 Всего на ${p.adults} чел.: ${targets.familyTotal.kcal} ккал / день</strong>
+              <span style="font-size:12px; color:var(--brand-hover); font-weight:700;">Б ${targets.familyTotal.p} · Ж ${targets.familyTotal.f} · У ${targets.familyTotal.c}</span>
+            </div>
+            <div class="member-summary-list tabular">
+              ${targets.members.map(m => `
+                <div class="member-summary-row">
+                  <span>${m.gender === 'female' ? '👩' : '👨'} <strong>${escapeHtml(m.name)}</strong> (${m.sharePct}% порции)</span>
+                  <span>${m.kcal} ккал · Б ${m.p} / Ж ${m.f} / У ${m.c}</span>
+                </div>
+              `).join('')}
+            </div>
           </div>
-        </div>
+        ` : `
+          <div class="callout good" style="margin-top:16px;">
+            <span>🎯</span>
+            <div class="tabular">
+              <strong>Цель на день: ${targets.kcal} ккал</strong><br/>
+              <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г (допуск ±10%)</span>
+            </div>
+          </div>
+        `}
       `;
     }
 
@@ -992,12 +1082,31 @@
       render();
     });
 
-    document.querySelectorAll('[data-gender]').forEach(el => el.addEventListener('click', () => { state.profile.gender = el.dataset.gender; render(); }));
-    document.querySelectorAll('[data-goal]').forEach(el => el.addEventListener('click', () => { state.profile.goal = el.dataset.goal; render(); }));
-    document.querySelectorAll('[data-activity]').forEach(el => el.addEventListener('click', () => { state.profile.activity = Number(el.dataset.activity); render(); }));
-    document.getElementById('inp-age')?.addEventListener('change', e => { state.profile.age = Math.max(14, Math.min(90, Number(e.target.value) || 28)); render(); });
-    document.getElementById('inp-weight')?.addEventListener('change', e => { state.profile.weight = Math.max(35, Math.min(200, Number(e.target.value) || 70)); render(); });
-    document.getElementById('inp-height')?.addEventListener('change', e => { state.profile.height = Math.max(130, Math.min(220, Number(e.target.value) || 175)); render(); });
+    const updateActiveMember = (field, value) => {
+      ensureMembers();
+      const idx = state.profile.adults > 1 ? Math.min(state.activeMemberIdx || 0, state.profile.adults - 1) : 0;
+      state.profile.members[idx][field] = value;
+      if (idx === 0 && field !== 'name') {
+        state.profile[field] = value;
+      }
+      render();
+    };
+
+    document.querySelectorAll('[data-member-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeMemberIdx = Number(btn.dataset.memberTab);
+        render();
+      });
+    });
+    document.getElementById('inp-member-name')?.addEventListener('change', e => {
+      updateActiveMember('name', e.target.value.trim() || `Человек ${(state.activeMemberIdx || 0) + 1}`);
+    });
+    document.querySelectorAll('[data-gender]').forEach(el => el.addEventListener('click', () => updateActiveMember('gender', el.dataset.gender)));
+    document.querySelectorAll('[data-goal]').forEach(el => el.addEventListener('click', () => updateActiveMember('goal', el.dataset.goal)));
+    document.querySelectorAll('[data-activity]').forEach(el => el.addEventListener('click', () => updateActiveMember('activity', Number(el.dataset.activity))));
+    document.getElementById('inp-age')?.addEventListener('change', e => updateActiveMember('age', Math.max(14, Math.min(90, Number(e.target.value) || 28))));
+    document.getElementById('inp-weight')?.addEventListener('change', e => updateActiveMember('weight', Math.max(35, Math.min(200, Number(e.target.value) || 70))));
+    document.getElementById('inp-height')?.addEventListener('change', e => updateActiveMember('height', Math.max(130, Math.min(220, Number(e.target.value) || 175))));
 
     document.querySelectorAll('[data-diet]').forEach(el => el.addEventListener('click', () => { state.profile.diet = el.dataset.diet; render(); }));
 
@@ -1092,6 +1201,7 @@
     const summary = window.RationEngine.computePlanSummary(plan, p, state.ownedIngredients, {
       usePromos: state.usePromos,
       customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
     });
     const budget = Number(p.weeklyBudget) || 6000;
     const diff = budget - summary.totalCost;
@@ -1190,53 +1300,111 @@
   }
 
   function renderMenuTab(plan, summary) {
-    const day = plan.days[state.activeDay] || plan.days[0];
-    const daySum = summary.daySummaries[state.activeDay];
+    const dayIdx = state.activeDay;
+    const day = plan.days[dayIdx] || plan.days[0];
+    const daySum = summary.daySummaries[dayIdx];
     const promos = state.usePromos ? summary.promos : null;
+    const storeFactor = window.RationEngine.getStorePriceFactor(summary.store);
     const carryKeys = new Set(Object.keys(state.profile.carryoverStock || {}).filter(k => state.profile.carryoverStock[k] > 0));
+    const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
+    const fact = window.RationEngine.calcDayFact(day, dayIdx, targets, {
+      customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
+      dayLogs: state.dayLogs,
+      dayExtras: state.dayExtras,
+    });
+    const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
+    const dayExtras = (state.dayExtras && state.dayExtras[dayIdx]) || [];
+
+    const pct = (val, max) => Math.min(100, Math.round((val / Math.max(1, max)) * 100));
+    const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
+    const deficitName = fact.topDeficit === 'p' ? 'белка' : (fact.topDeficit === 'f' ? 'жиров' : 'углеводов');
 
     return `
       <div class="day-pills">
         ${plan.days.map((d, idx) => `
-          <button class="day-pill ${idx === state.activeDay ? 'active' : ''}" data-day="${idx}">
+          <button class="day-pill ${idx === dayIdx ? 'active' : ''}" data-day="${idx}">
             <div class="day-pill-name">${d.dayShort}</div>
             <div class="day-pill-meta tabular">${summary.daySummaries[idx].dKcal} ккал</div>
           </button>
         `).join('')}
       </div>
 
+      ${targets.members && targets.members.length > 1 ? `
+        <div class="family-shares-bar tabular">
+          <span style="font-weight:800; color:var(--ink);">👥 Меню на ${targets.members.length} чел. (${targets.familyTotal.kcal} ккал/день):</span>
+          ${targets.members.map(m => `
+            <span class="family-share-chip">${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)}: ${m.kcal} ккал (${m.sharePct}%)</span>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div class="diary-panel tabular">
+        <div class="diary-head">
+          <div>
+            <div class="diary-title">📊 Счётчик КБЖУ · ${day.dayName}</div>
+            <div class="diary-sub">
+              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${daySum.dKcal} ккал
+            </div>
+          </div>
+          <div class="diary-kcal-badge">
+            <strong>${fact.eaten.kcal}</strong> <span>/ ${targets.kcal} ккал</span>
+          </div>
+        </div>
+        <div class="diary-bars">
+          <div class="diary-bar-item">
+            <div class="diary-bar-top"><span>Белки</span><strong>${fact.eaten.p} / ${targets.p} г</strong></div>
+            <div class="diary-bar-track"><div class="diary-bar-fill p" style="width:${pct(fact.eaten.p, targets.p)}%"></div></div>
+            <div class="diary-bar-rem">${remLabel(fact.remaining.p)}</div>
+          </div>
+          <div class="diary-bar-item">
+            <div class="diary-bar-top"><span>Жиры</span><strong>${fact.eaten.f} / ${targets.f} г</strong></div>
+            <div class="diary-bar-track"><div class="diary-bar-fill f" style="width:${pct(fact.eaten.f, targets.f)}%"></div></div>
+            <div class="diary-bar-rem">${remLabel(fact.remaining.f)}</div>
+          </div>
+          <div class="diary-bar-item">
+            <div class="diary-bar-top"><span>Углеводы</span><strong>${fact.eaten.c} / ${targets.c} г</strong></div>
+            <div class="diary-bar-track"><div class="diary-bar-fill c" style="width:${pct(fact.eaten.c, targets.c)}%"></div></div>
+            <div class="diary-bar-rem">${remLabel(fact.remaining.c)}</div>
+          </div>
+        </div>
+      </div>
+
       <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 10px; flex-wrap:wrap; gap:8px;">
         <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
         <div style="font-size:13.5px; color:var(--ink-muted); font-weight:700;" class="tabular">
-          ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · себестоимость ≈ ${window.RationEngine.formatRub(daySum.dCost)}
+          План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
         </div>
       </div>
 
       <div class="meals-grid">
         ${Object.entries(day.meals).map(([mealKey, entry]) => {
-          const r = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
-          if (!r) return '';
+          const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+          if (!rawR) return '';
+          const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
           const scale = entry.calScale || 1;
           const kcal = Math.round(r.kcal * scale);
           const p = Math.round(r.p * scale);
           const f = Math.round(r.f * scale);
           const c = Math.round(r.c * scale);
-          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, summary.store.multiplier, promos) * entry.portionFactor * scale);
+          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * entry.portionFactor * scale);
           const portionLabel = entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция';
           const usesFridge = (state.profile.fridgeIds || []).some(fid => r.ingredients.some(i => i.id === fid));
           const usesCarry = r.ingredients.some(i => carryKeys.has(i.id));
           const photo = window.Visuals.getRecipePhoto(r);
+          const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
 
           return `
-            <div class="meal-card">
+            <div class="meal-card ${log.eaten ? 'is-eaten' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">
                 <img src="${photo}" alt="${r.name}" loading="lazy" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${window.RationEngine.MEAL_LABELS[mealKey]}</span>
                   <span class="meal-time-glass tabular">${r.time} мин</span>
                 </div>
-                ${(entry.isBatchCookDay || entry.isBatchRepeat || usesFridge || usesCarry || r.trend2026) ? `
+                ${(entry.isBatchCookDay || entry.isBatchRepeat || usesFridge || usesCarry || r.trend2026 || r.isEdited) ? `
                   <div class="meal-photo-bottom-tags">
+                    ${r.isEdited ? '<span class="meal-type-glass" style="background:rgba(217,119,6,0.94);">✏️ Изменён состав</span>' : ''}
                     ${r.trend2026 ? '<span class="meal-type-glass" style="background:rgba(5,150,105,0.92);">2026</span>' : ''}
                     ${entry.isBatchCookDay ? '<span class="batch-badge">На 2 дня</span>' : ''}
                     ${entry.isBatchRepeat ? '<span class="batch-badge">Из заготовки</span>' : ''}
@@ -1253,17 +1421,68 @@
                     <span>${portionLabel}</span>
                   </div>
                 </div>
+                <div class="meal-eaten-bar">
+                  <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}">
+                    ${log.eaten ? '✓ Съедено' : '○ Отметить съеденным'}
+                  </button>
+                  ${log.eaten ? `
+                    <div class="portion-mult-pills tabular">
+                      ${[0.5, 1, 1.5].map(m => `
+                        <button type="button" class="mult-pill ${(Number(log.mult) || 1) === m ? 'active' : ''}" data-eaten-mult="${m}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m}×</button>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
                   <div style="display:flex; gap:6px;">
-                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">Рецепт</button>
-                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Заменить</button>
+                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">⇄ Рецепт</button>
+                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>
                   </div>
                 </div>
               </div>
             </div>
           `;
         }).join('')}
+      </div>
+
+      <div class="extras-card">
+        <div class="extras-header">
+          <div>
+            <div style="font-weight:800; font-size:15px;">🍬 Доборы и внеплановое за день</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Съели мармелад, кофе или батончик сверх меню? Добавьте сюда — счётчик КБЖУ пересчитается.</div>
+          </div>
+          <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">+ Добавить продукт</button>
+        </div>
+
+        ${dayExtras.length > 0 ? `
+          <div class="extras-list tabular">
+            ${dayExtras.map(ex => `
+              <div class="extra-row">
+                <div>
+                  <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
+                  <strong>${escapeHtml(ex.name)}</strong>
+                  <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
+                  <div class="extra-macros">${Math.round(ex.kcal)} ккал · Б ${Math.round(ex.p)} / Ж ${Math.round(ex.f)} / У ${Math.round(ex.c)}</div>
+                </div>
+                <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить">✕</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${fact.suggestions.length > 0 ? `
+          <div class="extras-suggest">
+            <div class="extras-suggest-label">Быстрый добор ${deficitName} (в 1 клик):</div>
+            <div class="extras-suggest-chips">
+              ${fact.suggestions.map(s => {
+                const mult = s.unit === 'шт' ? s.defaultQty : (s.defaultQty / 100);
+                const k = Math.round(s.kcal * mult);
+                return `<button type="button" class="suggest-chip tabular" data-quick-extra="${s.id}" data-day-idx="${dayIdx}">${s.emoji} ${s.name.split(' (')[0]} ${s.defaultQty}${s.unit} (+${k})</button>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -1612,6 +1831,56 @@
       el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
     });
 
+    // Дневник дня: отметить блюдо съеденным / сменить порцию / быстрые доборы
+    document.querySelectorAll('[data-toggle-eaten]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dIdx = Number(btn.dataset.dayIdx);
+        const mKey = btn.dataset.toggleEaten;
+        if (!state.dayLogs) state.dayLogs = {};
+        if (!state.dayLogs[dIdx]) state.dayLogs[dIdx] = {};
+        const prev = state.dayLogs[dIdx][mKey] || { eaten: false, mult: 1 };
+        state.dayLogs[dIdx][mKey] = { ...prev, eaten: !prev.eaten };
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-eaten-mult]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dIdx = Number(btn.dataset.dayIdx);
+        const mKey = btn.dataset.mealKey;
+        const mult = Number(btn.dataset.eatenMult) || 1;
+        if (!state.dayLogs) state.dayLogs = {};
+        if (!state.dayLogs[dIdx]) state.dayLogs[dIdx] = {};
+        state.dayLogs[dIdx][mKey] = { eaten: true, mult };
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-quick-extra]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dIdx = Number(btn.dataset.dayIdx);
+        const item = (window.EXTRAS_DB || []).find(x => x.id === btn.dataset.quickExtra);
+        if (!item) return;
+        addExtraToDay(dIdx, item, item.defaultQty);
+      });
+    });
+
+    document.querySelectorAll('[data-del-extra]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dIdx = Number(btn.dataset.dayIdx);
+        const uid = btn.dataset.delExtra;
+        if (state.dayExtras && Array.isArray(state.dayExtras[dIdx])) {
+          state.dayExtras[dIdx] = state.dayExtras[dIdx].filter(x => x.uid !== uid);
+          render();
+          showToast('Продукт удалён из дневника.');
+        }
+      });
+    });
+
+    document.getElementById('btn-open-extra-modal')?.addEventListener('click', () => {
+      openExtraModal(state.activeDay);
+    });
+
     document.getElementById('toggle-promos')?.addEventListener('change', e => {
       state.usePromos = e.target.checked;
       render();
@@ -1653,6 +1922,7 @@
       const summary = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
         usePromos: state.usePromos,
         customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
       });
       const nextStock = {};
       summary.nextWeekLeftovers.forEach(item => {
@@ -1835,17 +2105,190 @@
     });
   }
 
-  // ===== Модалка рецепта =====
-  function openRecipeModal(recipeId, dayIdx, mealKey) {
-    const r = window.RationEngine.findRecipe(recipeId, state.customRecipes);
-    const entry = state.plan?.days[dayIdx]?.meals[mealKey];
-    if (!r || !entry) return;
+  // ===== Помощник добавления продукта-добора в день =====
+  function addExtraToDay(dayIdx, item, qty) {
+    const q = Math.max(1, Number(qty) || item.defaultQty || 50);
+    const mult = item.unit === 'шт' ? q : (q / 100);
+    if (!state.dayExtras) state.dayExtras = {};
+    if (!Array.isArray(state.dayExtras[dayIdx])) state.dayExtras[dayIdx] = [];
+    state.dayExtras[dayIdx].push({
+      uid: `ex_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      name: item.name,
+      emoji: item.emoji || '🍽️',
+      qty: q,
+      unit: item.unit || 'г',
+      kcal: Math.round((item.kcal || 0) * mult),
+      p: Math.round((item.p || 0) * mult),
+      f: Math.round((item.f || 0) * mult),
+      c: Math.round((item.c || 0) * mult),
+    });
+    render();
+    showToast(`Добавили: ${item.name} (${q} ${item.unit || 'г'})`);
+  }
 
+  // ===== Модалка «Добавить съеденное (добор / свой продукт)» =====
+  function openExtraModal(dayIdx) {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '🍬';
+    document.getElementById('modal-title').textContent = 'Добавить продукт в дневник';
+    document.getElementById('modal-subtitle').textContent = `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или добор Б/Ж/У`;
+
+    let mode = 'search'; // 'search' | 'custom'
+    let query = '';
+
+    const getCatalog = () => {
+      const fromCustom = (state.customFoods || []).map(f => ({ ...f, isUser: true }));
+      const fromExtras = window.EXTRAS_DB || [];
+      const fromIngs = Object.entries(window.INGREDIENTS_DB).map(([id, db]) => ({
+        id: `ing_${id}`,
+        name: db.name,
+        emoji: '🛒',
+        cat: db.cat,
+        unit: db.unit,
+        defaultQty: db.unit === 'шт' ? 1 : 100,
+        kcal: db.kcal || 0,
+        p: db.p || 0,
+        f: db.f || 0,
+        c: db.c || 0,
+      }));
+      return [...fromCustom, ...fromExtras, ...fromIngs];
+    };
+
+    const renderModalBody = () => {
+      const q = query.trim().toLowerCase();
+      const catalog = getCatalog();
+      const filtered = q
+        ? catalog.filter(i => i.name.toLowerCase().includes(q) || (i.cat || '').toLowerCase().includes(q)).slice(0, 24)
+        : catalog.slice(0, 18);
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="pill-group" style="margin-bottom:12px;">
+          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center;">🔍 Из базы</button>
+          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center;">➕ Свой продукт</button>
+        </div>
+
+        ${mode === 'search' ? `
+          <input id="extra-search-inp" class="text-input" style="width:100%; margin-bottom:10px;" type="text" placeholder="Поиск: мармелад, зефир, протеин, капучино, творог..." value="${escapeHtml(query)}" />
+          <div class="extra-picker-list">
+            ${filtered.map(item => `
+              <div class="extra-picker-row">
+                <div class="extra-picker-info">
+                  <div class="extra-picker-name">${item.emoji || '🍽️'} ${escapeHtml(item.name)}</div>
+                  <div class="extra-picker-meta tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+                </div>
+                <div class="extra-picker-actions">
+                  <input type="number" class="extra-qty-inp tabular" data-qty-for="${item.id}" min="1" max="2000" value="${item.defaultQty}" />
+                  <span class="extra-unit-lbl">${item.unit}</span>
+                  <button type="button" class="btn-primary extra-add-btn" data-add-extra-id="${item.id}">+</button>
+                </div>
+              </div>
+            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — переключись на «Свой продукт», чтобы добавить вручную.</div>'}
+          </div>
+        ` : `
+          <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px;">
+            Укажи название и КБЖУ на 100 г — продукт сохранится в твоей личной базе и добавится в дневник.
+          </div>
+          <div class="stat-field" style="margin-bottom:10px;">
+            <label for="cf-name">Название продукта</label>
+            <input id="cf-name" type="text" placeholder="Например: Мармелад Haribo или Батончик Bombbar" />
+          </div>
+          <div class="stats-grid" style="margin-top:0; margin-bottom:10px;">
+            <div class="stat-field">
+              <label for="cf-qty">Съедено (г)</label>
+              <input id="cf-qty" class="tabular" type="number" min="1" max="2000" value="40" />
+            </div>
+            <div class="stat-field">
+              <label for="cf-kcal">Ккал / 100г</label>
+              <input id="cf-kcal" class="tabular" type="number" min="0" max="950" value="320" />
+            </div>
+            <div class="stat-field">
+              <label for="cf-p">Белки / 100г</label>
+              <input id="cf-p" class="tabular" type="number" min="0" max="100" step="0.5" value="0" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-field">
+              <label for="cf-f">Жиры / 100г</label>
+              <input id="cf-f" class="tabular" type="number" min="0" max="100" step="0.5" value="0" />
+            </div>
+            <div class="stat-field">
+              <label for="cf-c">Углеводы / 100г</label>
+              <input id="cf-c" class="tabular" type="number" min="0" max="100" step="0.5" value="78" />
+            </div>
+          </div>
+          <button type="button" id="btn-save-custom-food" class="btn-primary">Сохранить и добавить в день</button>
+        `}
+      `;
+
+      document.getElementById('ex-tab-search')?.addEventListener('click', () => { mode = 'search'; renderModalBody(); });
+      document.getElementById('ex-tab-custom')?.addEventListener('click', () => { mode = 'custom'; renderModalBody(); });
+
+      const searchInp = document.getElementById('extra-search-inp');
+      if (searchInp) {
+        searchInp.addEventListener('input', e => {
+          query = e.target.value;
+          renderModalBody();
+          const next = document.getElementById('extra-search-inp');
+          if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+        });
+      }
+
+      document.querySelectorAll('[data-add-extra-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.addExtraId;
+          const item = catalog.find(x => x.id === id);
+          if (!item) return;
+          const qtyInp = document.querySelector(`[data-qty-for="${id}"]`);
+          const qty = Number(qtyInp?.value) || item.defaultQty;
+          document.getElementById('recipe-modal').classList.add('hidden');
+          addExtraToDay(dayIdx, item, qty);
+        });
+      });
+
+      document.getElementById('btn-save-custom-food')?.addEventListener('click', () => {
+        const name = (document.getElementById('cf-name')?.value || '').trim();
+        if (!name) { showToast('Введи название продукта.'); return; }
+        const qty = Math.max(1, Number(document.getElementById('cf-qty')?.value) || 40);
+        const p = Math.max(0, Number(document.getElementById('cf-p')?.value) || 0);
+        const f = Math.max(0, Number(document.getElementById('cf-f')?.value) || 0);
+        const c = Math.max(0, Number(document.getElementById('cf-c')?.value) || 0);
+        const rawKcal = Number(document.getElementById('cf-kcal')?.value);
+        const kcal = rawKcal > 0 ? rawKcal : Math.round(p * 4 + f * 9 + c * 4);
+
+        const newFood = {
+          id: `cf_${Date.now()}`,
+          name,
+          emoji: '⭐',
+          cat: 'Мои продукты',
+          unit: 'г',
+          defaultQty: qty,
+          kcal, p, f, c,
+        };
+        if (!Array.isArray(state.customFoods)) state.customFoods = [];
+        state.customFoods.unshift(newFood);
+        document.getElementById('recipe-modal').classList.add('hidden');
+        addExtraToDay(dayIdx, newFood, qty);
+      });
+    };
+
+    renderModalBody();
+    document.getElementById('recipe-modal').classList.remove('hidden');
+  }
+
+  // ===== Модалка рецепта (с живой заменой ингредиентов и граммовок!) =====
+  function openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx = -1) {
+    const rawR = window.RationEngine.findRecipe(recipeId, state.customRecipes);
+    const entry = state.plan?.days[dayIdx]?.meals[mealKey];
+    if (!rawR || !entry) return;
+
+    const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
     const totalMult = (entry.portionFactor || 1) * (entry.calScale || 1);
     const scale = entry.calScale || 1;
     const store = window.RationEngine.getStore(state.profile.storeId);
+    const storeFactor = window.RationEngine.getStorePriceFactor(store);
     const promos = state.usePromos ? window.RationEngine.getStorePromos(store.id) : null;
-    const cost = Math.round(window.RationEngine.calcRecipeBaseCost(r, store.multiplier, promos) * totalMult);
+    const cost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * totalMult);
 
     document.getElementById('modal-header-std').classList.add('hidden');
     document.getElementById('modal-hero').classList.remove('hidden');
@@ -1853,20 +2296,69 @@
     document.getElementById('modal-hero-img').alt = r.name;
     document.getElementById('modal-hero-title').textContent = r.name;
     document.getElementById('modal-hero-subtitle').textContent =
-      `${r.time} мин · ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)}) · себестоимость ≈ ${window.RationEngine.formatRub(cost)}`;
+      `${r.time} мин · ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)}) · ≈ ${window.RationEngine.formatRub(cost)}`;
 
-    const ingHtml = r.ingredients.map(ing => {
+    const fmtDelta = (val, label) => {
+      if (!val) return '';
+      const sign = val > 0 ? `+${val}` : `−${Math.abs(val)}`;
+      const cls = label === 'Ж' && val < 0 ? 'good' : (label === 'Б' && val > 0 ? 'good' : '');
+      return `<span class="swap-delta ${cls}">${sign} ${label}</span>`;
+    };
+
+    const ingHtml = r.ingredients.map((ing, idx) => {
       const db = window.INGREDIENTS_DB[ing.id];
       if (!db) return '';
-      const qty = db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * totalMult)) : Math.round((ing.qty * totalMult) / 5) * 5;
-      return `<li><span>${db.name}</span><strong class="tabular">${window.RationEngine.formatQty(qty, db.unit)}</strong></li>`;
+      const displayQty = ing.qty <= 0
+        ? 0
+        : (db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * totalMult)) : Math.round((ing.qty * totalMult) / 5) * 5);
+      const swaps = window.RationEngine.getSwapOptions(ing.id, Math.max(1, ing.qty || rawR.ingredients[idx]?.qty || 50));
+      const isSwapped = Boolean(state.recipeEdits?.[r.id]?.[idx]);
+      const isExpanded = expandedSwapIdx === idx;
+
+      return `
+        <li class="recipe-ing-row ${ing.qty <= 0 ? 'is-omitted' : ''}">
+          <div class="recipe-ing-main">
+            <div class="recipe-ing-name-wrap">
+              <span class="recipe-ing-name">${db.name}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}</span>
+              ${swaps.length > 0 ? `<button type="button" class="ing-swap-trigger ${isExpanded ? 'active' : ''}" data-expand-swap="${idx}" title="Заменить продукт">⇄ Заменить</button>` : ''}
+            </div>
+            <div class="ing-stepper tabular">
+              <button type="button" class="ing-step-btn" data-ing-step="-1" data-ing-idx="${idx}" aria-label="Уменьшить">−</button>
+              <strong class="ing-qty-val">${ing.qty <= 0 ? 'убрано' : window.RationEngine.formatQty(displayQty, db.unit)}</strong>
+              <button type="button" class="ing-step-btn" data-ing-step="1" data-ing-idx="${idx}" aria-label="Увеличить">+</button>
+            </div>
+          </div>
+          ${isExpanded && swaps.length > 0 ? `
+            <div class="ing-swap-drawer">
+              <div class="ing-swap-hint">Выберите замену (КБЖУ и корзина пересчитаются сразу):</div>
+              ${swaps.map(sw => `
+                <button type="button" class="ing-swap-option" data-apply-swap="${sw.id}" data-ing-idx="${idx}">
+                  <span class="ing-swap-opt-name">${sw.name}</span>
+                  <span class="ing-swap-opt-deltas tabular">
+                    ${fmtDelta(Math.round(sw.dKcal * scale), 'ккал')}
+                    ${fmtDelta(Math.round(sw.dP * scale), 'Б')}
+                    ${fmtDelta(Math.round(sw.dF * scale), 'Ж')}
+                    ${fmtDelta(Math.round(sw.dC * scale), 'У')}
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+        </li>
+      `;
     }).join('');
 
     const stepsHtml = r.steps.map(s => `<li>${s}</li>`).join('');
 
     document.getElementById('modal-body').innerHTML = `
-      <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.04em;">
-        ИНГРЕДИЕНТЫ (${entry.portionFactor > 1 ? `на семью, ×${entry.portionFactor}` : 'на 1 порцию'})
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em;">
+          ИНГРЕДИЕНТЫ (${entry.portionFactor > 1 ? `на семью, ×${entry.portionFactor}` : 'на 1 порцию'})
+        </div>
+        ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px;">↺ Сбросить замены</button>` : ''}
+      </div>
+      <div style="font-size:12px; color:var(--ink-muted); margin-bottom:10px;">
+        Нажми <strong>⇄ Заменить</strong> (например, творог 5% → 0.5%) или <strong>− / +</strong>, чтобы подстроить БЖУ — корзина обновится сама.
       </div>
       <ul class="recipe-ing-list">${ingHtml}</ul>
       <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:10px; letter-spacing:0.04em;">КАК ГОТОВИТЬ</div>
@@ -1874,6 +2366,53 @@
     `;
 
     document.getElementById('recipe-modal').classList.remove('hidden');
+
+    // События внутри модалки рецепта
+    document.querySelectorAll('[data-expand-swap]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.expandSwap);
+        openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx === idx ? -1 : idx);
+      });
+    });
+
+    document.querySelectorAll('[data-apply-swap]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.ingIdx);
+        const newId = btn.dataset.applySwap;
+        if (!state.recipeEdits) state.recipeEdits = {};
+        if (!state.recipeEdits[r.id]) state.recipeEdits[r.id] = {};
+        const curQty = r.ingredients[idx]?.qty || rawR.ingredients[idx]?.qty || 50;
+        state.recipeEdits[r.id][idx] = { id: newId, qty: curQty };
+        render();
+        openRecipeModal(recipeId, dayIdx, mealKey, -1);
+        showToast(`Заменено на «${window.INGREDIENTS_DB[newId]?.name}» — КБЖУ и корзина обновлены.`);
+      });
+    });
+
+    document.querySelectorAll('[data-ing-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.ingIdx);
+        const dir = Number(btn.dataset.ingStep);
+        const curIng = r.ingredients[idx];
+        const origIng = rawR.ingredients[idx];
+        if (!curIng || !origIng) return;
+        const db = window.INGREDIENTS_DB[curIng.id];
+        const step = db?.unit === 'шт' ? 1 : (origIng.qty <= 25 ? 5 : (origIng.qty <= 80 ? 15 : 25));
+        const nextQty = Math.max(0, curIng.qty + dir * step);
+        if (!state.recipeEdits) state.recipeEdits = {};
+        if (!state.recipeEdits[r.id]) state.recipeEdits[r.id] = {};
+        state.recipeEdits[r.id][idx] = { id: curIng.id, qty: nextQty };
+        render();
+        openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+      });
+    });
+
+    document.getElementById('btn-reset-recipe-edits')?.addEventListener('click', () => {
+      if (state.recipeEdits) delete state.recipeEdits[r.id];
+      render();
+      openRecipeModal(recipeId, dayIdx, mealKey, -1);
+      showToast('Состав рецепта возвращён к исходному.');
+    });
   }
 
   document.getElementById('modal-close')?.addEventListener('click', () => {
@@ -1890,6 +2429,7 @@
     const summary = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
       usePromos: state.usePromos,
       customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
     });
     const lines = [];
     lines.push(`СЫТЫЙ ПЛАН — Цикл ${state.weekNumber} (${summary.periodMeta.label}, ${summary.periodDays} дн.)`);

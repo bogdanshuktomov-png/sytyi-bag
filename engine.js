@@ -95,47 +95,156 @@ window.RationEngine = (() => {
     };
   }
 
-  // Расчёт дневной нормы КБЖУ (авто по Миффлину ИЛИ ручной ввод пользователя)
-  function calcDailyTargets(profile) {
-    if (profile.macroMode === 'custom') {
-      const p = Math.max(40, Math.min(350, Number(profile.customP) || 140));
-      const f = Math.max(25, Math.min(200, Number(profile.customF) || 65));
-      const c = Math.max(30, Math.min(550, Number(profile.customC) || 200));
-      const kcal = Math.round(p * 4 + f * 9 + c * 4);
-      return { kcal, p, f, c, isCustom: true };
-    }
+  function calcIngMacros(ingId, qty) {
+    const db = window.INGREDIENTS_DB[ingId];
+    if (!db || !qty || qty <= 0) return { kcal: 0, p: 0, f: 0, c: 0 };
+    const mult = db.unit === 'шт' ? qty : (qty / 100);
+    return {
+      kcal: (db.kcal || 0) * mult,
+      p: (db.p || 0) * mult,
+      f: (db.f || 0) * mult,
+      c: (db.c || 0) * mult,
+    };
+  }
 
-    const age = Number(profile.age) || 28;
-    const weight = Number(profile.weight) || (profile.gender === 'male' ? 78 : 62);
-    const height = Number(profile.height) || (profile.gender === 'male' ? 178 : 165);
-    const activity = Number(profile.activity) || 1.375;
+  function resolveRecipe(recipe, recipeEdits = null) {
+    if (!recipe || !recipeEdits || !recipeEdits[recipe.id]) return recipe;
+    const edits = recipeEdits[recipe.id];
+    const keys = Object.keys(edits);
+    if (keys.length === 0) return recipe;
 
-    const bmr = profile.gender === 'male'
+    let dKcal = 0, dP = 0, dF = 0, dC = 0;
+    const newIngredients = [];
+
+    recipe.ingredients.forEach((orig, idx) => {
+      const ed = edits[idx];
+      if (!ed) {
+        newIngredients.push(orig);
+        return;
+      }
+      const newId = ed.id || orig.id;
+      const newQty = ed.qty != null ? Math.max(0, Number(ed.qty)) : orig.qty;
+      const mOrig = calcIngMacros(orig.id, orig.qty);
+      const mNew = calcIngMacros(newId, newQty);
+      dKcal += (mNew.kcal - mOrig.kcal);
+      dP += (mNew.p - mOrig.p);
+      dF += (mNew.f - mOrig.f);
+      dC += (mNew.c - mOrig.c);
+      newIngredients.push({ id: newId, qty: newQty, origId: orig.id, origQty: orig.qty });
+    });
+
+    return {
+      ...recipe,
+      kcal: Math.max(10, Math.round(recipe.kcal + dKcal)),
+      p: Math.max(0, Math.round(recipe.p + dP)),
+      f: Math.max(0, Math.round(recipe.f + dF)),
+      c: Math.max(0, Math.round(recipe.c + dC)),
+      ingredients: newIngredients,
+      isEdited: true,
+    };
+  }
+
+  function getSwapOptions(ingId, qty) {
+    const ids = (window.INGREDIENT_SWAPS && window.INGREDIENT_SWAPS[ingId]) || [];
+    const baseM = calcIngMacros(ingId, qty);
+    return ids
+      .filter(id => window.INGREDIENTS_DB[id])
+      .map(id => {
+        const db = window.INGREDIENTS_DB[id];
+        const m = calcIngMacros(id, qty);
+        return {
+          id,
+          name: db.name,
+          dKcal: Math.round(m.kcal - baseM.kcal),
+          dP: Math.round(m.p - baseM.p),
+          dF: Math.round(m.f - baseM.f),
+          dC: Math.round(m.c - baseM.c),
+        };
+      });
+  }
+
+  // Расчёт дневной нормы КБЖУ для одного человека по Миффлину — Сан-Жеора
+  function calcPersonTargets(person) {
+    const age = Number(person.age) || 28;
+    const weight = Number(person.weight) || (person.gender === 'male' ? 78 : 62);
+    const height = Number(person.height) || (person.gender === 'male' ? 178 : 165);
+    const activity = Number(person.activity) || 1.375;
+
+    const bmr = person.gender === 'male'
       ? 10 * weight + 6.25 * height - 5 * age + 5
       : 10 * weight + 6.25 * height - 5 * age - 161;
 
     let tdee = Math.round(bmr * activity);
-    if (profile.goal === 'lose') tdee = Math.round(tdee * 0.84);
-    if (profile.goal === 'gain') tdee = Math.round(tdee * 1.14);
-    tdee = Math.max(1300, Math.min(3600, tdee));
+    if (person.goal === 'lose') tdee = Math.round(tdee * 0.84);
+    if (person.goal === 'gain') tdee = Math.round(tdee * 1.14);
+    tdee = Math.max(1200, Math.min(3800, tdee));
 
     let pRatio = 0.28, fRatio = 0.28, cRatio = 0.44;
-    if (profile.goal === 'lose') { pRatio = 0.32; fRatio = 0.28; cRatio = 0.40; }
-    if (profile.goal === 'gain') { pRatio = 0.28; fRatio = 0.24; cRatio = 0.48; }
+    if (person.goal === 'lose') { pRatio = 0.32; fRatio = 0.28; cRatio = 0.40; }
+    if (person.goal === 'gain') { pRatio = 0.28; fRatio = 0.24; cRatio = 0.48; }
 
     return {
       kcal: tdee,
       p: Math.round((tdee * pRatio) / 4),
       f: Math.round((tdee * fRatio) / 9),
       c: Math.round((tdee * cRatio) / 4),
-      isCustom: false,
     };
+  }
+
+  // Расчёт дневной нормы КБЖУ (авто по Миффлину для 1 или нескольких людей ИЛИ ручной ввод)
+  function calcDailyTargets(profile) {
+    if (profile.macroMode === 'custom') {
+      const p = Math.max(40, Math.min(350, Number(profile.customP) || 140));
+      const f = Math.max(25, Math.min(200, Number(profile.customF) || 65));
+      const c = Math.max(30, Math.min(550, Number(profile.customC) || 200));
+      const kcal = Math.round(p * 4 + f * 9 + c * 4);
+      return { kcal, p, f, c, isCustom: true, members: null, familyTotal: null };
+    }
+
+    const adults = Math.max(1, Number(profile.adults) || 1);
+    if (adults > 1 && Array.isArray(profile.members) && profile.members.length >= adults) {
+      const perPerson = profile.members.slice(0, adults).map((m, idx) => {
+        const t = calcPersonTargets(m);
+        return {
+          index: idx,
+          name: (m.name && m.name.trim()) ? m.name.trim() : `Человек ${idx + 1}`,
+          gender: m.gender,
+          goal: m.goal,
+          ...t,
+        };
+      });
+      const primary = perPerson[0];
+      const familyTotal = perPerson.reduce((acc, m) => ({
+        kcal: acc.kcal + m.kcal,
+        p: acc.p + m.p,
+        f: acc.f + m.f,
+        c: acc.c + m.c,
+      }), { kcal: 0, p: 0, f: 0, c: 0 });
+      const totalK = Math.max(1, familyTotal.kcal);
+      perPerson.forEach(m => {
+        m.sharePct = Math.round((m.kcal / totalK) * 100);
+        m.relToPrimary = Number((m.kcal / Math.max(1, primary.kcal)).toFixed(2));
+      });
+      return {
+        kcal: primary.kcal,
+        p: primary.p,
+        f: primary.f,
+        c: primary.c,
+        isCustom: false,
+        members: perPerson,
+        familyTotal,
+      };
+    }
+
+    const single = calcPersonTargets(profile);
+    return { ...single, isCustom: false, members: null, familyTotal: null };
   }
 
   // Стоимость 1 базовой взрослой порции рецепта
   function calcRecipeBaseCost(recipe, storeMultiplier = 1.0, promos = null) {
     let total = 0;
     for (const item of recipe.ingredients) {
+      if (!item.qty || item.qty <= 0) continue;
       const db = window.INGREDIENTS_DB[item.id];
       if (!db) continue;
       const { price } = getIngredientUnitPrice(item.id, storeMultiplier, promos);
@@ -154,6 +263,13 @@ window.RationEngine = (() => {
     const isFamilyTotal = adults > 1 || kids > 0;
     const isShared = isFamilyTotal && profile.familyMeals && profile.familyMeals[mealKey];
     if (isShared) {
+      if (profile.macroMode !== 'custom' && adults > 1 && Array.isArray(profile.members) && profile.members.length >= adults) {
+        const targets = calcDailyTargets(profile);
+        if (targets.familyTotal && targets.kcal > 0) {
+          const adultsRatio = targets.familyTotal.kcal / targets.kcal;
+          return Number((adultsRatio + kids * 0.6).toFixed(2));
+        }
+      }
       return Number((adults + kids * 0.6).toFixed(2));
     }
     return 1;
@@ -581,7 +697,7 @@ window.RationEngine = (() => {
   }
 
   // ===== АГРЕГАЦИЯ КОРЗИНЫ, АКЦИЙ, ХОЛОДИЛЬНИКА И СРАВНЕНИЯ МАГАЗИНОВ =====
-  function computePlanSummary(plan, profile, ownedIds = {}, { usePromos = true, customRecipes = [] } = {}) {
+  function computePlanSummary(plan, profile, ownedIds = {}, { usePromos = true, customRecipes = [], recipeEdits = null } = {}) {
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
@@ -594,8 +710,9 @@ window.RationEngine = (() => {
       let dCost = 0, dKcal = 0, dP = 0, dF = 0, dC = 0;
 
       Object.entries(day.meals).forEach(([, entry]) => {
-        const recipe = findRecipe(entry.recipeId, customRecipes);
-        if (!recipe) return;
+        const rawRecipe = findRecipe(entry.recipeId, customRecipes);
+        if (!rawRecipe) return;
+        const recipe = resolveRecipe(rawRecipe, recipeEdits);
 
         const scale = entry.calScale || 1;
         const pFactor = entry.portionFactor || 1;
@@ -610,6 +727,7 @@ window.RationEngine = (() => {
         dCost += mealCost;
 
         for (const ing of recipe.ingredients) {
+          if (!ing.qty || ing.qty <= 0) continue;
           const db = window.INGREDIENTS_DB[ing.id];
           if (!db) continue;
           if (!ingredientsMap[ing.id]) {
@@ -953,6 +1071,90 @@ window.RationEngine = (() => {
     return lines.join('\r\n');
   }
 
+  // ===== 5. ДНЕВНИК КБЖУ ЗА ДЕНЬ (ФАКТ, ДОБОРЫ И УМНЫЕ ПОДСКАЗКИ) =====
+  function calcDayFact(day, dayIndex, targets, { customRecipes = [], recipeEdits = null, dayLogs = null, dayExtras = null } = {}) {
+    let plannedKcal = 0, plannedP = 0, plannedF = 0, plannedC = 0;
+    let eatenKcal = 0, eatenP = 0, eatenF = 0, eatenC = 0;
+    let mealsTotal = 0, mealsEaten = 0;
+
+    const logs = (dayLogs && dayLogs[dayIndex]) || {};
+    const extras = (dayExtras && dayExtras[dayIndex]) || [];
+
+    Object.entries(day.meals).forEach(([mKey, entry]) => {
+      const raw = findRecipe(entry.recipeId, customRecipes);
+      if (!raw) return;
+      const r = resolveRecipe(raw, recipeEdits);
+      const scale = entry.calScale || 1;
+      const mK = Math.round(r.kcal * scale);
+      const mP = Math.round(r.p * scale);
+      const mF = Math.round(r.f * scale);
+      const mC = Math.round(r.c * scale);
+
+      plannedKcal += mK;
+      plannedP += mP;
+      plannedF += mF;
+      plannedC += mC;
+      mealsTotal++;
+
+      const log = logs[mKey];
+      if (log && log.eaten) {
+        const mult = Number(log.mult) || 1;
+        eatenKcal += Math.round(mK * mult);
+        eatenP += Math.round(mP * mult);
+        eatenF += Math.round(mF * mult);
+        eatenC += Math.round(mC * mult);
+        mealsEaten++;
+      }
+    });
+
+    let extrasKcal = 0, extrasP = 0, extrasF = 0, extrasC = 0;
+    extras.forEach(ex => {
+      extrasKcal += Math.round(ex.kcal || 0);
+      extrasP += Math.round(ex.p || 0);
+      extrasF += Math.round(ex.f || 0);
+      extrasC += Math.round(ex.c || 0);
+    });
+
+    eatenKcal += extrasKcal;
+    eatenP += extrasP;
+    eatenF += extrasF;
+    eatenC += extrasC;
+
+    // Если пользователь ещё не отметил ни одного блюда, для подсказки «чем добрать» смотрим на план + доборы
+    const refKcal = mealsEaten > 0 ? eatenKcal : (plannedKcal + extrasKcal);
+    const refP = mealsEaten > 0 ? eatenP : (plannedP + extrasP);
+    const refF = mealsEaten > 0 ? eatenF : (plannedF + extrasF);
+    const refC = mealsEaten > 0 ? eatenC : (plannedC + extrasC);
+
+    const remKcal = Math.round((targets?.kcal || 2000) - eatenKcal);
+    const remP = Math.round((targets?.p || 120) - eatenP);
+    const remF = Math.round((targets?.f || 65) - eatenF);
+    const remC = Math.round((targets?.c || 200) - eatenC);
+
+    // Определяем, какого нутриента сильнее всего не хватает (в %)
+    const defP = ((targets?.p || 120) - refP) / Math.max(1, targets?.p || 120);
+    const defF = ((targets?.f || 65) - refF) / Math.max(1, targets?.f || 65);
+    const defC = ((targets?.c || 200) - refC) / Math.max(1, targets?.c || 200);
+    let topDeficit = 'c';
+    if (defP >= defC && defP >= defF && defP > 0.05) topDeficit = 'p';
+    else if (defF >= defC && defF >= defP && defF > 0.08) topDeficit = 'f';
+
+    const suggestions = (window.EXTRAS_DB || [])
+      .filter(item => item.macroTag === topDeficit)
+      .slice(0, 4);
+
+    return {
+      planned: { kcal: plannedKcal, p: plannedP, f: plannedF, c: plannedC },
+      eaten: { kcal: eatenKcal, p: eatenP, f: eatenF, c: eatenC },
+      extras: { kcal: extrasKcal, p: extrasP, f: extrasF, c: extrasC, count: extras.length },
+      remaining: { kcal: remKcal, p: remP, f: remF, c: remC },
+      mealsTotal,
+      mealsEaten,
+      topDeficit,
+      suggestions,
+    };
+  }
+
   function formatQty(qty, unit) {
     if (unit === 'г' && qty >= 1000) return `${(qty / 1000).toFixed(1).replace('.0', '')} кг`;
     if (unit === 'мл' && qty >= 1000) return `${(qty / 1000).toFixed(1).replace('.0', '')} л`;
@@ -975,7 +1177,11 @@ window.RationEngine = (() => {
     getStorePriceFactor,
     formatMoney,
     findRecipe,
+    calcIngMacros,
+    resolveRecipe,
+    getSwapOptions,
     getStorePromos,
+    calcPersonTargets,
     calcDailyTargets,
     calcRecipeBaseCost,
     getPortionFactor,
@@ -985,6 +1191,7 @@ window.RationEngine = (() => {
     optimizePlanForBudget,
     generateCustomDish,
     computePlanSummary,
+    calcDayFact,
     encodeShareState,
     decodeShareState,
     buildIcsCalendar,
