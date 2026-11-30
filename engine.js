@@ -1335,6 +1335,160 @@ window.RationEngine = (() => {
     return boosters;
   }
 
+  // ===== 7. ФОНОВОЕ ОБНОВЛЕНИЕ КУРСА (RUB->RSD) И КАЛИБРОВКА ЦЕН (OPEN PRICES API) =====
+  const LIVE_PRICES_KEY = 'sytyi_live_prices_v1';
+  const LIVE_TTL_MS = 12 * 3600 * 1000;
+  let livePriceMeta = { updatedAt: null, fxRate: null, updatedCount: 0, source: '' };
+
+  const OPEN_PRICES_MATCHERS = [
+    { id: 'eggs', kws: ['яйца', 'яйцо'], isUnitPack: true },
+    { id: 'milk', kws: ['молоко 2', 'молоко 3', 'молоко пастер'], packDiv: 9 },
+    { id: 'kefir', kws: ['кефир'], packDiv: 9 },
+    { id: 'sour_cream', kws: ['сметана'], packDiv: 3 },
+    { id: 'cottage_cheese', kws: ['творог'], packDiv: 2 },
+    { id: 'cheese', kws: ['сыр российск', 'сыр голланд', 'сыр твёрд', 'сыр тверд', 'сыр ламбер'], packDiv: 2 },
+    { id: 'butter', kws: ['масло сливоч'], packDiv: 1.8 },
+    { id: 'bread', kws: ['хлеб '], packDiv: 3.5 },
+    { id: 'oats', kws: ['овсян', 'геркулес'], packDiv: 5 },
+    { id: 'buckwheat', kws: ['гречк', 'крупа гречнев'], packDiv: 8 },
+    { id: 'rice', kws: ['рис ', 'крупа рисов'], packDiv: 8 },
+    { id: 'pasta', kws: ['макарон', 'спагетт'], packDiv: 4.5 },
+    { id: 'chicken_breast', kws: ['филе курин', 'грудка курин'], packDiv: 7 },
+    { id: 'banana', kws: ['банан'], isKg: true },
+    { id: 'apple', kws: ['яблок'], isKg: true },
+    { id: 'potato', kws: ['картофел'], isKg: true },
+    { id: 'carrot', kws: ['морков'], isKg: true },
+    { id: 'tomato', kws: ['томат', 'помидор'], isKg: true },
+    { id: 'cucumber', kws: ['огурц', 'огурец'], isKg: true },
+    { id: 'olive_oil', kws: ['масло подсолн', 'масло оливк'], packDiv: 5 },
+  ];
+
+  function applyLivePricePayload(payload) {
+    if (!payload) return;
+    if (payload.fxRate && window.COUNTRIES && window.COUNTRIES.rs) {
+      // Реальный курс RUB->RSD с поправкой на индекс цен ритейла Сербии (+5%)
+      window.COUNTRIES.rs.priceScale = Number((payload.fxRate * 1.05).toFixed(3));
+    }
+    const overrides = payload.overrides || {};
+    let applied = 0;
+    for (const [id, newVal] of Object.entries(overrides)) {
+      const db = window.INGREDIENTS_DB[id];
+      if (!db || !newVal || newVal <= 0) continue;
+      if (db.pricePerUnit != null) {
+        if (db._origPricePerUnit == null) db._origPricePerUnit = db.pricePerUnit;
+        db.pricePerUnit = Number(newVal);
+      } else {
+        if (db._origPricePer100 == null) db._origPricePer100 = db.pricePer100;
+        db.pricePer100 = Number(newVal);
+      }
+      applied++;
+    }
+    livePriceMeta = {
+      updatedAt: payload.updatedAt || Date.now(),
+      fxRate: payload.fxRate || null,
+      updatedCount: applied,
+      source: payload.source || 'Open Prices + FX',
+    };
+  }
+
+  function getLivePriceMeta() {
+    return livePriceMeta;
+  }
+
+  async function syncLivePrices({ force = false } = {}) {
+    try {
+      if (!force && typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(LIVE_PRICES_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (cached && cached.updatedAt && (Date.now() - cached.updatedAt) < LIVE_TTL_MS) {
+            applyLivePricePayload(cached);
+            return livePriceMeta;
+          }
+        }
+      }
+    } catch (_) {}
+
+    const fetchJson = async (url, timeoutMs = 5500) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const r = await fetch(url, { signal: ctrl.signal });
+        if (!r.ok) return null;
+        return await r.json();
+      } catch (_) {
+        return null;
+      } finally {
+        clearTimeout(t);
+      }
+    };
+
+    const [fxData, ruData] = await Promise.all([
+      fetchJson('https://open.er-api.com/v6/latest/RUB', 6000),
+      fetchJson('https://prices.openfoodfacts.org/api/v1/prices?currency=RUB&size=35&order_by=-date', 7500),
+    ]);
+
+    const fxRate = fxData?.rates?.RSD ? Number(fxData.rates.RSD) : null;
+    const buckets = {};
+
+    if (ruData && Array.isArray(ruData.items)) {
+      for (const item of ruData.items) {
+        const price = Number(item.price);
+        if (!price || price <= 0) continue;
+        const name = String(item.product_name || item.product?.product_name || '').toLowerCase();
+        if (!name) continue;
+
+        for (const m of OPEN_PRICES_MATCHERS) {
+          if (!m.kws.some(kw => name.includes(kw))) continue;
+          const db = window.INGREDIENTS_DB[m.id];
+          if (!db) continue;
+          const base = db._origPricePerUnit != null ? db._origPricePerUnit : (db._origPricePer100 != null ? db._origPricePer100 : (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100));
+          let est = 0;
+          if (m.isUnitPack) {
+            est = price > 30 ? (price / 10) : price;
+          } else if (m.isKg || item.price_per === 'KILOGRAM') {
+            est = price / 10;
+          } else {
+            est = price / (m.packDiv || 5);
+          }
+          // Защита от выбросов: принимаем только адекватные чеки в диапазоне 0.55x..1.65x от базовой цены
+          if (est >= base * 0.55 && est <= base * 1.65) {
+            if (!buckets[m.id]) buckets[m.id] = [];
+            buckets[m.id].push(est);
+          }
+          break;
+        }
+      }
+    }
+
+    const overrides = {};
+    for (const [id, vals] of Object.entries(buckets)) {
+      const db = window.INGREDIENTS_DB[id];
+      const base = db._origPricePerUnit != null ? db._origPricePerUnit : (db._origPricePer100 != null ? db._origPricePer100 : (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100));
+      const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
+      // Мягкая калибровка 50/50 с базовой полкой
+      const blended = Number(((base + avg) / 2).toFixed(1));
+      overrides[id] = blended;
+    }
+
+    if (fxRate || Object.keys(overrides).length > 0) {
+      const payload = {
+        updatedAt: Date.now(),
+        fxRate,
+        overrides,
+        source: 'Open Prices + курс FX',
+      };
+      applyLivePricePayload(payload);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LIVE_PRICES_KEY, JSON.stringify(payload));
+        }
+      } catch (_) {}
+    }
+
+    return livePriceMeta;
+  }
+
   function formatQty(qty, unit) {
     if (unit === 'г' && qty >= 1000) return `${(qty / 1000).toFixed(1).replace('.0', '')} кг`;
     if (unit === 'мл' && qty >= 1000) return `${(qty / 1000).toFixed(1).replace('.0', '')} л`;
@@ -1377,6 +1531,8 @@ window.RationEngine = (() => {
     calcDayFact,
     calcMemberPlateBreakdown,
     getMemberDailyBoosters,
+    syncLivePrices,
+    getLivePriceMeta,
     encodeShareState,
     decodeShareState,
     buildIcsCalendar,

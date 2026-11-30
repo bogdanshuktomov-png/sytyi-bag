@@ -1598,6 +1598,14 @@
               ? `Учтены скидки до −30% · экономия на этой корзине: <strong>${window.RationEngine.formatRub(summary.promoSavings)}</strong>`
               : 'Скидки отключены — показаны обычные цены на полке'}
           </div>
+          ${(() => {
+            const lm = window.RationEngine.getLivePriceMeta();
+            if (!lm || !lm.updatedAt) return '';
+            const dt = new Date(lm.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const fxTxt = lm.fxRate ? ` · 1 ₽ = ${lm.fxRate.toFixed(2)} RSD` : '';
+            const cntTxt = lm.updatedCount > 0 ? ` · ${lm.updatedCount} поз. по чекам` : '';
+            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">🔄 Цены и курс обновлены в ${dt}${fxTxt}${cntTxt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
+          })()}
         </div>
         <label class="switch">
           <input type="checkbox" id="toggle-promos" ${state.usePromos ? 'checked' : ''} />
@@ -2017,6 +2025,13 @@
       state.usePromos = e.target.checked;
       render();
       showToast(state.usePromos ? 'Акции недели включены.' : 'Показаны обычные цены.');
+    });
+
+    document.getElementById('btn-sync-live-prices')?.addEventListener('click', async () => {
+      showToast('Обновляю курс и свежие цены...');
+      const meta = await window.RationEngine.syncLivePrices({ force: true });
+      render();
+      showToast(meta?.updatedAt ? `Цены и курс обновлены (${meta.updatedCount} поз.).` : 'Оставлены базовые цены.');
     });
 
     document.querySelectorAll('[data-toggle-owned]').forEach(el => {
@@ -2863,4 +2878,13 @@
   }
 
   render();
+
+  // Фоновое обновление курса RUB->RSD и калибровка цен по Open Prices при запуске (кэш 12ч)
+  if (window.RationEngine?.syncLivePrices) {
+    window.RationEngine.syncLivePrices().then(meta => {
+      if (meta && meta.updatedAt && state.view === 'dashboard') {
+        render();
+      }
+    }).catch(() => {});
+  }
 })();
