@@ -1423,12 +1423,19 @@ window.RationEngine = (() => {
       }
     };
 
-    const [fxData, ruData] = await Promise.all([
-      fetchJson('https://open.er-api.com/v6/latest/RUB', 6000),
-      fetchJson('https://prices.openfoodfacts.org/api/v1/prices?currency=RUB&size=35&order_by=-date', 7500),
+    // 1. Живой курс RUB->RSD: сначала ЦБ РФ (работает в РФ без VPN, CORS *), затем fallback open.er-api.com
+    const [cbrData, fxData, ruData] = await Promise.all([
+      fetchJson('https://www.cbr-xml-daily.ru/daily_json.js', 5500),
+      fetchJson('https://open.er-api.com/v6/latest/RUB', 5500),
+      fetchJson('https://prices.openfoodfacts.org/api/v1/prices?currency=RUB&size=35&order_by=-date', 6500),
     ]);
 
-    const fxRate = fxData?.rates?.RSD ? Number(fxData.rates.RSD) : null;
+    let fxRate = null;
+    if (cbrData?.Valute?.RSD?.Value && cbrData?.Valute?.RSD?.Nominal) {
+      fxRate = Number((cbrData.Valute.RSD.Nominal / cbrData.Valute.RSD.Value).toFixed(4));
+    } else if (fxData?.rates?.RSD) {
+      fxRate = Number(fxData.rates.RSD);
+    }
     const buckets = {};
 
     if (ruData && Array.isArray(ruData.items)) {
