@@ -211,7 +211,7 @@
 
       return `
         <div class="wizard-hero-strip">
-          <img src="assets/lunch_fish.jpg" alt="Рацион на неделю" />
+          <img src="lunch_fish.jpg" alt="Рацион на неделю" />
           <div class="wizard-hero-overlay">
             <div style="font-size:12px; font-weight:700; opacity:0.88;">Без подписок и скрытых оплат</div>
             <div style="font-size:17px; font-weight:700; letter-spacing:-0.02em;">Меню на 7 дней + чек по реальным упаковкам</div>
@@ -949,7 +949,7 @@
         ` : ''}
 
         <div class="dash-hero">
-          <img class="dash-hero-bg" src="assets/dinner_salad.jpg" alt="" />
+          <img class="dash-hero-bg" src="dinner_salad.jpg" alt="" />
           <div class="dash-hero-content">
             <div>
               <div class="brand-mark">

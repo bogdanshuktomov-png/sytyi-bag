@@ -2,150 +2,150 @@
 window.Visuals = (() => {
   const RECIPE_PHOTO_MAP = {
     // --- Базовые завтраки ---
-    b_oats_banana: 'assets/breakfast_oats.jpg',
-    b_oats_vegan: 'assets/breakfast_oats.jpg',
-    b_buckwheat_milk: 'assets/breakfast_oats.jpg',
-    b_omelette_cheese: 'assets/breakfast_eggs.jpg',
-    b_shakshuka: 'assets/breakfast_eggs.jpg',
-    b_avocado_toast: 'assets/breakfast_eggs.jpg',
-    b_salmon_toast: 'assets/breakfast_eggs.jpg',
-    b_scrambled_mushrooms: 'assets/breakfast_eggs.jpg',
-    b_syrniki: 'assets/breakfast_syrniki.jpg',
-    b_cottage_bowl: 'assets/chia_pudding.jpg',
-    b_lavash_roll: 'assets/streetfood_shawarma.jpg',
-    b_smoothie_bowl: 'assets/smoothie_bowl.jpg',
-    b_tofu_scramble: 'assets/tofu_mushrooms.jpg',
+    b_oats_banana: 'breakfast_oats.jpg',
+    b_oats_vegan: 'breakfast_oats.jpg',
+    b_buckwheat_milk: 'breakfast_oats.jpg',
+    b_omelette_cheese: 'breakfast_eggs.jpg',
+    b_shakshuka: 'breakfast_eggs.jpg',
+    b_avocado_toast: 'breakfast_eggs.jpg',
+    b_salmon_toast: 'breakfast_eggs.jpg',
+    b_scrambled_mushrooms: 'breakfast_eggs.jpg',
+    b_syrniki: 'breakfast_syrniki.jpg',
+    b_cottage_bowl: 'chia_pudding.jpg',
+    b_lavash_roll: 'streetfood_shawarma.jpg',
+    b_smoothie_bowl: 'smoothie_bowl.jpg',
+    b_tofu_scramble: 'tofu_mushrooms.jpg',
 
     // --- Завтраки 2026 ---
-    b26_oat_pancake_avo: 'assets/breakfast_syrniki.jpg',
-    b26_chia_protein_berry: 'assets/chia_pudding.jpg',
-    b26_cottage_flatbread: 'assets/streetfood_shawarma.jpg',
-    b26_cilbir_eggs: 'assets/breakfast_eggs.jpg',
-    b26_lavash_triangles: 'assets/streetfood_shawarma.jpg',
-    b26_panini_grill: 'assets/breakfast_eggs.jpg',
-    b26_savory_oats: 'assets/breakfast_oats.jpg',
-    b26_mug_brownie: 'assets/mug_brownie.jpg',
-    b26_vegan_chickpea_toast: 'assets/breakfast_eggs.jpg',
-    b26_salmon_cottage_wrap: 'assets/streetfood_shawarma.jpg',
+    b26_oat_pancake_avo: 'breakfast_syrniki.jpg',
+    b26_chia_protein_berry: 'chia_pudding.jpg',
+    b26_cottage_flatbread: 'streetfood_shawarma.jpg',
+    b26_cilbir_eggs: 'breakfast_eggs.jpg',
+    b26_lavash_triangles: 'streetfood_shawarma.jpg',
+    b26_panini_grill: 'breakfast_eggs.jpg',
+    b26_savory_oats: 'breakfast_oats.jpg',
+    b26_mug_brownie: 'mug_brownie.jpg',
+    b26_vegan_chickpea_toast: 'breakfast_eggs.jpg',
+    b26_salmon_cottage_wrap: 'streetfood_shawarma.jpg',
 
     // --- Базовые обеды ---
-    l_chicken_buckwheat: 'assets/lunch_chicken.jpg',
-    l_turkey_bulgur: 'assets/lunch_chicken.jpg',
-    l_pork_potato_oven: 'assets/sweet_potato_bake.jpg',
-    l_borscht_chicken: 'assets/lunch_soup.jpg',
-    l_lentil_soup: 'assets/lunch_soup.jpg',
-    l_cheese_soup: 'assets/lunch_soup.jpg',
-    l_chickpea_curry: 'assets/lunch_soup.jpg',
-    l_pasta_bolognese: 'assets/lunch_pasta.jpg',
-    l_pasta_mushrooms_cream: 'assets/lunch_pasta.jpg',
-    l_shrimp_pasta: 'assets/lunch_pasta.jpg',
-    l_plov_chicken: 'assets/plov_rice.jpg',
-    l_buckwheat_mushrooms: 'assets/lunch_chicken.jpg',
-    l_chicken_cutlets_puree: 'assets/cutlets_puree.jpg',
-    l_pollock_rice: 'assets/lunch_fish.jpg',
-    l_salmon_rice_broccoli: 'assets/lunch_fish.jpg',
-    l_tofu_stirfry: 'assets/asian_noodles_wok.jpg',
-    l_chicken_wok: 'assets/asian_noodles_wok.jpg',
-    l_bean_stew: 'assets/bean_chickpea_bowl.jpg',
+    l_chicken_buckwheat: 'lunch_chicken.jpg',
+    l_turkey_bulgur: 'lunch_chicken.jpg',
+    l_pork_potato_oven: 'sweet_potato_bake.jpg',
+    l_borscht_chicken: 'lunch_soup.jpg',
+    l_lentil_soup: 'lunch_soup.jpg',
+    l_cheese_soup: 'lunch_soup.jpg',
+    l_chickpea_curry: 'lunch_soup.jpg',
+    l_pasta_bolognese: 'lunch_pasta.jpg',
+    l_pasta_mushrooms_cream: 'lunch_pasta.jpg',
+    l_shrimp_pasta: 'lunch_pasta.jpg',
+    l_plov_chicken: 'plov_rice.jpg',
+    l_buckwheat_mushrooms: 'lunch_chicken.jpg',
+    l_chicken_cutlets_puree: 'cutlets_puree.jpg',
+    l_pollock_rice: 'lunch_fish.jpg',
+    l_salmon_rice_broccoli: 'lunch_fish.jpg',
+    l_tofu_stirfry: 'asian_noodles_wok.jpg',
+    l_chicken_wok: 'asian_noodles_wok.jpg',
+    l_bean_stew: 'bean_chickpea_bowl.jpg',
 
     // --- Обеды 2026 ---
-    l26_marry_me_chicken: 'assets/lunch_chicken.jpg',
-    l26_smash_burger_taco: 'assets/burger_taco.jpg',
-    l26_tuna_roll_bake: 'assets/streetfood_shawarma.jpg',
-    l26_cottage_pasta_bake: 'assets/lunch_pasta.jpg',
-    l26_turkey_elote_bowl: 'assets/burger_taco.jpg',
-    l26_swicy_chicken_rice: 'assets/asian_noodles_wok.jpg',
-    l26_sweet_potato_chicken: 'assets/sweet_potato_bake.jpg',
-    l26_chopped_chicken_pancakes: 'assets/cutlets_puree.jpg',
-    l26_airfryer_chebureki: 'assets/streetfood_shawarma.jpg',
-    l26_airfryer_potato_chicken: 'assets/sweet_potato_bake.jpg',
-    l26_crispy_rice_salmon: 'assets/lunch_fish.jpg',
-    l26_dense_bean_salad: 'assets/bean_chickpea_bowl.jpg',
-    l26_swicy_tofu_bowl: 'assets/tofu_mushrooms.jpg',
-    l26_peanut_noodles_chicken: 'assets/asian_noodles_wok.jpg',
+    l26_marry_me_chicken: 'lunch_chicken.jpg',
+    l26_smash_burger_taco: 'burger_taco.jpg',
+    l26_tuna_roll_bake: 'streetfood_shawarma.jpg',
+    l26_cottage_pasta_bake: 'lunch_pasta.jpg',
+    l26_turkey_elote_bowl: 'burger_taco.jpg',
+    l26_swicy_chicken_rice: 'asian_noodles_wok.jpg',
+    l26_sweet_potato_chicken: 'sweet_potato_bake.jpg',
+    l26_chopped_chicken_pancakes: 'cutlets_puree.jpg',
+    l26_airfryer_chebureki: 'streetfood_shawarma.jpg',
+    l26_airfryer_potato_chicken: 'sweet_potato_bake.jpg',
+    l26_crispy_rice_salmon: 'lunch_fish.jpg',
+    l26_dense_bean_salad: 'bean_chickpea_bowl.jpg',
+    l26_swicy_tofu_bowl: 'tofu_mushrooms.jpg',
+    l26_peanut_noodles_chicken: 'asian_noodles_wok.jpg',
 
     // --- Базовые ужины ---
-    d_chicken_baked_veg: 'assets/lunch_chicken.jpg',
-    d_turkey_salad: 'assets/dinner_salad.jpg',
-    d_tuna_salad: 'assets/dinner_salad.jpg',
-    d_greek_salad_egg: 'assets/dinner_salad.jpg',
-    d_shrimp_avocado: 'assets/dinner_salad.jpg',
-    d_chicken_grill_salad: 'assets/dinner_salad.jpg',
-    d_mackerel_potato: 'assets/lunch_fish.jpg',
-    d_pollock_steamed: 'assets/lunch_fish.jpg',
-    d_beef_stew_cabbage: 'assets/lunch_soup.jpg',
-    d_cottage_casserole: 'assets/breakfast_syrniki.jpg',
-    d_zucchini_pancakes: 'assets/breakfast_syrniki.jpg',
-    d_chickpea_bowl: 'assets/bean_chickpea_bowl.jpg',
-    d_eggplant_tofu: 'assets/tofu_mushrooms.jpg',
-    d_lentil_veg_pan: 'assets/bean_chickpea_bowl.jpg',
+    d_chicken_baked_veg: 'lunch_chicken.jpg',
+    d_turkey_salad: 'dinner_salad.jpg',
+    d_tuna_salad: 'dinner_salad.jpg',
+    d_greek_salad_egg: 'dinner_salad.jpg',
+    d_shrimp_avocado: 'dinner_salad.jpg',
+    d_chicken_grill_salad: 'dinner_salad.jpg',
+    d_mackerel_potato: 'lunch_fish.jpg',
+    d_pollock_steamed: 'lunch_fish.jpg',
+    d_beef_stew_cabbage: 'lunch_soup.jpg',
+    d_cottage_casserole: 'breakfast_syrniki.jpg',
+    d_zucchini_pancakes: 'breakfast_syrniki.jpg',
+    d_chickpea_bowl: 'bean_chickpea_bowl.jpg',
+    d_eggplant_tofu: 'tofu_mushrooms.jpg',
+    d_lentil_veg_pan: 'bean_chickpea_bowl.jpg',
 
     // --- Ужины 2026 ---
-    d26_fish_zucchini_pillow: 'assets/zucchini_boats.jpg',
-    d26_shrimp_sesame_salad: 'assets/dinner_salad.jpg',
-    d26_honey_mustard_salmon: 'assets/lunch_fish.jpg',
-    d26_crispy_rolls_chicken: 'assets/streetfood_shawarma.jpg',
-    d26_zucchini_boats: 'assets/zucchini_boats.jpg',
-    d26_swicy_thighs_airfryer: 'assets/lunch_chicken.jpg',
-    d26_quinoa_sweetpotato_feta: 'assets/sweet_potato_bake.jpg',
-    d26_baked_tomato_cottage_pasta: 'assets/lunch_pasta.jpg',
-    d26_tuna_zucchini_patties: 'assets/cutlets_puree.jpg',
-    d26_vegan_lentil_sweetpotato: 'assets/sweet_potato_bake.jpg',
-    d26_green_goddess_chicken: 'assets/dinner_salad.jpg',
-    d26_roasted_mushrooms_tofu: 'assets/tofu_mushrooms.jpg',
+    d26_fish_zucchini_pillow: 'zucchini_boats.jpg',
+    d26_shrimp_sesame_salad: 'dinner_salad.jpg',
+    d26_honey_mustard_salmon: 'lunch_fish.jpg',
+    d26_crispy_rolls_chicken: 'streetfood_shawarma.jpg',
+    d26_zucchini_boats: 'zucchini_boats.jpg',
+    d26_swicy_thighs_airfryer: 'lunch_chicken.jpg',
+    d26_quinoa_sweetpotato_feta: 'sweet_potato_bake.jpg',
+    d26_baked_tomato_cottage_pasta: 'lunch_pasta.jpg',
+    d26_tuna_zucchini_patties: 'cutlets_puree.jpg',
+    d26_vegan_lentil_sweetpotato: 'sweet_potato_bake.jpg',
+    d26_green_goddess_chicken: 'dinner_salad.jpg',
+    d26_roasted_mushrooms_tofu: 'tofu_mushrooms.jpg',
 
     // --- Базовые перекусы и перекусы 2026 ---
-    s_yogurt_apple: 'assets/snack_fresh.jpg',
-    s_banana_peanut: 'assets/snack_fresh.jpg',
-    s_kefir_berries: 'assets/chia_pudding.jpg',
-    s_orange_nuts: 'assets/snack_fresh.jpg',
-    s_cheese_crispbread: 'assets/snack_fresh.jpg',
-    s_apple_seeds_choc: 'assets/snack_fresh.jpg',
-    s_carrot_avocado: 'assets/snack_fresh.jpg',
-    s26_protein_choc_mousse: 'assets/mug_brownie.jpg',
-    s26_crispbread_tuna_cream: 'assets/snack_fresh.jpg',
-    s26_apple_peanut_seeds: 'assets/snack_fresh.jpg',
-    s26_chia_yogurt_banana: 'assets/chia_pudding.jpg',
+    s_yogurt_apple: 'snack_fresh.jpg',
+    s_banana_peanut: 'snack_fresh.jpg',
+    s_kefir_berries: 'chia_pudding.jpg',
+    s_orange_nuts: 'snack_fresh.jpg',
+    s_cheese_crispbread: 'snack_fresh.jpg',
+    s_apple_seeds_choc: 'snack_fresh.jpg',
+    s_carrot_avocado: 'snack_fresh.jpg',
+    s26_protein_choc_mousse: 'mug_brownie.jpg',
+    s26_crispbread_tuna_cream: 'snack_fresh.jpg',
+    s26_apple_peanut_seeds: 'snack_fresh.jpg',
+    s26_chia_yogurt_banana: 'chia_pudding.jpg',
 
     // --- Шаблоны «Хочу блюдо» ---
-    c_pp_shawarma: 'assets/streetfood_shawarma.jpg',
-    c_lavash_pizza: 'assets/lavash_pizza.jpg',
-    c_turkey_burger: 'assets/burger_taco.jpg',
-    c_poke_bowl: 'assets/lunch_fish.jpg',
-    c_carbonara_light: 'assets/lunch_pasta.jpg',
-    c_protein_pancakes: 'assets/breakfast_syrniki.jpg',
+    c_pp_shawarma: 'streetfood_shawarma.jpg',
+    c_lavash_pizza: 'lavash_pizza.jpg',
+    c_turkey_burger: 'burger_taco.jpg',
+    c_poke_bowl: 'lunch_fish.jpg',
+    c_carbonara_light: 'lunch_pasta.jpg',
+    c_protein_pancakes: 'breakfast_syrniki.jpg',
   };
 
   function getRecipePhoto(recipe) {
-    if (!recipe) return 'assets/lunch_chicken.jpg';
+    if (!recipe) return 'lunch_chicken.jpg';
     if (recipe.photo) return recipe.photo;
     if (RECIPE_PHOTO_MAP[recipe.id]) return RECIPE_PHOTO_MAP[recipe.id];
 
     const text = `${recipe.id} ${recipe.name} ${recipe.tasteGroup || ''}`.toLowerCase();
-    if (text.includes('пицц')) return 'assets/lavash_pizza.jpg';
-    if (text.includes('бургер') || text.includes('тако')) return 'assets/burger_taco.jpg';
-    if (text.includes('шаурм') || text.includes('лаваш') || text.includes('ролл') || text.includes('чебурек')) return 'assets/streetfood_shawarma.jpg';
-    if (text.includes('чиа')) return 'assets/chia_pudding.jpg';
-    if (text.includes('смузи')) return 'assets/smoothie_bowl.jpg';
-    if (text.includes('брауни') || text.includes('мусс') || text.includes('шоколад')) return 'assets/mug_brownie.jpg';
-    if (text.includes('сырник') || text.includes('панкейк') || text.includes('блин') || text.includes('запеканк')) return 'assets/breakfast_syrniki.jpg';
-    if (text.includes('омлет') || text.includes('шакшук') || text.includes('яичниц') || text.includes('пашот') || text.includes('чылбыр') || text.includes('тост') || text.includes('панини')) return 'assets/breakfast_eggs.jpg';
-    if (text.includes('овсян') || text.includes('каша')) return 'assets/breakfast_oats.jpg';
-    if (text.includes('плов')) return 'assets/plov_rice.jpg';
-    if (text.includes('котлет') || text.includes('пюре') || text.includes('оладь')) return 'assets/cutlets_puree.jpg';
-    if (text.includes('батат') || text.includes('картофел')) return 'assets/sweet_potato_bake.jpg';
-    if (text.includes('кабач')) return 'assets/zucchini_boats.jpg';
-    if (text.includes('тофу')) return 'assets/tofu_mushrooms.jpg';
-    if (text.includes('лапш') || text.includes('вок') || text.includes('терияки') || text.includes('swicy')) return 'assets/asian_noodles_wok.jpg';
-    if (text.includes('паст') || text.includes('болоньезе') || text.includes('карбонар') || text.includes('макарон')) return 'assets/lunch_pasta.jpg';
-    if (text.includes('суп') || text.includes('борщ') || text.includes('карри')) return 'assets/lunch_soup.jpg';
-    if (text.includes('нут') || text.includes('фасол') || text.includes('bean')) return 'assets/bean_chickpea_bowl.jpg';
-    if (text.includes('лосос') || text.includes('сёмг') || text.includes('минтай') || text.includes('скумбр') || text.includes('поке')) return 'assets/lunch_fish.jpg';
-    if (text.includes('салат') || text.includes('боул') || text.includes('кревет')) return 'assets/dinner_salad.jpg';
-    if (recipe.meal === 'snack') return 'assets/snack_fresh.jpg';
-    if (recipe.meal === 'breakfast') return 'assets/breakfast_oats.jpg';
-    if (recipe.meal === 'dinner') return 'assets/dinner_salad.jpg';
-    return 'assets/lunch_chicken.jpg';
+    if (text.includes('пицц')) return 'lavash_pizza.jpg';
+    if (text.includes('бургер') || text.includes('тако')) return 'burger_taco.jpg';
+    if (text.includes('шаурм') || text.includes('лаваш') || text.includes('ролл') || text.includes('чебурек')) return 'streetfood_shawarma.jpg';
+    if (text.includes('чиа')) return 'chia_pudding.jpg';
+    if (text.includes('смузи')) return 'smoothie_bowl.jpg';
+    if (text.includes('брауни') || text.includes('мусс') || text.includes('шоколад')) return 'mug_brownie.jpg';
+    if (text.includes('сырник') || text.includes('панкейк') || text.includes('блин') || text.includes('запеканк')) return 'breakfast_syrniki.jpg';
+    if (text.includes('омлет') || text.includes('шакшук') || text.includes('яичниц') || text.includes('пашот') || text.includes('чылбыр') || text.includes('тост') || text.includes('панини')) return 'breakfast_eggs.jpg';
+    if (text.includes('овсян') || text.includes('каша')) return 'breakfast_oats.jpg';
+    if (text.includes('плов')) return 'plov_rice.jpg';
+    if (text.includes('котлет') || text.includes('пюре') || text.includes('оладь')) return 'cutlets_puree.jpg';
+    if (text.includes('батат') || text.includes('картофел')) return 'sweet_potato_bake.jpg';
+    if (text.includes('кабач')) return 'zucchini_boats.jpg';
+    if (text.includes('тофу')) return 'tofu_mushrooms.jpg';
+    if (text.includes('лапш') || text.includes('вок') || text.includes('терияки') || text.includes('swicy')) return 'asian_noodles_wok.jpg';
+    if (text.includes('паст') || text.includes('болоньезе') || text.includes('карбонар') || text.includes('макарон')) return 'lunch_pasta.jpg';
+    if (text.includes('суп') || text.includes('борщ') || text.includes('карри')) return 'lunch_soup.jpg';
+    if (text.includes('нут') || text.includes('фасол') || text.includes('bean')) return 'bean_chickpea_bowl.jpg';
+    if (text.includes('лосос') || text.includes('сёмг') || text.includes('минтай') || text.includes('скумбр') || text.includes('поке')) return 'lunch_fish.jpg';
+    if (text.includes('салат') || text.includes('боул') || text.includes('кревет')) return 'dinner_salad.jpg';
+    if (recipe.meal === 'snack') return 'snack_fresh.jpg';
+    if (recipe.meal === 'breakfast') return 'breakfast_oats.jpg';
+    if (recipe.meal === 'dinner') return 'dinner_salad.jpg';
+    return 'lunch_chicken.jpg';
   }
 
   // Строгие квадратные SVG-логотипы сетей (без скруглений)
