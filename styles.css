@@ -2944,6 +2944,68 @@ img {
   margin-top: 3px;
 }
 
+/* ===== .ics Calendar Help Accordion ===== */
+.ics-help {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.ics-help summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--ink);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ics-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.ics-help summary::after {
+  content: '▾';
+  font-size: 13px;
+  color: var(--ink-muted);
+  transition: transform 150ms ease;
+}
+
+.ics-help[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.ics-help-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  line-height: 1.45;
+}
+
+.ics-help-body p {
+  margin: 0 0 8px;
+}
+
+.ics-help-body ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ics-help-body code {
+  background: var(--surface);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+
 @media (max-width: 600px) {
   .diary-bars {
     grid-template-columns: 1fr;

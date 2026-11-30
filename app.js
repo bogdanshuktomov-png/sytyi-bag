@@ -1850,6 +1850,17 @@
             <button id="btn-download-ics" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📆 В Календарь (.ics)</button>
             <button id="btn-test-notify" class="btn-secondary">🔔 Тест уведомления</button>
           </div>
+          <details class="ics-help">
+            <summary>ℹ️ Что такое файл .ics и как его открыть?</summary>
+            <div class="ics-help-body">
+              <p><strong>.ics (iCalendar)</strong> — стандартный файл событий для любого календаря. Внутри уже собраны утренние напоминания с меню дня и вечерние напоминания (в 20:30) о разморозке мяса и рыбы.</p>
+              <ul>
+                <li><strong>iPhone / Mac:</strong> нажми на скачанный файл → выбери «Добавить все» в Календарь.</li>
+                <li><strong>Android:</strong> открой файл в «Загрузках» → выбери Google Календарь (или загрузи через «Импорт» на <code>calendar.google.com</code>).</li>
+                <li><strong>Компьютер / Яндекс / Outlook:</strong> открой файл двойным кликом или через пункт «Импорт календаря».</li>
+              </ul>
+            </div>
+          </details>
         </div>
 
         <div class="panel" style="margin-bottom:0;">
