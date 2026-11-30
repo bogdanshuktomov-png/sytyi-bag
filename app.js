@@ -33,6 +33,7 @@
     showAllStores: false,
     cityCandidates: [],
     activeMemberIdx: 0,
+    activeDiaryMember: 0,
     location: {
       city: '',
       source: '',
@@ -1303,11 +1304,11 @@
         ` : ''}
 
         <div class="tab-bar tab-bar-5">
-          <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu">📅 Меню</button>
-          <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary">🔥 Дневник</button>
-          <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping">🛒 Корзина (${toBuyCount})</button>
-          <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge">🧊 Остатки (${leftoversCount})</button>
-          <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics">📊 Итоги</button>
+          <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><span>📅</span><span>Меню</span></button>
+          <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><span>🔥</span><span>Дневник</span></button>
+          <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span>🛒</span><span>Корзина${toBuyCount > 0 ? ` (${toBuyCount})` : ''}</span></button>
+          <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><span>🧊</span><span>Остатки</span></button>
+          <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><span>📊</span><span>Итоги</span></button>
         </div>
 
         <div>
@@ -1442,19 +1443,39 @@
     `;
   }
 
+  function getDiaryKey(dayIdx) {
+    const mIdx = Number(state.activeDiaryMember) || 0;
+    return mIdx > 0 ? `${dayIdx}_m${mIdx}` : String(dayIdx);
+  }
+
   function renderDiaryTab(plan, summary) {
     const dayIdx = state.activeDay;
     const day = plan.days[dayIdx] || plan.days[0];
     const daySum = summary.daySummaries[dayIdx];
-    const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
-    const fact = window.RationEngine.calcDayFact(day, dayIdx, targets, {
+    const baseTargets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
+    const hasMembers = Array.isArray(baseTargets.members) && baseTargets.members.length > 1;
+    const mIdx = hasMembers ? Math.min(Number(state.activeDiaryMember) || 0, baseTargets.members.length - 1) : 0;
+    const activeMember = hasMembers ? baseTargets.members[mIdx] : null;
+    const targets = activeMember ? { kcal: activeMember.kcal, p: activeMember.p, f: activeMember.f, c: activeMember.c } : baseTargets;
+    const relMult = activeMember ? (activeMember.relToPrimary || 1) : 1;
+    const dKey = mIdx > 0 ? `${dayIdx}_m${mIdx}` : String(dayIdx);
+
+    const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
+    const dayExtras = (state.dayExtras && state.dayExtras[dKey]) || [];
+
+    // Масштабируем план дня под выбранного участника (для пары)
+    const scaledDay = relMult === 1 ? day : {
+      ...day,
+      meals: Object.fromEntries(
+        Object.entries(day.meals).map(([k, v]) => [k, { ...v, calScale: (v.calScale || 1) * relMult }])
+      ),
+    };
+    const fact = window.RationEngine.calcDayFact(scaledDay, dKey, targets, {
       customRecipes: state.customRecipes,
       recipeEdits: state.recipeEdits,
       dayLogs: state.dayLogs,
       dayExtras: state.dayExtras,
     });
-    const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
-    const dayExtras = (state.dayExtras && state.dayExtras[dayIdx]) || [];
 
     const pct = (val, max) => Math.min(100, Math.round((val / Math.max(1, max)) * 100));
     const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
@@ -1465,17 +1486,28 @@
         ${plan.days.map((d, idx) => `
           <button class="day-pill ${idx === dayIdx ? 'active' : ''}" data-day="${idx}">
             <div class="day-pill-name">${d.dayShort}</div>
-            <div class="day-pill-meta tabular">${summary.daySummaries[idx].dKcal} ккал</div>
+            <div class="day-pill-meta tabular">${Math.round(summary.daySummaries[idx].dKcal * relMult)} ккал</div>
           </button>
         `).join('')}
       </div>
 
+      ${hasMembers ? `
+        <div class="member-tabs" style="margin-top:12px; margin-bottom:0;">
+          ${baseTargets.members.map((m, idx) => `
+            <button type="button" class="member-tab ${idx === mIdx ? 'active' : ''}" data-diary-member="${idx}">
+              <span class="member-tab-name">${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)}</span>
+              <span class="member-tab-kcal tabular">${m.kcal} ккал</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+
       <div class="diary-panel tabular">
         <div class="diary-head">
           <div>
-            <div class="diary-title">🔥 Дневник КБЖУ · ${day.dayName}</div>
+            <div class="diary-title">🔥 Дневник КБЖУ · ${day.dayName}${activeMember ? ` (${escapeHtml(activeMember.name)})` : ''}</div>
             <div class="diary-sub">
-              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${daySum.dKcal} ккал
+              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${Math.round(daySum.dKcal * relMult)} ккал
             </div>
           </div>
           <div class="diary-kcal-badge">
@@ -1508,7 +1540,7 @@
             const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
             if (!rawR) return '';
             const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
-            const scale = entry.calScale || 1;
+            const scale = (entry.calScale || 1) * relMult;
             const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
             const mult = log.eaten ? (Number(log.mult) || 1) : 1;
             const kcal = Math.round(r.kcal * scale * mult);
@@ -1972,28 +2004,36 @@
       });
     });
 
-    // Дневник дня: отметить блюдо съеденным / сменить порцию / быстрые доборы
+    // Дневник дня: переключение человека / отметить блюдо съеденным / сменить порцию / быстрые доборы
+    document.querySelectorAll('[data-diary-member]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        haptic('light');
+        state.activeDiaryMember = Number(btn.dataset.diaryMember) || 0;
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-toggle-eaten]').forEach(btn => {
       btn.addEventListener('click', () => {
         haptic('medium');
-        const dIdx = Number(btn.dataset.dayIdx);
+        const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
         const mKey = btn.dataset.toggleEaten;
         if (!state.dayLogs) state.dayLogs = {};
-        if (!state.dayLogs[dIdx]) state.dayLogs[dIdx] = {};
-        const prev = state.dayLogs[dIdx][mKey] || { eaten: false, mult: 1 };
-        state.dayLogs[dIdx][mKey] = { ...prev, eaten: !prev.eaten };
+        if (!state.dayLogs[dKey]) state.dayLogs[dKey] = {};
+        const prev = state.dayLogs[dKey][mKey] || { eaten: false, mult: 1 };
+        state.dayLogs[dKey][mKey] = { ...prev, eaten: !prev.eaten };
         render();
       });
     });
 
     document.querySelectorAll('[data-eaten-mult]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const dIdx = Number(btn.dataset.dayIdx);
+        const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
         const mKey = btn.dataset.mealKey;
         const mult = Number(btn.dataset.eatenMult) || 1;
         if (!state.dayLogs) state.dayLogs = {};
-        if (!state.dayLogs[dIdx]) state.dayLogs[dIdx] = {};
-        state.dayLogs[dIdx][mKey] = { eaten: true, mult };
+        if (!state.dayLogs[dKey]) state.dayLogs[dKey] = {};
+        state.dayLogs[dKey][mKey] = { eaten: true, mult };
         render();
       });
     });
@@ -2009,10 +2049,10 @@
 
     document.querySelectorAll('[data-del-extra]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const dIdx = Number(btn.dataset.dayIdx);
+        const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
         const uid = btn.dataset.delExtra;
-        if (state.dayExtras && Array.isArray(state.dayExtras[dIdx])) {
-          state.dayExtras[dIdx] = state.dayExtras[dIdx].filter(x => x.uid !== uid);
+        if (state.dayExtras && Array.isArray(state.dayExtras[dKey])) {
+          state.dayExtras[dKey] = state.dayExtras[dKey].filter(x => x.uid !== uid);
           render();
           showToast('Продукт удалён из дневника.');
         }
@@ -2317,9 +2357,10 @@
   function addExtraToDay(dayIdx, item, qty) {
     const q = Math.max(1, Number(qty) || item.defaultQty || 50);
     const mult = item.unit === 'шт' ? q : (q / 100);
+    const dKey = getDiaryKey(dayIdx);
     if (!state.dayExtras) state.dayExtras = {};
-    if (!Array.isArray(state.dayExtras[dayIdx])) state.dayExtras[dayIdx] = [];
-    state.dayExtras[dayIdx].push({
+    if (!Array.isArray(state.dayExtras[dKey])) state.dayExtras[dKey] = [];
+    state.dayExtras[dKey].push({
       uid: `ex_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       name: item.name,
       emoji: item.emoji || '🍽️',
@@ -2629,7 +2670,7 @@
     document.getElementById('modal-hero-img').alt = r.name;
     document.getElementById('modal-hero-title').textContent = r.name;
     document.getElementById('modal-hero-subtitle').textContent =
-      `${r.time} мин · ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)}) · ≈ ${window.RationEngine.formatRub(cost)}`;
+      `${r.time} мин · 1 порц.: ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)})${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈ ${window.RationEngine.formatRub(cost)}`;
 
     const fmtDelta = (val, label) => {
       if (!val) return '';

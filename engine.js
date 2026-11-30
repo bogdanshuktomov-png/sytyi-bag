@@ -36,6 +36,23 @@ window.RationEngine = (() => {
     return (store?.multiplier || 1.0) * cMeta.priceScale;
   }
 
+  // Региональные ценовые поправки для Сербии (мясо/птица и гречка там дороже относительно РФ)
+  function getIngredientCountryFactor(ingId, country = 'ru') {
+    if (country !== 'rs') return 1.0;
+    if (['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(ingId)) return 1.42;
+    if (ingId === 'buckwheat') return 2.3;
+    return 1.0;
+  }
+
+  function getMainProtein(recipe) {
+    if (!recipe || !recipe.ingredients) return null;
+    const proteinIds = ['tuna_can', 'salmon', 'pollock', 'mackerel', 'shrimp', 'chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin', 'tofu', 'cottage_cheese', 'cottage_cheese_05', 'cottage_cheese_9'];
+    for (const pid of proteinIds) {
+      if (recipe.ingredients.some(i => i.id === pid)) return pid;
+    }
+    return null;
+  }
+
   function formatMoney(val, countryOrStore = 'ru') {
     const cid = typeof countryOrStore === 'string'
       ? (countryOrStore === 'rs' ? 'rs' : 'ru')
@@ -75,11 +92,12 @@ window.RationEngine = (() => {
     return promos;
   }
 
-  function getIngredientUnitPrice(ingId, storeMultiplier, promos = null, priceOverrides = null) {
+  function getIngredientUnitPrice(ingId, storeMultiplier, promos = null, priceOverrides = null, country = null) {
     const db = window.INGREDIENTS_DB[ingId];
     if (!db) return { price: 0, oldPrice: 0, discountPct: 0 };
 
-    const base = db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100;
+    const cFactor = getIngredientCountryFactor(ingId, country || activeCountry);
+    const base = (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100) * cFactor;
     const regular = base * storeMultiplier;
     const discountPct = promos && promos[ingId] ? promos[ingId] : 0;
     let finalPrice = discountPct > 0 ? regular * (1 - discountPct / 100) : regular;
@@ -549,24 +567,31 @@ window.RationEngine = (() => {
         }
 
         let sumKcal = 0, sumP = 0, sumF = 0, sumC = 0;
+        const dayProteins = {};
+        let proteinRepeatPenalty = 0;
         for (const r of Object.values(chosenMap)) {
           sumKcal += r.kcal;
           sumP += r.p;
           sumF += r.f;
           sumC += r.c;
+          const mp = getMainProtein(r);
+          if (mp) {
+            dayProteins[mp] = (dayProteins[mp] || 0) + 1;
+            if (dayProteins[mp] > 1) proteinRepeatPenalty += 48;
+          }
         }
         if (sumKcal <= 0) continue;
 
-        // Подбираем оптимальный масштаб порции дня (0.75..1.45), чтобы максимально точно попасть в целевые КБЖУ
-        const optScale = Number(Math.max(0.75, Math.min(1.45, targets.kcal / sumKcal)).toFixed(2));
+        // Подбираем оптимальный масштаб порции дня (0.75..1.95), чтобы точно попадать даже в масснабор 2700-3400 ккал
+        const optScale = Number(Math.max(0.75, Math.min(1.95, targets.kcal / sumKcal)).toFixed(2));
         const errP = Math.abs(sumP * optScale - targets.p) / Math.max(1, targets.p);
         const errF = Math.abs(sumF * optScale - targets.f) / Math.max(1, targets.f);
         const errC = Math.abs(sumC * optScale - targets.c) / Math.max(1, targets.c);
         const errK = Math.abs(sumKcal * optScale - targets.kcal) / Math.max(1, targets.kcal);
 
         // Взвешенная ошибка БЖУ (белок и общие калории — главный приоритет)
-        const macroError = errP * 1.35 + errF * 1.0 + errC * 1.0 + errK * 1.1;
-        const totalScore = (prefScore / Math.max(1, freeMeals.length)) - macroError * 70 * macroWeight;
+        const macroError = errP * 1.35 + errF * 1.0 + errC * 1.1 + errK * 1.3;
+        const totalScore = (prefScore / Math.max(1, freeMeals.length)) - macroError * 78 * macroWeight - proteinRepeatPenalty;
 
         if (totalScore > bestTotalScore) {
           bestTotalScore = totalScore;
@@ -621,11 +646,33 @@ window.RationEngine = (() => {
       });
     });
 
-    alternatives.sort((a, b) => {
-      const diffUse = (used[a.id] || 0) - (used[b.id] || 0);
-      if (diffUse !== 0) return diffUse;
-      return Math.random() - 0.5;
+    // Какие основные белки уже есть в этом дне (избегаем повторов вроде 2х тунцов)
+    const dayOtherProteins = new Set();
+    Object.entries(plan.days[dayIndex].meals).forEach(([mk, entry]) => {
+      if (mk === mealKey) return;
+      const r = findRecipe(entry.recipeId);
+      const mp = getMainProtein(r);
+      if (mp) dayOtherProteins.add(mp);
     });
+
+    const tastePrefs = profile.tastePrefs || {};
+    const swipes = profile.swipes || {};
+
+    const rank = r => {
+      let s = -(used[r.id] || 0) * 30;
+      if (swipes[r.id] === 'like') s += 25;
+      if (swipes[r.id] === 'dislike') s -= 120;
+      for (const cid of getRecipeTasteCategories(r)) {
+        if (tastePrefs[cid] === 'like') s += 22;
+        if (tastePrefs[cid] === 'dislike') s -= 65;
+      }
+      const mp = getMainProtein(r);
+      if (mp && dayOtherProteins.has(mp)) s -= 40;
+      s += Math.random() * 10;
+      return s;
+    };
+
+    alternatives.sort((a, b) => rank(b) - rank(a));
 
     plan.days[dayIndex].meals[mealKey] = {
       ...plan.days[dayIndex].meals[mealKey],
@@ -881,20 +928,21 @@ window.RationEngine = (() => {
         }
       }
 
+      const cFactor = getIngredientCountryFactor(item.id, store.country || 'ru');
       if (usedFromCarry > 0 && db) {
-        const carryBase = db.pricePerUnit != null
+        const carryBase = (db.pricePerUnit != null
           ? usedFromCarry * db.pricePerUnit
-          : (usedFromCarry / 100) * db.pricePer100;
+          : (usedFromCarry / 100) * db.pricePer100) * cFactor;
         carryoverSavings += Math.round(carryBase * storeFactor);
       }
 
       const unitBaseCost = boughtQty > 0
-        ? (db.pricePerUnit != null ? boughtQty * db.pricePerUnit : (boughtQty / 100) * db.pricePer100)
+        ? (db.pricePerUnit != null ? boughtQty * db.pricePerUnit : (boughtQty / 100) * db.pricePer100) * cFactor
         : 0;
       baseCheckoutSum += unitBaseCost;
 
       const regularCheckoutPrice = Math.round(unitBaseCost * storeFactor);
-      const regularEatenPrice = Math.round(item.basePriceRegular * periodFactor * storeFactor);
+      const regularEatenPrice = Math.round(item.basePriceRegular * cFactor * periodFactor * storeFactor);
 
       const discountPct = (boughtQty > 0 && promos && promos[item.id]) ? promos[item.id] : 0;
       const finalPrice = discountPct > 0
@@ -986,7 +1034,21 @@ window.RationEngine = (() => {
       .map(id => {
         const st = getStore(id);
         const isCurrent = st.id === store.id;
-        const price = isCurrent ? exactCartTotal : Math.round(baseCheckoutSum * getStorePriceFactor(st) * (usePromos ? 0.94 : 1));
+        let price = exactCartTotal;
+        if (!isCurrent) {
+          const stFactor = getStorePriceFactor(st);
+          const stPromos = usePromos ? getStorePromos(st.id) : null;
+          price = shoppingList.reduce((acc, it) => {
+            if (!it.boughtQty) return acc;
+            const db = window.INGREDIENTS_DB[it.id];
+            if (!db) return acc;
+            const cf = getIngredientCountryFactor(it.id, st.country || 'ru');
+            const uBase = (db.pricePerUnit != null ? it.boughtQty * db.pricePerUnit : (it.boughtQty / 100) * db.pricePer100) * cf;
+            const reg = Math.round(uBase * stFactor);
+            const disc = (stPromos && stPromos[it.id]) ? stPromos[it.id] : 0;
+            return acc + (disc > 0 ? Math.round(reg * (1 - disc / 100)) : reg);
+          }, 0);
+        }
         return {
           ...st,
           price,

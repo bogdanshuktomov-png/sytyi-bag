@@ -60,10 +60,10 @@ window.INGREDIENTS_DB = {
   mackerel: { name: 'Скумбрия свежемороженая', cat: 'Мясо и рыба', unit: 'г', pricePer100: 38, packQty: 500, packLabel: 'тушка ~500 г', kcal: 191, p: 18.0, f: 13.2, c: 0 },
 
   // Молочка и яйца (включая варианты жирности для гибкой замены)
-  eggs: { name: 'Яйца куриные С1', cat: 'Молочка и яйца', unit: 'шт', pricePerUnit: 13, packQty: 10, packLabel: 'уп. 10 шт', kcal: 78, p: 6.5, f: 5.5, c: 0.5 },
-  cottage_cheese: { name: 'Творог 5%', cat: 'Молочка и яйца', unit: 'г', pricePer100: 44, packQty: 200, packLabel: 'пачка 200 г', kcal: 121, p: 17.2, f: 5.0, c: 1.8 },
-  cottage_cheese_05: { name: 'Творог 0.5% (обезжир.)', cat: 'Молочка и яйца', unit: 'г', pricePer100: 42, packQty: 200, packLabel: 'пачка 200 г', kcal: 76, p: 16.5, f: 0.5, c: 1.5 },
-  cottage_cheese_9: { name: 'Творог 9%', cat: 'Молочка и яйца', unit: 'г', pricePer100: 48, packQty: 200, packLabel: 'пачка 200 г', kcal: 159, p: 16.7, f: 9.0, c: 2.0 },
+  eggs: { name: 'Яйца куриные С1', cat: 'Молочка и яйца', unit: 'шт', pricePerUnit: 11, packQty: 10, packLabel: 'уп. 10 шт', kcal: 78, p: 6.5, f: 5.5, c: 0.5 },
+  cottage_cheese: { name: 'Творог 5%', cat: 'Молочка и яйца', unit: 'г', pricePer100: 49, packQty: 200, packLabel: 'пачка 200 г', kcal: 121, p: 17.2, f: 5.0, c: 1.8 },
+  cottage_cheese_05: { name: 'Творог 0.5% (обезжир.)', cat: 'Молочка и яйца', unit: 'г', pricePer100: 46, packQty: 200, packLabel: 'пачка 200 г', kcal: 76, p: 16.5, f: 0.5, c: 1.5 },
+  cottage_cheese_9: { name: 'Творог 9%', cat: 'Молочка и яйца', unit: 'г', pricePer100: 54, packQty: 200, packLabel: 'пачка 200 г', kcal: 159, p: 16.7, f: 9.0, c: 2.0 },
   milk: { name: 'Молоко 2.5%', cat: 'Молочка и яйца', unit: 'мл', pricePer100: 9.5, packQty: 900, packLabel: 'бутылка 900 мл', kcal: 52, p: 2.9, f: 2.5, c: 4.7 },
   milk_05: { name: 'Молоко 0.5% (обезжир.)', cat: 'Молочка и яйца', unit: 'мл', pricePer100: 9, packQty: 900, packLabel: 'бутылка 900 мл', kcal: 34, p: 3.0, f: 0.5, c: 4.8 },
   plant_milk: { name: 'Овсяное молоко', cat: 'Молочка и яйца', unit: 'мл', pricePer100: 16, packQty: 1000, packLabel: 'пакет 1 л', kcal: 44, p: 1.0, f: 1.5, c: 6.5 },
@@ -82,7 +82,7 @@ window.INGREDIENTS_DB = {
 
   // Бакалея, крупы, бобовые
   oats: { name: 'Овсяные хлопья', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 14, packQty: 500, packLabel: 'пачка 500 г', kcal: 352, p: 12.3, f: 6.2, c: 61.8 },
-  buckwheat: { name: 'Гречка', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 12, packQty: 800, packLabel: 'пачка 800 г', kcal: 343, p: 12.6, f: 3.3, c: 64.0 },
+  buckwheat: { name: 'Гречка', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 9, packQty: 800, packLabel: 'пачка 800 г', kcal: 343, p: 12.6, f: 3.3, c: 64.0 },
   rice: { name: 'Рис длиннозёрный', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 16, packQty: 800, packLabel: 'пачка 800 г', kcal: 344, p: 6.7, f: 0.7, c: 78.9 },
   bulgur: { name: 'Булгур', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 24, packQty: 450, packLabel: 'пачка 450 г', kcal: 342, p: 12.3, f: 1.3, c: 69.0 },
   quinoa: { name: 'Киноа', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 62, packQty: 350, packLabel: 'пачка 350 г', kcal: 368, p: 14.1, f: 6.1, c: 64.2 },
