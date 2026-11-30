@@ -1,0 +1,351 @@
+// Геолокация, поиск реальных магазинов рядом (OpenStreetMap Overpass + Nominatim) и покрытие доставок по городам РФ
+window.GeoStores = (() => {
+  // Ключевые слова для сопоставления реальных точек OSM с нашими 13 сетями
+  const OSM_BRAND_MATCHERS = {
+    pyaterochka: ['пятёрочка', 'пятерочка', 'pyaterochka', '5ka'],
+    magnit: ['магнит', 'magnit'],
+    diksi: ['дикси', 'dixy', 'diksi'],
+    chizhik: ['чижик', 'chizhik'],
+    svetofor: ['светофор', 'svetofor', 'маяк'],
+    perekrestok: ['перекрёсток', 'перекресток', 'perekrestok'],
+    lenta: ['лента', 'lenta'],
+    auchan: ['ашан', 'auchan', 'атак'],
+    metro: ['metro', 'метро кэш', 'metro cash'],
+    vkusvill: ['вкусвилл', 'vkusvill'],
+    azbuka: ['азбука вкуса', 'azbuka vkusa', 'ав дейли'],
+    lavka: ['яндекс лавка', 'лавка'],
+    samokat: ['самокат', 'samokat'],
+    vernyi: ['верный', 'verny'],
+    okey: ['окей', 'о\'кей', 'о’кей', 'o\'key', 'okey'],
+    kb: ['красное и белое', 'красное&белое', 'красное белое', 'k&b'],
+    monetka: ['монетка', 'monetka'],
+    spar: ['spar', 'спар', 'eurospar'],
+    yarche: ['ярче', 'yarche'],
+  };
+
+  // Региональное покрытие доставок и нишевых сетей по городам РФ
+  const LAVKA_CITIES = [
+    'москва', 'санкт-петербург', 'нижний новгород', 'казань', 'екатеринбург',
+    'новосибирск', 'ростов-на-дону', 'краснодар', 'тюмень', 'иркутск',
+    'сочи', 'пермь', 'челябинск', 'воронеж', 'уфа', 'самара',
+    'химки', 'мытищи', 'балашиха', 'подольск', 'королёв', 'люберцы', 'одинцово', 'красногорск', 'мурино', 'кудрово'
+  ];
+
+  const SAMOKAT_CITIES = [
+    ...LAVKA_CITIES,
+    'волгоград', 'омск', 'красноярск', 'саратов', 'тольятти', 'барнаул',
+    'ижевск', 'ульяновск', 'хабаровск', 'ярославль', 'томск', 'кемерово',
+    'рязань', 'набережные челны', 'пенза', 'липецк', 'тула', 'киров',
+    'чебоксары', 'калининград', 'курск', 'ставрополь', 'тверь', 'белгород',
+    'сургут', 'брянск', 'иваново', 'магнитогорск', 'калуга', 'владимир', 'смоленск', 'орёл', 'новокузнецк'
+  ];
+
+  const AZBUKA_CITIES = [
+    'москва', 'санкт-петербург', 'химки', 'мытищи', 'балашиха', 'одинцово', 'красногорск', 'люберцы', 'подольск'
+  ];
+
+  const VKUSVILL_CITIES = [
+    ...LAVKA_CITIES,
+    'калининград', 'ярославль', 'тула', 'тверь', 'рязань', 'калуга',
+    'владимир', 'курск', 'белгород', 'липецк', 'саратов', 'волгоград', 'ставрополь', 'брянск', 'смоленск', 'иваново', 'тольятти', 'пенза',
+    'кингисепп', 'гатчина', 'выборг', 'всеволожск', 'сосновый бор', 'тихвин', 'кириши', 'вологда', 'череповец', 'петрозаводск', 'псков', 'великий новгород', 'обнинск', 'серпухов', 'коломна', 'ногинск', 'раменское', 'домодедово', 'пушкино', 'щёлково'
+  ];
+
+  const DIKSI_CITIES = [
+    'москва', 'санкт-петербург', 'екатеринбург', 'челябинск', 'тюмень', 'тула',
+    'тверь', 'ярославль', 'калуга', 'рязань', 'смоленск', 'брянск', 'владимир',
+    'иваново', 'кострома', 'псков', 'великий новгород', 'мурманск', 'калининград',
+    'химки', 'мытищи', 'балашиха', 'подольск', 'люберцы', 'одинцово', 'красногорск',
+    'кингисепп', 'гатчина', 'выборг', 'всеволожск', 'сосновый бор', 'тихвин', 'кириши', 'тосно', 'луга', 'сланцы', 'волхов', 'приозерск', 'мурино', 'кудрово'
+  ];
+
+  const VERNYI_CITIES = [
+    'москва', 'санкт-петербург', 'казань', 'екатеринбург', 'тула', 'калуга', 'владимир', 'ярославль', 'тверь', 'великий новгород',
+    'кингисепп', 'гатчина', 'выборг', 'всеволожск', 'сосновый бор', 'тосно', 'луга', 'волхов', 'тихвин', 'кириши',
+    'химки', 'мытищи', 'балашиха', 'подольск', 'люберцы', 'одинцово', 'красногорск', 'коломна', 'серпухов', 'раменское', 'домодедово', 'ногинск', 'пушкино', 'обнинск'
+  ];
+
+  const LENTA_PEREKRESTOK_EXTRA = [
+    'кингисепп', 'гатчина', 'выборг', 'всеволожск', 'сосновый бор', 'тихвин', 'кириши', 'петрозаводск', 'великий новгород', 'псков', 'вологда', 'череповец', 'мурманск', 'архангельск', 'сыктывкар', 'обнинск', 'серпухов', 'коломна', 'новороссийск', 'анапа', 'геленджик', 'пятигорск', 'таганрог'
+  ];
+
+  const MONETKA_CITIES = ['екатеринбург', 'челябинск', 'тюмень', 'сургут', 'нижневартовск', 'курган', 'пермь', 'уфа', 'нижний тагил', 'магнитогорск', 'златоуст', 'миасс', 'каменск-уральский', 'нефтеюганск', 'ханты-мансийск', 'новый уренгой', 'ноябрьск'];
+  const YARCHE_CITIES = ['новосибирск', 'томск', 'кемерово', 'барнаул', 'омск', 'красноярск', 'новокузнецк', 'бийск', 'бердск', 'северск', 'москва', 'балашиха', 'химки', 'мытищи', 'люберцы', 'подольск'];
+  const SPAR_CITIES = ['нижний новгород', 'москва', 'санкт-петербург', 'калининград', 'казань', 'челябинск', 'тула', 'рязань', 'пенза', 'саранск', 'чебоксары', 'йошкар-ола', 'дзержинск', 'арзамас', 'томск', 'новосибирск'];
+
+  const POPULAR_CITIES = [
+    'Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург', 'Казань',
+    'Нижний Новгород', 'Красноярск', 'Челябинск', 'Самара', 'Уфа',
+    'Ростов-на-Дону', 'Краснодар', 'Омск', 'Воронеж', 'Пермь', 'Волгоград',
+    'Саратов', 'Тюмень', 'Тольятти', 'Ижевск', 'Барнаул', 'Ульяновск',
+    'Иркутск', 'Хабаровск', 'Махачкала', 'Ярославль', 'Владивосток', 'Оренбург',
+    'Томск', 'Кемерово', 'Новокузнецк', 'Рязань', 'Набережные Челны', 'Астрахань',
+    'Киров', 'Пенза', 'Севастополь', 'Балашиха', 'Липецк', 'Чебоксары',
+    'Калининград', 'Тула', 'Ставрополь', 'Курск', 'Улан-Удэ', 'Сочи',
+    'Тверь', 'Магнитогорск', 'Иваново', 'Брянск', 'Сургут', 'Белгород',
+    'Владимир', 'Чита', 'Нижний Тагил', 'Архангельск', 'Симферополь', 'Калуга',
+    'Смоленск', 'Волжский', 'Якутск', 'Саранск', 'Череповец', 'Курган',
+    'Вологда', 'Орёл', 'Подольск', 'Грозный', 'Владикавказ', 'Тамбов',
+    'Мурманск', 'Петрозаводск', 'Нижневартовск', 'Кострома', 'Новороссийск', 'Йошкар-Ола',
+    'Химки', 'Таганрог', 'Комсомольск-на-Амуре', 'Сыктывкар', 'Нальчик', 'Нижнекамск',
+    'Шахты', 'Дзержинск', 'Братск', 'Орск', 'Ангарск', 'Энгельс',
+    'Благовещенск', 'Старый Оскол', 'Великий Новгород', 'Королёв', 'Псков', 'Мытищи',
+    'Бийск', 'Люберцы', 'Прокопьевск', 'Южно-Сахалинск', 'Балаково', 'Армавир',
+    'Рыбинск', 'Северодвинск', 'Абакан', 'Петропавловск-Камчатский', 'Норильск', 'Сызрань',
+    'Волгодонск', 'Уссурийск', 'Каменск-Уральский', 'Новочеркасск', 'Златоуст', 'Электросталь',
+    'Альметьевск', 'Красногорск', 'Салават', 'Миасс', 'Находка', 'Керчь',
+    'Копейск', 'Пятигорск', 'Рубцовск', 'Березники', 'Коломна', 'Майкоп',
+    'Одинцово', 'Хасавюрт', 'Ковров', 'Кисловодск', 'Нефтекамск', 'Нефтеюганск',
+    'Новочебоксарск', 'Серпухов', 'Щёлково', 'Новомосковск', 'Батайск', 'Первоуральск',
+    'Домодедово', 'Дербент', 'Черкесск', 'Орехово-Зуево', 'Невинномысск', 'Димитровград',
+    'Назрань', 'Кызыл', 'Октябрьский', 'Обнинск', 'Каспийск', 'Новый Уренгой',
+    'Раменское', 'Камышин', 'Муром', 'Жуковский', 'Новошахтинск', 'Северск',
+    'Ессентуки', 'Ноябрьск', 'Артём', 'Пушкино', 'Евпатория', 'Ачинск',
+    'Елец', 'Сергиев Посад', 'Арзамас', 'Долгопрудный', 'Элиста', 'Бердск',
+    'Новокуйбышевск', 'Ногинск', 'Железногорск', 'Ханты-Мансийск', 'Ухта', 'Анапа',
+    'Геленджик', 'Гатчина', 'Выборг', 'Кингисепп', 'Всеволожск', 'Сосновый Бор', 'Тихвин', 'Кириши', 'Мурино', 'Кудрово', 'Воркута', 'Магадан'
+  ];
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function formatDistance(meters) {
+    if (meters == null) return '';
+    if (meters < 1000) return `${Math.round(meters / 10) * 10} м`;
+    return `${(meters / 1000).toFixed(1)} км`;
+  }
+
+  function normalizeCity(city) {
+    return String(city || '').trim().toLowerCase().replace(/ё/g, 'е');
+  }
+
+  function cityMatchesList(cityNorm, list) {
+    return list.some(c => {
+      const cn = c.replace(/ё/g, 'е');
+      return cityNorm.includes(cn) || cn.includes(cityNorm);
+    });
+  }
+
+  // Оценка доступности сетей по названию города и региону РФ
+  function getAvailabilityByCity(cityName, regionName = '') {
+    const norm = normalizeCity(cityName);
+    const reg = normalizeCity(regionName);
+    const result = {};
+
+    // Федеральные сети, присутствующие практически во всех городах РФ
+    ['pyaterochka', 'magnit', 'svetofor', 'kb'].forEach(id => {
+      result[id] = { available: true, reason: 'в городе', distance: null };
+    });
+
+    const isBig = norm.length > 0 && (
+      cityMatchesList(norm, SAMOKAT_CITIES) ||
+      ['владивосток', 'архангельск', 'сыктывкар', 'мурманск', 'оренбург', 'астрахань', 'севастополь', 'симферополь'].some(c => norm.includes(c))
+    );
+    const hasLentaPerek = isBig || (norm && cityMatchesList(norm, LENTA_PEREKRESTOK_EXTRA));
+
+    if (hasLentaPerek) {
+      ['lenta', 'perekrestok', 'chizhik'].forEach(id => {
+        result[id] = { available: true, reason: 'в городе', distance: null };
+      });
+    } else if (norm) {
+      result.chizhik = { available: true, reason: 'в регионе', distance: null };
+    }
+
+    if (isBig) {
+      ['auchan', 'metro', 'okey'].forEach(id => {
+        result[id] = { available: true, reason: 'в городе', distance: null };
+      });
+    }
+
+    if ((norm && cityMatchesList(norm, DIKSI_CITIES)) || reg.includes('ленинградск') || reg.includes('московск')) {
+      result.diksi = { available: true, reason: 'в городе', distance: null };
+    }
+    if ((norm && cityMatchesList(norm, VERNYI_CITIES)) || reg.includes('ленинградск') || reg.includes('московск')) {
+      result.vernyi = { available: true, reason: 'в городе', distance: null };
+    }
+    if (norm && cityMatchesList(norm, VKUSVILL_CITIES)) {
+      result.vkusvill = { available: true, reason: 'магазин / доставка', distance: null };
+    }
+    if (norm && cityMatchesList(norm, AZBUKA_CITIES)) {
+      result.azbuka = { available: true, reason: 'в городе', distance: null };
+    }
+    if (norm && cityMatchesList(norm, SAMOKAT_CITIES)) {
+      result.samokat = { available: true, reason: 'доставка 15–30 мин', distance: null };
+    }
+    if (norm && cityMatchesList(norm, LAVKA_CITIES)) {
+      result.lavka = { available: true, reason: 'доставка 15–30 мин', distance: null };
+    }
+    if (norm && cityMatchesList(norm, MONETKA_CITIES)) {
+      result.monetka = { available: true, reason: 'в городе', distance: null };
+    }
+    if (norm && cityMatchesList(norm, YARCHE_CITIES)) {
+      result.yarche = { available: true, reason: 'в городе', distance: null };
+    }
+    if (norm && cityMatchesList(norm, SPAR_CITIES)) {
+      result.spar = { available: true, reason: 'в городе', distance: null };
+    }
+
+    return result;
+  }
+
+  async function queryOverpass(lat, lon, radius = 6500) {
+    const q = `[out:json][timeout:10];(node["shop"~"supermarket|convenience|grocery|alcohol"](around:${radius},${lat},${lon});way["shop"~"supermarket|convenience|grocery|alcohol"](around:${radius},${lat},${lon}););out center tags;`;
+    const endpoints = [
+      'https://overpass-api.de/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter',
+    ];
+    for (const ep of endpoints) {
+      try {
+        const resp = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: 'data=' + encodeURIComponent(q),
+        });
+        if (resp.ok) {
+          const json = await resp.json();
+          if (json && Array.isArray(json.elements)) return json.elements;
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  // Реальный поиск ближайших супермаркетов по GPS через OpenStreetMap (Overpass + Nominatim)
+  async function detectByGPS() {
+    if (!('geolocation' in navigator)) {
+      throw new Error('Браузер не поддерживает геолокацию. Выбери город вручную.');
+    }
+
+    const pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, err => {
+        if (err.code === 1) reject(new Error('Доступ к геолокации запрещён. Разреши его в настройках или выбери город вручную.'));
+        else reject(new Error('Не удалось определить координаты. Попробуй ещё раз или выбери город вручную.'));
+      }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
+    });
+
+    const { latitude: lat, longitude: lon } = pos.coords;
+
+    // 1. Определяем город и область через Nominatim
+    let city = '';
+    let region = '';
+    try {
+      const nomResp = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=12&accept-language=ru`,
+        { headers: { 'Accept': 'application/json' } }
+      );
+      if (nomResp.ok) {
+        const nom = await nomResp.json();
+        const addr = nom.address || {};
+        city = addr.city || addr.town || addr.village || addr.state || '';
+        region = addr.state || addr.region || '';
+      }
+    } catch (_) {}
+
+    const availability = city ? getAvailabilityByCity(city, region) : {};
+
+    // 2. Ищем реальные магазины в радиусе 6.5 км через 2 зеркала Overpass API
+    let foundOsmCount = 0;
+    const elements = await queryOverpass(lat, lon, 6500);
+    for (const el of elements) {
+      const tags = el.tags || {};
+      const label = `${tags.name || ''} ${tags.brand || ''} ${tags['name:ru'] || ''}`.toLowerCase();
+      if (!label.trim()) continue;
+      const elLat = el.lat != null ? el.lat : el.center?.lat;
+      const elLon = el.lon != null ? el.lon : el.center?.lon;
+      const dist = (elLat != null && elLon != null) ? haversineMeters(lat, lon, elLat, elLon) : null;
+
+      for (const [storeId, patterns] of Object.entries(OSM_BRAND_MATCHERS)) {
+        if (patterns.some(p => label.includes(p))) {
+          foundOsmCount++;
+          const prev = availability[storeId];
+          if (!prev || prev.distance == null || (dist != null && dist < prev.distance)) {
+            availability[storeId] = {
+              available: true,
+              distance: dist,
+              reason: dist != null ? `рядом · ${formatDistance(dist)}` : 'рядом',
+            };
+          }
+        }
+      }
+    }
+
+    return {
+      city: city || 'Ваше местоположение',
+      lat,
+      lon,
+      foundOsmCount,
+      availability,
+      source: foundOsmCount > 0 ? 'gps+osm' : 'gps+city',
+    };
+  }
+
+  // Поиск реальных магазинов для ЛЮБОГО введённого города РФ (Nominatim -> Overpass + матрица доставок)
+  async function detectByCityName(cityInput) {
+    const cleanCity = String(cityInput || '').trim();
+    if (!cleanCity) throw new Error('Введи название города');
+
+    const availability = getAvailabilityByCity(cleanCity);
+    let resolvedName = cleanCity;
+    let foundOsmCount = 0;
+
+    try {
+      const nomResp = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=ru&limit=1&accept-language=ru&q=${encodeURIComponent(cleanCity)}`,
+        { headers: { 'Accept': 'application/json' } }
+      );
+      if (nomResp.ok) {
+        const list = await nomResp.json();
+        if (list && list[0]) {
+          const lat = Number(list[0].lat);
+          const lon = Number(list[0].lon);
+          const display = list[0].display_name || '';
+          const shortName = display.split(',')[0].trim();
+          if (shortName) resolvedName = shortName;
+          const regionAvail = getAvailabilityByCity(resolvedName, display);
+          Object.assign(availability, regionAvail);
+
+          // Ищем реальные супермаркеты в радиусе 7 км через 2 зеркала Overpass
+          const elements = await queryOverpass(lat, lon, 7000);
+          for (const el of elements) {
+            const tags = el.tags || {};
+            const label = `${tags.name || ''} ${tags.brand || ''} ${tags['name:ru'] || ''}`.toLowerCase();
+            if (!label.trim()) continue;
+            for (const [storeId, patterns] of Object.entries(OSM_BRAND_MATCHERS)) {
+              if (patterns.some(p => label.includes(p))) {
+                foundOsmCount++;
+                if (!availability[storeId]) {
+                  availability[storeId] = { available: true, distance: null, reason: 'есть в городе' };
+                } else {
+                  availability[storeId].reason = availability[storeId].reason || 'есть в городе';
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    return {
+      city: resolvedName,
+      foundOsmCount,
+      availability,
+      source: foundOsmCount > 0 ? 'city+osm' : 'city',
+    };
+  }
+
+  return {
+    POPULAR_CITIES,
+    formatDistance,
+    getAvailabilityByCity,
+    detectByGPS,
+    detectByCityName,
+  };
+})();
