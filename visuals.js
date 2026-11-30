@@ -1,32 +1,41 @@
 // Точное 1-в-1 соответствие каждого из 98 рецептов реальному фото в assets/
 window.Visuals = (() => {
   const RECIPE_PHOTO_MAP = {
-    // --- Базовые завтраки ---
-    b_oats_banana: 'breakfast_oats.jpg',
-    b_oats_vegan: 'breakfast_oats.jpg',
-    b_buckwheat_milk: 'breakfast_oats.jpg',
-    b_omelette_cheese: 'breakfast_eggs.jpg',
-    b_shakshuka: 'breakfast_eggs.jpg',
-    b_avocado_toast: 'breakfast_eggs.jpg',
-    b_salmon_toast: 'breakfast_eggs.jpg',
-    b_scrambled_mushrooms: 'breakfast_eggs.jpg',
-    b_syrniki: 'breakfast_syrniki.jpg',
-    b_cottage_bowl: 'chia_pudding.jpg',
-    b_lavash_roll: 'streetfood_shawarma.jpg',
-    b_smoothie_bowl: 'smoothie_bowl.jpg',
-    b_tofu_scramble: 'tofu_mushrooms.jpg',
+    // --- Базовые завтраки (индивидуальные фото Nano Banana 2.1) ---
+    b_oats_banana: 'b_oats_banana.jpg',
+    b_oats_vegan: 'b_oats_vegan.jpg',
+    b_buckwheat_milk: 'b_buckwheat_milk.jpg',
+    b_omelette_cheese: 'b_omelette_cheese.jpg',
+    b_shakshuka: 'b_shakshuka.jpg',
+    b_avocado_toast: 'b_avocado_toast.jpg',
+    b_salmon_toast: 'b_salmon_toast.jpg',
+    b_scrambled_mushrooms: 'b_scrambled_mushrooms.jpg',
+    b_syrniki: 'b_syrniki.jpg',
+    b_cottage_bowl: 'b_cottage_bowl.jpg',
+    b_lavash_roll: 'b_lavash_roll.jpg',
+    b_smoothie_bowl: 'b_smoothie_bowl.jpg',
+    b_tofu_scramble: 'b_tofu_scramble.jpg',
 
-    // --- Завтраки 2026 ---
-    b26_oat_pancake_avo: 'breakfast_syrniki.jpg',
-    b26_chia_protein_berry: 'chia_pudding.jpg',
-    b26_cottage_flatbread: 'streetfood_shawarma.jpg',
-    b26_cilbir_eggs: 'breakfast_eggs.jpg',
-    b26_lavash_triangles: 'streetfood_shawarma.jpg',
-    b26_panini_grill: 'breakfast_eggs.jpg',
-    b26_savory_oats: 'breakfast_oats.jpg',
-    b26_mug_brownie: 'mug_brownie.jpg',
-    b26_vegan_chickpea_toast: 'breakfast_eggs.jpg',
-    b26_salmon_cottage_wrap: 'streetfood_shawarma.jpg',
+    // --- Завтраки 2026 (индивидуальные фото Nano Banana 2.1) ---
+    b26_oat_pancake_avo: 'b26_oat_pancake_avo.jpg',
+    b26_chia_protein_berry: 'b26_chia_protein_berry.jpg',
+    b26_cottage_flatbread: 'b26_cottage_flatbread.jpg',
+    b26_cilbir_eggs: 'b26_cilbir_eggs.jpg',
+    b26_lavash_triangles: 'b26_lavash_triangles.jpg',
+    b26_panini_grill: 'b26_panini_grill.jpg',
+    b26_savory_oats: 'b26_savory_oats.jpg',
+    b26_mug_brownie: 'b26_mug_brownie.jpg',
+    b26_vegan_chickpea_toast: 'b26_vegan_chickpea_toast.jpg',
+    b26_salmon_cottage_wrap: 'b26_salmon_cottage_wrap.jpg',
+
+    // --- Расширенные завтраки №24–30 (индивидуальные фото Nano Banana 2.1) ---
+    ext_b_1: 'ext_b_1.jpg',
+    ext_b_2: 'ext_b_2.jpg',
+    ext_b_3: 'ext_b_3.jpg',
+    ext_b_4: 'ext_b_4.jpg',
+    ext_b_5: 'ext_b_5.jpg',
+    ext_b_6: 'ext_b_6.jpg',
+    ext_b_7: 'ext_b_7.jpg',
 
     // --- Базовые обеды ---
     l_chicken_buckwheat: 'lunch_chicken.jpg',
