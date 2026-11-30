@@ -199,26 +199,39 @@ window.GeoStores = (() => {
     return result;
   }
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Параллельный быстрый запрос к 2 зеркалам Overpass с жёстким таймаутом 3.5 сек
   async function queryOverpass(lat, lon, radius = 6500) {
-    const q = `[out:json][timeout:10];(node["shop"~"supermarket|convenience|grocery|alcohol"](around:${radius},${lat},${lon});way["shop"~"supermarket|convenience|grocery|alcohol"](around:${radius},${lat},${lon}););out center tags;`;
+    const q = `[out:json][timeout:4];(node["shop"~"supermarket|convenience"](around:${radius},${lat},${lon});way["shop"~"supermarket|convenience"](around:${radius},${lat},${lon}););out center tags;`;
     const endpoints = [
       'https://overpass-api.de/api/interpreter',
       'https://overpass.kumi.systems/api/interpreter',
     ];
-    for (const ep of endpoints) {
-      try {
-        const resp = await fetch(ep, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-          body: 'data=' + encodeURIComponent(q),
-        });
-        if (resp.ok) {
-          const json = await resp.json();
-          if (json && Array.isArray(json.elements)) return json.elements;
-        }
-      } catch (_) {}
+    const tasks = endpoints.map(async ep => {
+      const resp = await fetchWithTimeout(ep, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: 'data=' + encodeURIComponent(q),
+      }, 3500);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const json = await resp.json();
+      if (!json || !Array.isArray(json.elements)) throw new Error('bad json');
+      return json.elements;
+    });
+    try {
+      return await Promise.any(tasks);
+    } catch (_) {
+      return [];
     }
-    return [];
   }
 
   // Реальный поиск ближайших супермаркетов по GPS через OpenStreetMap (Overpass + Nominatim)
@@ -296,9 +309,10 @@ window.GeoStores = (() => {
     if (!cleanCity) return [];
 
     try {
-      const nomResp = await fetch(
+      const nomResp = await fetchWithTimeout(
         `https://nominatim.openstreetmap.org/search?format=json&countrycodes=ru&limit=8&addressdetails=1&accept-language=ru&q=${encodeURIComponent(cleanCity)}`,
-        { headers: { 'Accept': 'application/json' } }
+        { headers: { 'Accept': 'application/json' } },
+        4000
       );
       if (!nomResp.ok) return [];
       const list = await nomResp.json();

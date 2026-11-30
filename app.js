@@ -764,17 +764,28 @@
       btn.addEventListener('click', async () => {
         const cand = state.cityCandidates[Number(btn.dataset.pickCity)];
         if (!cand) return;
-        state.geoLoading = true;
-        state.geoStatusText = `Загружаем магазины в г. ${cand.label}...`;
+
+        // 1. Мгновенно (0 мс) показываем магазины из региональной базы, не заставляя ждать
+        const instantAvail = window.GeoStores.getAvailabilityByCity(cand.name, cand.region);
+        state.cityCandidates = [];
+        state.location = { city: cand.label, source: 'city', availability: instantAvail };
+        state.showAllStores = false;
+        if (!instantAvail[state.profile.storeId]?.available) {
+          const firstOk = window.STORES_DATA.find(s => instantAvail[s.id]?.available);
+          if (firstOk) state.profile.storeId = firstOk.id;
+        }
+        state.geoLoading = false;
         render();
+        showToast(`Выбран г. ${cand.label}`);
+
+        // 2. В фоне (макс. 3.5 сек) тихо дообогащаем реальными точками с карты OSM
         try {
           const res = await window.GeoStores.detectForCandidate(cand);
-          applyCityResult(res);
-        } catch (err) {
-          state.geoLoading = false;
-          render();
-          showToast(err.message || 'Не удалось загрузить магазины');
-        }
+          if (state.location.city === cand.label && res.foundOsmCount > 0) {
+            state.location = { city: res.city, source: res.source, availability: res.availability };
+            render();
+          }
+        } catch (_) {}
       });
     });
 
