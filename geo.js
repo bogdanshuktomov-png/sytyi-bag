@@ -21,6 +21,19 @@ window.GeoStores = (() => {
     monetka: ['монетка', 'monetka'],
     spar: ['spar', 'спар', 'eurospar'],
     yarche: ['ярче', 'yarche'],
+    // Сербия
+    lidl_rs: ['lidl', 'лидл'],
+    maxi_rs: ['maxi', 'shop&go', 'макси'],
+    idea_rs: ['idea', 'идеа'],
+    univerexport_rs: ['univerexport', 'универекспорт'],
+    dis_rs: ['dis market', ' dis ', 'дис'],
+    roda_rs: ['roda', 'рода'],
+    aroma_rs: ['aroma', 'арома'],
+    aman_rs: ['aman', 'аман'],
+    mercator_rs: ['mercator', 'меркатор'],
+    svetofor_rs: ['svetofor', 'светофор', 'mere'],
+    wolt_rs: ['wolt'],
+    glovo_rs: ['glovo'],
   };
 
   // Региональное покрытие доставок и нишевых сетей по городам РФ
@@ -72,6 +85,31 @@ window.GeoStores = (() => {
   const MONETKA_CITIES = ['екатеринбург', 'челябинск', 'тюмень', 'сургут', 'нижневартовск', 'курган', 'пермь', 'уфа', 'нижний тагил', 'магнитогорск', 'златоуст', 'миасс', 'каменск-уральский', 'нефтеюганск', 'ханты-мансийск', 'новый уренгой', 'ноябрьск'];
   const YARCHE_CITIES = ['новосибирск', 'томск', 'кемерово', 'барнаул', 'омск', 'красноярск', 'новокузнецк', 'бийск', 'бердск', 'северск', 'москва', 'балашиха', 'химки', 'мытищи', 'люберцы', 'подольск'];
   const SPAR_CITIES = ['нижний новгород', 'москва', 'санкт-петербург', 'калининград', 'казань', 'челябинск', 'тула', 'рязань', 'пенза', 'саранск', 'чебоксары', 'йошкар-ола', 'дзержинск', 'арзамас', 'томск', 'новосибирск'];
+
+  const SERBIAN_CITIES = [
+    'Белград', 'Нови-Сад', 'Ниш', 'Крагуевац', 'Суботица',
+    'Зренянин', 'Панчево', 'Чачак', 'Кралево', 'Нови-Пазар',
+    'Смедерево', 'Лесковац', 'Вране', 'Ужице', 'Валево',
+    'Крушевац', 'Шабац', 'Сомбор', 'Пожаревац', 'Пирот',
+    'Заечар', 'Сремска-Митровица', 'Лозница', 'Ягодина', 'Земун'
+  ];
+
+  const SERBIAN_BIG_CITIES = [
+    'белград', 'београд', 'belgrade', 'beograd', 'земун', 'zemun',
+    'нови-сад', 'нови сад', 'novi sad',
+    'ниш', 'nis', 'niš',
+    'крагуевац', 'kragujevac',
+    'суботица', 'subotica',
+    'панчево', 'pancevo', 'pančevo',
+    'чачак', 'cacak', 'čačak',
+    'зренянин', 'zrenjanin'
+  ];
+
+  const SERBIAN_WOLT_CITIES = [
+    ...SERBIAN_BIG_CITIES,
+    'кралево', 'kraljevo', 'смедерево', 'smederevo', 'лесковац', 'leskovac',
+    'ужице', 'uzice', 'крушевац', 'krusevac', 'шабац', 'sabac', 'сомбор', 'sombor', 'валево', 'valjevo', 'ягодина', 'jagodina'
+  ];
 
   const POPULAR_CITIES = [
     'Москва', 'Санкт-Петербург', 'Новосибирск', 'Екатеринбург', 'Казань',
@@ -137,11 +175,37 @@ window.GeoStores = (() => {
     });
   }
 
-  // Оценка доступности сетей по названию города и региону РФ
-  function getAvailabilityByCity(cityName, regionName = '') {
+  // Оценка доступности сетей по названию города, региону и стране (ru | rs)
+  function getAvailabilityByCity(cityName, regionName = '', country = 'ru') {
     const norm = normalizeCity(cityName);
     const reg = normalizeCity(regionName);
     const result = {};
+
+    const isSerbia = country === 'rs' ||
+      reg.includes('серби') || reg.includes('srbij') || reg.includes('serbia') || reg.includes('войводин') || reg.includes('vojvodin') ||
+      cityMatchesList(norm, SERBIAN_WOLT_CITIES) ||
+      SERBIAN_CITIES.some(c => normalizeCity(c) === norm);
+
+    if (isSerbia) {
+      ['lidl_rs', 'maxi_rs', 'idea_rs', 'roda_rs', 'dis_rs', 'svetofor_rs'].forEach(id => {
+        result[id] = { available: true, reason: 'в городе', distance: null };
+      });
+      const isBigRs = cityMatchesList(norm, SERBIAN_BIG_CITIES);
+      const hasWolt = cityMatchesList(norm, SERBIAN_WOLT_CITIES);
+      if (isBigRs || reg.includes('войводин') || reg.includes('vojvodin')) {
+        result.univerexport_rs = { available: true, reason: 'в городе', distance: null };
+      }
+      if (isBigRs) {
+        result.aroma_rs = { available: true, reason: 'в городе', distance: null };
+        result.aman_rs = { available: true, reason: 'в городе', distance: null };
+        result.mercator_rs = { available: true, reason: 'в городе', distance: null };
+      }
+      if (hasWolt) {
+        result.wolt_rs = { available: true, reason: 'доставка 20–35 мин', distance: null };
+        result.glovo_rs = { available: true, reason: 'доставка 20–40 мин', distance: null };
+      }
+      return result;
+    }
 
     // Федеральные сети, присутствующие практически во всех городах РФ
     ['pyaterochka', 'magnit', 'svetofor', 'kb'].forEach(id => {
@@ -249,23 +313,26 @@ window.GeoStores = (() => {
 
     const { latitude: lat, longitude: lon } = pos.coords;
 
-    // 1. Определяем город и область через Nominatim
+    // 1. Определяем город, область и страну через Nominatim
     let city = '';
     let region = '';
+    let country = 'ru';
     try {
-      const nomResp = await fetch(
+      const nomResp = await fetchWithTimeout(
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=12&accept-language=ru`,
-        { headers: { 'Accept': 'application/json' } }
+        { headers: { 'Accept': 'application/json' } },
+        4000
       );
       if (nomResp.ok) {
         const nom = await nomResp.json();
         const addr = nom.address || {};
         city = addr.city || addr.town || addr.village || addr.state || '';
         region = addr.state || addr.region || '';
+        if (addr.country_code === 'rs') country = 'rs';
       }
     } catch (_) {}
 
-    const availability = city ? getAvailabilityByCity(city, region) : {};
+    const availability = city ? getAvailabilityByCity(city, region, country) : {};
 
     // 2. Ищем реальные магазины в радиусе 6.5 км через 2 зеркала Overpass API
     let foundOsmCount = 0;
@@ -295,6 +362,7 @@ window.GeoStores = (() => {
 
     return {
       city: region && normalizeCity(region) !== normalizeCity(city) ? `${city}, ${region}` : (city || 'Ваше местоположение'),
+      country,
       lat,
       lon,
       foundOsmCount,
@@ -303,14 +371,15 @@ window.GeoStores = (() => {
     };
   }
 
-  // Поиск кандидатов городов РФ с указанием региона (чтобы отличать Кировск Лен.обл от Кировска Мурманской обл.)
-  async function searchCityCandidates(cityInput) {
+  // Поиск кандидатов городов РФ и Сербии с указанием региона
+  async function searchCityCandidates(cityInput, preferredCountry = null) {
     const cleanCity = String(cityInput || '').trim();
     if (!cleanCity) return [];
 
     try {
+      const codes = preferredCountry === 'rs' ? 'rs,ru' : 'ru,rs';
       const nomResp = await fetchWithTimeout(
-        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=ru&limit=8&addressdetails=1&accept-language=ru&q=${encodeURIComponent(cleanCity)}`,
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${codes}&limit=8&addressdetails=1&accept-language=ru&q=${encodeURIComponent(cleanCity)}`,
         { headers: { 'Accept': 'application/json' } },
         4000
       );
@@ -323,14 +392,18 @@ window.GeoStores = (() => {
         const addr = item.address || {};
         const name = addr.city || addr.town || addr.village || addr.hamlet || (item.display_name || '').split(',')[0].trim();
         const region = addr.state || addr.region || addr.county || '';
+        const cc = addr.country_code === 'rs' ? 'rs' : 'ru';
         if (!name) continue;
-        const key = `${normalizeCity(name)}|${normalizeCity(region)}`;
+        const key = `${cc}|${normalizeCity(name)}|${normalizeCity(region)}`;
         if (seen.has(key)) continue;
         seen.add(key);
+        const countryTag = cc === 'rs' ? 'Сербия' : '';
+        const suffix = [region && normalizeCity(region) !== normalizeCity(name) ? region : '', countryTag].filter(Boolean).join(', ');
         candidates.push({
           name,
           region,
-          label: region && normalizeCity(region) !== normalizeCity(name) ? `${name}, ${region}` : name,
+          country: cc,
+          label: suffix ? `${name}, ${suffix}` : name,
           lat: Number(item.lat),
           lon: Number(item.lon),
         });
@@ -344,7 +417,8 @@ window.GeoStores = (() => {
 
   // Поиск реальных магазинов для конкретного выбранного города (с точными координатами и регионом)
   async function detectForCandidate(cand) {
-    const availability = getAvailabilityByCity(cand.name, cand.region);
+    const country = cand.country || 'ru';
+    const availability = getAvailabilityByCity(cand.name, cand.region, country);
     let foundOsmCount = 0;
 
     if (cand.lat != null && cand.lon != null && !Number.isNaN(cand.lat)) {
@@ -354,6 +428,8 @@ window.GeoStores = (() => {
         const label = `${tags.name || ''} ${tags.brand || ''} ${tags['name:ru'] || ''}`.toLowerCase();
         if (!label.trim()) continue;
         for (const [storeId, patterns] of Object.entries(OSM_BRAND_MATCHERS)) {
+          const stObj = window.STORES_DATA.find(s => s.id === storeId);
+          if (stObj && stObj.country !== country) continue;
           if (patterns.some(p => label.includes(p))) {
             foundOsmCount++;
             if (!availability[storeId]) {
@@ -368,6 +444,7 @@ window.GeoStores = (() => {
 
     return {
       city: cand.label,
+      country,
       foundOsmCount,
       availability,
       source: foundOsmCount > 0 ? 'city+osm' : 'city',
@@ -375,28 +452,31 @@ window.GeoStores = (() => {
   }
 
   // Поиск по строке: если найдено несколько городов-тёзок — возвращаем список на выбор!
-  async function detectByCityName(cityInput) {
+  async function detectByCityName(cityInput, preferredCountry = null) {
     const cleanCity = String(cityInput || '').trim();
     if (!cleanCity) throw new Error('Введи название города');
 
-    const candidates = await searchCityCandidates(cleanCity);
+    const candidates = await searchCityCandidates(cleanCity, preferredCountry);
     if (candidates.length > 1) {
       return { needsChoice: true, candidates };
     }
     if (candidates.length === 1) {
       return detectForCandidate(candidates[0]);
     }
-    // Фоллбэк, если Nominatim недоступен
+    const isRs = preferredCountry === 'rs' || SERBIAN_CITIES.some(c => normalizeCity(c) === normalizeCity(cleanCity));
+    const country = isRs ? 'rs' : 'ru';
     return {
       city: cleanCity,
+      country,
       foundOsmCount: 0,
-      availability: getAvailabilityByCity(cleanCity),
+      availability: getAvailabilityByCity(cleanCity, '', country),
       source: 'city',
     };
   }
 
   return {
     POPULAR_CITIES,
+    SERBIAN_CITIES,
     formatDistance,
     getAvailabilityByCity,
     detectByGPS,

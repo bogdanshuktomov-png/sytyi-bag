@@ -170,6 +170,19 @@ window.Visuals = (() => {
       monetka: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#FFD100"/><circle cx="22" cy="22" r="12" fill="#E52322"/><text x="22" y="27.5" text-anchor="middle" fill="#FFD100" font-family="Rubik,sans-serif" font-weight="800" font-size="15">М</text></svg>`,
       spar: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#007A33"/><path d="M22 10l9 18H13l9-18Z" fill="#fff"/><rect x="20" y="28" width="4" height="6" fill="#fff"/></svg>`,
       yarche: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#78BE20"/><text x="22" y="28.5" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="18">Я!</text></svg>`,
+      // Сербия
+      lidl_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#0050AA"/><circle cx="22" cy="22" r="14" fill="#FFF000" stroke="#E60A14" stroke-width="2.5"/><text x="22" y="26.5" text-anchor="middle" fill="#0050AA" font-family="Rubik,sans-serif" font-weight="800" font-size="12">LIDL</text></svg>`,
+      maxi_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#E30613"/><text x="22" y="27" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="13">MAXI</text></svg>`,
+      idea_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#D81E28"/><text x="22" y="27" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="13">IDEA</text></svg>`,
+      univerexport_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#0056A6"/><text x="22" y="27.5" text-anchor="middle" fill="#FFD100" font-family="Rubik,sans-serif" font-weight="800" font-size="15">UE</text></svg>`,
+      dis_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#E31E24"/><text x="22" y="27.5" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="15">DIS</text></svg>`,
+      roda_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#E2001A"/><text x="22" y="27" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="12.5">RODA</text></svg>`,
+      aroma_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#2B8A3E"/><text x="22" y="27.5" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="14">AR</text></svg>`,
+      aman_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#1E40AF"/><text x="22" y="27" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="12">AMAN</text></svg>`,
+      mercator_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#004E9E"/><text x="22" y="27.5" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="15">M</text></svg>`,
+      svetofor_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#E52521"/><rect x="7" y="15" width="30" height="14" fill="#fff"/><circle cx="15" cy="22" r="3.8" fill="#E52521"/><circle cx="22" cy="22" r="3.8" fill="#F5B800"/><circle cx="29" cy="22" r="3.8" fill="#239B43"/></svg>`,
+      wolt_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#009DE0"/><text x="22" y="27.5" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="800" font-size="14">Wolt</text></svg>`,
+      glovo_rs: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#FFC244"/><text x="22" y="27.5" text-anchor="middle" fill="#00A082" font-family="Rubik,sans-serif" font-weight="800" font-size="13">Glovo</text></svg>`,
     };
     return logos[storeId] || logos.pyaterochka;
   }

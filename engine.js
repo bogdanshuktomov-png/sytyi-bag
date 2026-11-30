@@ -19,8 +19,29 @@ window.RationEngine = (() => {
     return PERIOD_OPTIONS.find(p => p.days === Number(days)) || PERIOD_OPTIONS[0];
   }
 
+  let activeCountry = 'ru';
+
   function getStore(storeId) {
-    return window.STORES_DATA.find(s => s.id === storeId) || window.STORES_DATA[0];
+    const st = window.STORES_DATA.find(s => s.id === storeId) || window.STORES_DATA[0];
+    if (st && st.country) activeCountry = st.country;
+    return st;
+  }
+
+  function getCountryMeta(countryId) {
+    return (window.COUNTRIES && window.COUNTRIES[countryId]) || { id: 'ru', name: 'Россия', flag: '🇷🇺', currency: '₽', priceScale: 1.0, defaultWeeklyBudget: 6000 };
+  }
+
+  function getStorePriceFactor(store) {
+    const cMeta = getCountryMeta(store?.country || 'ru');
+    return (store?.multiplier || 1.0) * cMeta.priceScale;
+  }
+
+  function formatMoney(val, countryOrStore = 'ru') {
+    const cid = typeof countryOrStore === 'string'
+      ? (countryOrStore === 'rs' ? 'rs' : 'ru')
+      : (countryOrStore?.country || 'ru');
+    const cur = getCountryMeta(cid).currency;
+    return `${Math.round(val).toLocaleString('ru-RU')} ${cur}`;
   }
 
   function findRecipe(recipeId, customRecipes = []) {
@@ -74,8 +95,16 @@ window.RationEngine = (() => {
     };
   }
 
-  // Расчёт дневной нормы КБЖУ по формуле Миффлина — Сан-Жеора
+  // Расчёт дневной нормы КБЖУ (авто по Миффлину ИЛИ ручной ввод пользователя)
   function calcDailyTargets(profile) {
+    if (profile.macroMode === 'custom') {
+      const p = Math.max(40, Math.min(350, Number(profile.customP) || 140));
+      const f = Math.max(25, Math.min(200, Number(profile.customF) || 65));
+      const c = Math.max(30, Math.min(550, Number(profile.customC) || 200));
+      const kcal = Math.round(p * 4 + f * 9 + c * 4);
+      return { kcal, p, f, c, isCustom: true };
+    }
+
     const age = Number(profile.age) || 28;
     const weight = Number(profile.weight) || (profile.gender === 'male' ? 78 : 62);
     const height = Number(profile.height) || (profile.gender === 'male' ? 178 : 165);
@@ -99,6 +128,7 @@ window.RationEngine = (() => {
       p: Math.round((tdee * pRatio) / 4),
       f: Math.round((tdee * fRatio) / 9),
       c: Math.round((tdee * cRatio) / 4),
+      isCustom: false,
     };
   }
 
@@ -246,9 +276,10 @@ window.RationEngine = (() => {
 
   function generateWeekPlan(profile, { usePromos = true } = {}) {
     const store = getStore(profile.storeId);
+    const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
     const targets = calcDailyTargets(profile);
-    const calScale = getCalorieScale(profile, targets);
+    const baseCalScale = getCalorieScale(profile, targets);
 
     const activeMeals = ['breakfast', 'lunch', 'dinner', 'snack'].filter(m => profile.myMeals[m]);
     if (activeMeals.length === 0) activeMeals.push('breakfast', 'lunch', 'dinner');
@@ -258,9 +289,9 @@ window.RationEngine = (() => {
     const periodFactor = periodDays / 7;
     let totalWeeklyPortions = 0;
     for (const m of activeMeals) {
-      totalWeeklyPortions += 7 * getPortionFactor(m, profile) * calScale;
+      totalWeeklyPortions += 7 * getPortionFactor(m, profile) * baseCalScale;
     }
-    const weeklyBudgetEq = (profile.weeklyBudget || 6000) / periodFactor;
+    const weeklyBudgetEq = (profile.weeklyBudget || getCountryMeta(store.country).defaultWeeklyBudget) / periodFactor;
     const targetMealCost = weeklyBudgetEq / Math.max(1, totalWeeklyPortions);
 
     const pools = {};
@@ -270,9 +301,12 @@ window.RationEngine = (() => {
 
     const usedCounts = {};
     const days = [];
+    const macroWeight = profile.macroMode === 'custom' ? 2.6 : 1.0;
 
     for (let d = 0; d < 7; d++) {
-      const dayMeals = {};
+      // Какие слоты фиксированы из вчерашнего batch cooking
+      const fixedMeals = {};
+      const freeMeals = [];
 
       for (const m of activeMeals) {
         if (
@@ -286,32 +320,79 @@ window.RationEngine = (() => {
           const prevEntry = days[d - 1].meals[m];
           const prevRecipe = findRecipe(prevEntry.recipeId);
           if (prevRecipe && prevRecipe.batchFriendly) {
-            dayMeals[m] = {
-              recipeId: prevEntry.recipeId,
-              portionFactor: prevEntry.portionFactor,
-              calScale,
-              isBatchRepeat: true,
-            };
+            fixedMeals[m] = prevRecipe;
             days[d - 1].meals[m].isBatchCookDay = true;
             continue;
           }
         }
+        freeMeals.push(m);
+      }
 
-        const pool = pools[m];
-        const scored = pool.map(r => ({
-          recipe: r,
-          score: scoreRecipe(r, profile, store.multiplier, targetMealCost, usedCounts, promos)
-        })).sort((a, b) => b.score - a.score);
+      // Для каждого свободного приёма берём топ-6 лучших кандидатов по вкусам/бюджету/холодильнику
+      const topByMeal = {};
+      for (const m of freeMeals) {
+        topByMeal[m] = pools[m]
+          .map(r => ({ recipe: r, baseScore: scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos) }))
+          .sort((a, b) => b.baseScore - a.baseScore)
+          .slice(0, 7);
+      }
 
-        const pickIdx = scored.length > 1 && Math.random() < 0.25 ? 1 : 0;
-        const chosen = scored[pickIdx].recipe;
-        usedCounts[chosen.id] = (usedCounts[chosen.id] || 0) + 1;
+      // Комбинаторный подбор лучшей связки дня под целевые Б/Ж/У и калории (с допуском ±10%)
+      let bestCombo = null;
+      let bestTotalScore = -Infinity;
+      let bestDayScale = baseCalScale;
 
+      const trials = 45;
+      for (let t = 0; t < trials; t++) {
+        const chosenMap = { ...fixedMeals };
+        let prefScore = 0;
+
+        for (const m of freeMeals) {
+          const list = topByMeal[m];
+          const idx = t === 0 ? 0 : Math.floor(Math.random() * list.length);
+          chosenMap[m] = list[idx].recipe;
+          prefScore += list[idx].baseScore;
+        }
+
+        let sumKcal = 0, sumP = 0, sumF = 0, sumC = 0;
+        for (const r of Object.values(chosenMap)) {
+          sumKcal += r.kcal;
+          sumP += r.p;
+          sumF += r.f;
+          sumC += r.c;
+        }
+        if (sumKcal <= 0) continue;
+
+        // Подбираем оптимальный масштаб порции дня (0.75..1.45), чтобы максимально точно попасть в целевые КБЖУ
+        const optScale = Number(Math.max(0.75, Math.min(1.45, targets.kcal / sumKcal)).toFixed(2));
+        const errP = Math.abs(sumP * optScale - targets.p) / Math.max(1, targets.p);
+        const errF = Math.abs(sumF * optScale - targets.f) / Math.max(1, targets.f);
+        const errC = Math.abs(sumC * optScale - targets.c) / Math.max(1, targets.c);
+        const errK = Math.abs(sumKcal * optScale - targets.kcal) / Math.max(1, targets.kcal);
+
+        // Взвешенная ошибка БЖУ (белок и общие калории — главный приоритет)
+        const macroError = errP * 1.35 + errF * 1.0 + errC * 1.0 + errK * 1.1;
+        const totalScore = (prefScore / Math.max(1, freeMeals.length)) - macroError * 70 * macroWeight;
+
+        if (totalScore > bestTotalScore) {
+          bestTotalScore = totalScore;
+          bestCombo = chosenMap;
+          bestDayScale = optScale;
+        }
+      }
+
+      const dayMeals = {};
+      for (const m of activeMeals) {
+        const chosen = bestCombo ? bestCombo[m] : pools[m][0];
+        const isRepeat = Boolean(fixedMeals[m]);
+        if (!isRepeat) {
+          usedCounts[chosen.id] = (usedCounts[chosen.id] || 0) + 1;
+        }
         dayMeals[m] = {
           recipeId: chosen.id,
           portionFactor: getPortionFactor(m, profile),
-          calScale,
-          isBatchRepeat: false,
+          calScale: bestDayScale,
+          isBatchRepeat: isRepeat,
           isBatchCookDay: false,
         };
       }
@@ -328,7 +409,7 @@ window.RationEngine = (() => {
       generatedAt: Date.now(),
       storeId: store.id,
       targets,
-      calScale,
+      calScale: baseCalScale,
       days,
     };
   }
@@ -502,6 +583,7 @@ window.RationEngine = (() => {
   // ===== АГРЕГАЦИЯ КОРЗИНЫ, АКЦИЙ, ХОЛОДИЛЬНИКА И СРАВНЕНИЯ МАГАЗИНОВ =====
   function computePlanSummary(plan, profile, ownedIds = {}, { usePromos = true, customRecipes = [] } = {}) {
     const store = getStore(profile.storeId);
+    const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
     const fridgeSet = new Set(profile.fridgeIds || []);
     const ingredientsMap = {};
@@ -524,7 +606,7 @@ window.RationEngine = (() => {
         dF += Math.round(recipe.f * scale);
         dC += Math.round(recipe.c * scale);
 
-        const mealCost = Math.round(calcRecipeBaseCost(recipe, store.multiplier, promos) * totalMult);
+        const mealCost = Math.round(calcRecipeBaseCost(recipe, storeFactor, promos) * totalMult);
         dCost += mealCost;
 
         for (const ing of recipe.ingredients) {
@@ -607,7 +689,7 @@ window.RationEngine = (() => {
         const carryBase = db.pricePerUnit != null
           ? usedFromCarry * db.pricePerUnit
           : (usedFromCarry / 100) * db.pricePer100;
-        carryoverSavings += Math.round(carryBase * store.multiplier);
+        carryoverSavings += Math.round(carryBase * storeFactor);
       }
 
       const unitBaseCost = boughtQty > 0
@@ -615,8 +697,8 @@ window.RationEngine = (() => {
         : 0;
       baseCheckoutSum += unitBaseCost;
 
-      const regularCheckoutPrice = Math.round(unitBaseCost * store.multiplier);
-      const regularEatenPrice = Math.round(item.basePriceRegular * periodFactor * store.multiplier);
+      const regularCheckoutPrice = Math.round(unitBaseCost * storeFactor);
+      const regularEatenPrice = Math.round(item.basePriceRegular * periodFactor * storeFactor);
 
       const discountPct = (boughtQty > 0 && promos && promos[item.id]) ? promos[item.id] : 0;
       const finalPrice = discountPct > 0
@@ -638,7 +720,7 @@ window.RationEngine = (() => {
       if (isFromFridge) fridgeSavings += finalPrice;
 
       const leftoverEstValue = leftoverQty > 0 && db
-        ? Math.round((db.pricePerUnit != null ? leftoverQty * db.pricePerUnit : (leftoverQty / 100) * db.pricePer100) * store.multiplier)
+        ? Math.round((db.pricePerUnit != null ? leftoverQty * db.pricePerUnit : (leftoverQty / 100) * db.pricePer100) * storeFactor)
         : 0;
 
       return {
@@ -700,11 +782,15 @@ window.RationEngine = (() => {
       .reduce((sum, i) => sum + i.price, 0);
     const leftoverValue = nextWeekLeftoversTotal;
 
-    const storeComparison = ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill']
+    const compareIds = store.country === 'rs'
+      ? ['svetofor_rs', 'lidl_rs', 'dis_rs', 'univerexport_rs', 'maxi_rs', 'wolt_rs']
+      : ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill'];
+
+    const storeComparison = compareIds
       .map(id => {
         const st = getStore(id);
         const isCurrent = st.id === store.id;
-        const price = isCurrent ? exactCartTotal : Math.round(baseCheckoutSum * st.multiplier * (usePromos ? 0.94 : 1));
+        const price = isCurrent ? exactCartTotal : Math.round(baseCheckoutSum * getStorePriceFactor(st) * (usePromos ? 0.94 : 1));
         return {
           ...st,
           price,
@@ -874,7 +960,8 @@ window.RationEngine = (() => {
   }
 
   function formatRub(val) {
-    return `${Math.round(val).toLocaleString('ru-RU')} ₽`;
+    const cur = getCountryMeta(activeCountry).currency;
+    return `${Math.round(val).toLocaleString('ru-RU')} ${cur}`;
   }
 
   return {
@@ -884,6 +971,9 @@ window.RationEngine = (() => {
     PERIOD_OPTIONS,
     getPeriodMeta,
     getStore,
+    getCountryMeta,
+    getStorePriceFactor,
+    formatMoney,
     findRecipe,
     getStorePromos,
     calcDailyTargets,

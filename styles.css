@@ -110,6 +110,24 @@ img {
   margin-left: 6px;
 }
 
+.macro-diff-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  margin-left: 5px;
+}
+
+.macro-diff-pill.ok {
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+}
+
+.macro-diff-pill.warn {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
 .app-shell {
   min-height: 100dvh;
   display: flex;
@@ -1263,8 +1281,13 @@ img {
 .kpi-card {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 2px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 14px 16px;
+}
+
+.kpi-card:first-child {
+  border-top-color: var(--brand);
 }
 
 .kpi-label {

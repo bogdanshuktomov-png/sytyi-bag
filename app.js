@@ -38,6 +38,7 @@
       availability: null, // null = не фильтруем, object = { storeId: { available, distance, reason } }
     },
     profile: {
+      country: 'ru', // 'ru' | 'rs'
       storeId: 'pyaterochka',
       adults: 1,
       hasKids: false,
@@ -46,6 +47,10 @@
       familyMeals: { breakfast: false, lunch: true, dinner: true, snack: false },
       periodDays: 7,
       weeklyBudget: 6000,
+      macroMode: 'auto', // 'auto' | 'custom'
+      customP: 140,
+      customF: 65,
+      customC: 190,
       gender: 'male',
       goal: 'maintain',
       age: 28,
@@ -186,14 +191,17 @@
     const p = state.profile;
 
     if (step === 1) {
-      const store = window.RationEngine.getStore(p.storeId);
+      const country = p.country || 'ru';
+      const countryStores = window.STORES_DATA.filter(s => (s.country || 'ru') === country);
+      const store = countryStores.find(s => s.id === p.storeId) || countryStores[0];
+      if (store && store.id !== p.storeId) p.storeId = store.id;
+
       const promoCount = Object.keys(window.RationEngine.getStorePromos(p.storeId)).length;
       const loc = state.location || {};
       const avail = loc.availability;
 
-      let storesToShow = [...window.STORES_DATA];
+      let storesToShow = [...countryStores];
       if (avail) {
-        // Сортируем: сначала ближайшие по GPS, затем доступные доставки/в городе, затем недоступные
         storesToShow.sort((a, b) => {
           const aa = avail[a.id];
           const ba = avail[b.id];
@@ -205,10 +213,12 @@
           return aDist - bDist;
         });
         if (!state.showAllStores) {
-          storesToShow = storesToShow.filter(s => avail[s.id]?.available);
+          const filtered = storesToShow.filter(s => avail[s.id]?.available);
+          if (filtered.length > 0) storesToShow = filtered;
         }
       }
-      const availCount = avail ? Object.values(avail).filter(x => x.available).length : window.STORES_DATA.length;
+      const availCount = avail ? countryStores.filter(s => avail[s.id]?.available).length : countryStores.length;
+      const citySuggestions = country === 'rs' ? window.GeoStores.SERBIAN_CITIES : window.GeoStores.POPULAR_CITIES;
 
       return `
         <div class="wizard-hero-strip">
@@ -219,6 +229,11 @@
           </div>
         </div>
 
+        <div class="pill-group" style="margin-bottom:10px;">
+          <button class="pill-btn ${country === 'ru' ? 'active' : ''}" data-country="ru" style="flex:1; text-align:center;">🇷🇺 Россия (₽)</button>
+          <button class="pill-btn ${country === 'rs' ? 'active' : ''}" data-country="rs" style="flex:1; text-align:center;">🇷🇸 Сербия (RSD)</button>
+        </div>
+
         <div class="geo-bar">
           <div class="geo-bar-row">
             <button id="btn-detect-geo" class="btn-secondary" style="width:100%; justify-content:center; border-color:var(--brand); color:var(--brand);" ${state.geoLoading ? 'disabled' : ''}>
@@ -226,9 +241,9 @@
             </button>
           </div>
           <div class="geo-bar-row">
-            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="Или введи любой город РФ..." value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
+            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="${country === 'rs' ? 'Введи город Сербии (Белград, Нови-Сад...)' : 'Или введи любой город РФ...'}" value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
             <datalist id="ru-cities-list">
-              ${window.GeoStores.POPULAR_CITIES.map(c => `<option value="${c}"></option>`).join('')}
+              ${citySuggestions.map(c => `<option value="${c}"></option>`).join('')}
             </datalist>
             <button id="btn-city-apply" class="btn-secondary" style="padding:8px 14px; font-size:13px;" ${state.geoLoading ? 'disabled' : ''}>${state.geoLoading ? 'Поиск...' : 'Найти'}</button>
           </div>
@@ -253,10 +268,10 @@
           ` : ''}
           ${loc.city ? `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--ink-muted);">
-              <span>📍 <strong>${escapeHtml(loc.city)}</strong> · доступно <strong>${availCount}</strong> из ${window.STORES_DATA.length}</span>
-              ${availCount < window.STORES_DATA.length ? `
+              <span>📍 <strong>${escapeHtml(loc.city)}</strong> · доступно <strong>${availCount}</strong> из ${countryStores.length}</span>
+              ${availCount < countryStores.length ? `
                 <button id="btn-toggle-all-stores" class="link-btn" style="font-size:12px; padding:0;">
-                  ${state.showAllStores ? 'Только доступные' : `Показать все ${window.STORES_DATA.length}`}
+                  ${state.showAllStores ? 'Только доступные' : `Показать все ${countryStores.length}`}
                 </button>
               ` : ''}
             </div>
@@ -376,23 +391,25 @@
     }
 
     if (step === 4) {
+      const cMeta = window.RationEngine.getCountryMeta(p.country || 'ru');
+      const fmtM = v => window.RationEngine.formatMoney(v, p.country || 'ru');
       const periodDays = Number(p.periodDays) || 7;
       const periodMeta = window.RationEngine.getPeriodMeta(periodDays);
       const periodFactor = periodDays / 7;
       const eqPeople = p.adults + (p.hasKids ? p.kidsCount * 0.6 : 0);
-      const minBudget = Math.round(2200 * eqPeople * periodFactor / 100) * 100;
-      const maxBudget = Math.round(25000 * Math.max(1, eqPeople * 0.7) * periodFactor / 500) * 500;
+      const minBudget = Math.round(2200 * cMeta.priceScale * eqPeople * periodFactor / 100) * 100;
+      const maxBudget = Math.round(25000 * cMeta.priceScale * Math.max(1, eqPeople * 0.7) * periodFactor / 500) * 500;
       const perPersonWeek = Math.round((p.weeklyBudget / periodFactor) / eqPeople);
       const perDay = Math.round(p.weeklyBudget / periodDays);
 
       let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = 'Хороший бюджет', calloutText = 'Хватит на птицу, рыбу, сезонные овощи и фрукты.';
-      if (perPersonWeek < 3200) {
+      if (perPersonWeek < 3200 * cMeta.priceScale) {
         tierTitle = 'Экономный режим';
         tierSub = 'Упор на крупы, курицу, яйца и сезонные овощи';
         calloutCls = 'warm';
         calloutTitle = 'Плотный бюджет';
         calloutText = 'Соберём сытное и недорогое меню без дорогих деликатесов.';
-      } else if (perPersonWeek >= 5500) {
+      } else if (perPersonWeek >= 5500 * cMeta.priceScale) {
         tierTitle = 'Свободно';
         tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
         calloutCls = 'good';
@@ -416,10 +433,10 @@
           </div>
           <div class="budget-input-wrap">
             <input id="budget-input" class="budget-input tabular" type="number" min="1500" max="500000" step="100" value="${p.weeklyBudget}" />
-            <span class="budget-currency">₽</span>
+            <span class="budget-currency">${cMeta.currency}</span>
           </div>
           <div id="budget-per-info" style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;" class="tabular">
-            ≈ ${window.RationEngine.formatRub(perPersonWeek)} на чел. в неделю · ${window.RationEngine.formatRub(perDay)} в день
+            ≈ ${fmtM(perPersonWeek)} на чел. в неделю · ${fmtM(perDay)} в день
           </div>
           <div id="budget-tier-title" style="margin-top:16px; font-weight:800; font-size:18px;">${tierTitle}</div>
           <div id="budget-tier-sub" style="font-size:13.5px; color:var(--ink-muted);">${tierSub}</div>
@@ -427,8 +444,8 @@
 
         <input id="budget-slider" class="range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="100" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
         <div class="range-bounds tabular">
-          <span>${window.RationEngine.formatRub(minBudget)}<br/><small>минимум</small></span>
-          <span style="text-align:right;">${window.RationEngine.formatRub(maxBudget)}+</span>
+          <span>${fmtM(minBudget)}<br/><small>минимум</small></span>
+          <span style="text-align:right;">${fmtM(maxBudget)}+</span>
         </div>
 
         <div id="budget-callout" class="callout ${calloutCls}" style="margin-top:16px;">
@@ -442,54 +459,83 @@
 
     if (step === 5) {
       const targets = window.RationEngine.calcDailyTargets(p);
+      const isCustom = p.macroMode === 'custom';
       return `
-        <div class="grid-2">
-          <div class="select-card ${p.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
-            <span class="check-dot">✓</span>
-            <span class="emoji-lg">👩</span>
-            <div class="card-label" style="font-size:15px;">Женский</div>
-          </div>
-          <div class="select-card ${p.gender === 'male' ? 'selected' : ''}" data-gender="male" style="padding:18px 12px;">
-            <span class="check-dot">✓</span>
-            <span class="emoji-lg">👨</span>
-            <div class="card-label" style="font-size:15px;">Мужской</div>
-          </div>
+        <div class="pill-group" style="margin-bottom:14px;">
+          <button class="pill-btn ${!isCustom ? 'active' : ''}" data-macro-mode="auto" style="flex:1; text-align:center;">⚖️ Авторасчёт</button>
+          <button class="pill-btn ${isCustom ? 'active' : ''}" data-macro-mode="custom" style="flex:1; text-align:center;">🎯 Свои Б/Ж/У вручную</button>
         </div>
 
-        <div class="section-caption">ТВОЯ ЦЕЛЬ</div>
-        <div class="pill-group">
-          <button class="pill-btn ${p.goal === 'lose' ? 'active' : ''}" data-goal="lose">🔥 Похудение</button>
-          <button class="pill-btn ${p.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">⚖️ Поддержание</button>
-          <button class="pill-btn ${p.goal === 'gain' ? 'active' : ''}" data-goal="gain">💪 Набор массы</button>
-        </div>
+        ${isCustom ? `
+          <div class="panel">
+            <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
+              Укажи желаемую суточную норму в граммах — алгоритм подберёт связку блюд на каждый день максимально близко к твоим цифрам (погрешность ≈ ±10%).
+            </div>
+            <div class="stats-grid" style="margin-top:0;">
+              <div class="stat-field">
+                <label for="inp-custom-p">Белки (г)</label>
+                <input id="inp-custom-p" class="tabular" type="number" min="40" max="350" value="${p.customP || 140}" />
+              </div>
+              <div class="stat-field">
+                <label for="inp-custom-f">Жиры (г)</label>
+                <input id="inp-custom-f" class="tabular" type="number" min="25" max="200" value="${p.customF || 65}" />
+              </div>
+              <div class="stat-field">
+                <label for="inp-custom-c">Углеводы (г)</label>
+                <input id="inp-custom-c" class="tabular" type="number" min="30" max="550" value="${p.customC || 190}" />
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div class="grid-2">
+            <div class="select-card ${p.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
+              <span class="check-dot">✓</span>
+              <span class="emoji-lg">👩</span>
+              <div class="card-label" style="font-size:15px;">Женский</div>
+            </div>
+            <div class="select-card ${p.gender === 'male' ? 'selected' : ''}" data-gender="male" style="padding:18px 12px;">
+              <span class="check-dot">✓</span>
+              <span class="emoji-lg">👨</span>
+              <div class="card-label" style="font-size:15px;">Мужской</div>
+            </div>
+          </div>
 
-        <div class="stats-grid">
-          <div class="stat-field">
-            <label for="inp-age">Возраст</label>
-            <input id="inp-age" class="tabular" type="number" min="14" max="90" value="${p.age}" />
+          <div class="section-caption">ТВОЯ ЦЕЛЬ</div>
+          <div class="pill-group">
+            <button class="pill-btn ${p.goal === 'lose' ? 'active' : ''}" data-goal="lose">🔥 Похудение</button>
+            <button class="pill-btn ${p.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">⚖️ Поддержание</button>
+            <button class="pill-btn ${p.goal === 'gain' ? 'active' : ''}" data-goal="gain">💪 Набор массы</button>
           </div>
-          <div class="stat-field">
-            <label for="inp-weight">Вес (кг)</label>
-            <input id="inp-weight" class="tabular" type="number" min="35" max="200" value="${p.weight}" />
-          </div>
-          <div class="stat-field">
-            <label for="inp-height">Рост (см)</label>
-            <input id="inp-height" class="tabular" type="number" min="130" max="220" value="${p.height}" />
-          </div>
-        </div>
 
-        <div class="section-caption">АКТИВНОСТЬ</div>
-        <div class="pill-group">
-          <button class="pill-btn ${p.activity === 1.2 ? 'active' : ''}" data-activity="1.2">Сидячая</button>
-          <button class="pill-btn ${p.activity === 1.375 ? 'active' : ''}" data-activity="1.375">Лёгкая</button>
-          <button class="pill-btn ${p.activity === 1.55 ? 'active' : ''}" data-activity="1.55">Средняя</button>
-          <button class="pill-btn ${p.activity === 1.725 ? 'active' : ''}" data-activity="1.725">Высокая</button>
-        </div>
+          <div class="stats-grid">
+            <div class="stat-field">
+              <label for="inp-age">Возраст</label>
+              <input id="inp-age" class="tabular" type="number" min="14" max="90" value="${p.age}" />
+            </div>
+            <div class="stat-field">
+              <label for="inp-weight">Вес (кг)</label>
+              <input id="inp-weight" class="tabular" type="number" min="35" max="200" value="${p.weight}" />
+            </div>
+            <div class="stat-field">
+              <label for="inp-height">Рост (см)</label>
+              <input id="inp-height" class="tabular" type="number" min="130" max="220" value="${p.height}" />
+            </div>
+          </div>
+
+          <div class="section-caption">АКТИВНОСТЬ</div>
+          <div class="pill-group">
+            <button class="pill-btn ${p.activity === 1.2 ? 'active' : ''}" data-activity="1.2">Сидячая</button>
+            <button class="pill-btn ${p.activity === 1.375 ? 'active' : ''}" data-activity="1.375">Лёгкая</button>
+            <button class="pill-btn ${p.activity === 1.55 ? 'active' : ''}" data-activity="1.55">Средняя</button>
+            <button class="pill-btn ${p.activity === 1.725 ? 'active' : ''}" data-activity="1.725">Высокая</button>
+          </div>
+        `}
 
         <div class="callout good" style="margin-top:16px;">
+          <span>🎯</span>
           <div class="tabular">
-            <strong>Твоя норма: ${targets.kcal} ккал / день</strong><br/>
-            <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г</span>
+            <strong>Цель на день: ${targets.kcal} ккал</strong><br/>
+            <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г (допуск ±10%)</span>
           </div>
         </div>
       `;
@@ -688,6 +734,22 @@
       }
     });
 
+    document.querySelectorAll('[data-country]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextCountry = btn.dataset.country;
+        if (state.profile.country === nextCountry) return;
+        const prevMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
+        const nextMeta = window.RationEngine.getCountryMeta(nextCountry);
+        state.profile.country = nextCountry;
+        state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / 100) * 100;
+        const firstStore = window.STORES_DATA.find(s => (s.country || 'ru') === nextCountry);
+        if (firstStore) state.profile.storeId = firstStore.id;
+        state.location = { city: '', source: '', availability: null };
+        state.cityCandidates = [];
+        render();
+      });
+    });
+
     document.getElementById('btn-detect-geo')?.addEventListener('click', async () => {
       state.geoLoading = true;
       state.geoStatusText = 'Определяем координаты и ищем ближайшие магазины...';
@@ -717,10 +779,17 @@
 
     const applyCityResult = (res) => {
       state.cityCandidates = [];
+      if (res.country && res.country !== state.profile.country) {
+        const prevMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
+        const nextMeta = window.RationEngine.getCountryMeta(res.country);
+        state.profile.country = res.country;
+        state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / 100) * 100;
+      }
       state.location = { city: res.city, source: res.source, availability: res.availability };
       state.showAllStores = false;
+      const countryStores = window.STORES_DATA.filter(s => (s.country || 'ru') === (state.profile.country || 'ru'));
       if (!res.availability[state.profile.storeId]?.available) {
-        const firstOk = window.STORES_DATA.find(s => res.availability[s.id]?.available);
+        const firstOk = countryStores.find(s => res.availability[s.id]?.available) || countryStores[0];
         if (firstOk) state.profile.storeId = firstOk.id;
       }
       state.geoLoading = false;
@@ -744,7 +813,7 @@
       state.cityCandidates = [];
       render();
       try {
-        const res = await window.GeoStores.detectByCityName(city);
+        const res = await window.GeoStores.detectByCityName(city, state.profile.country || 'ru');
         if (res.needsChoice && res.candidates?.length) {
           state.cityCandidates = res.candidates;
           state.geoLoading = false;
@@ -765,13 +834,20 @@
         const cand = state.cityCandidates[Number(btn.dataset.pickCity)];
         if (!cand) return;
 
+        if (cand.country && cand.country !== state.profile.country) {
+          const prevMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
+          const nextMeta = window.RationEngine.getCountryMeta(cand.country);
+          state.profile.country = cand.country;
+          state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / 100) * 100;
+        }
         // 1. Мгновенно (0 мс) показываем магазины из региональной базы, не заставляя ждать
-        const instantAvail = window.GeoStores.getAvailabilityByCity(cand.name, cand.region);
+        const instantAvail = window.GeoStores.getAvailabilityByCity(cand.name, cand.region, cand.country || state.profile.country);
         state.cityCandidates = [];
         state.location = { city: cand.label, source: 'city', availability: instantAvail };
         state.showAllStores = false;
+        const countryStores = window.STORES_DATA.filter(s => (s.country || 'ru') === (state.profile.country || 'ru'));
         if (!instantAvail[state.profile.storeId]?.available) {
-          const firstOk = window.STORES_DATA.find(s => instantAvail[s.id]?.available);
+          const firstOk = countryStores.find(s => instantAvail[s.id]?.available) || countryStores[0];
           if (firstOk) state.profile.storeId = firstOk.id;
         }
         state.geoLoading = false;
@@ -895,6 +971,25 @@
       const val = Math.max(1500, Math.min(500000, Number(e.target.value) || 6000));
       updateBudgetLiveUI(val, false);
       saveState();
+    });
+
+    document.querySelectorAll('[data-macro-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.profile.macroMode = btn.dataset.macroMode;
+        render();
+      });
+    });
+    document.getElementById('inp-custom-p')?.addEventListener('change', e => {
+      state.profile.customP = Math.max(40, Math.min(350, Number(e.target.value) || 140));
+      render();
+    });
+    document.getElementById('inp-custom-f')?.addEventListener('change', e => {
+      state.profile.customF = Math.max(25, Math.min(200, Number(e.target.value) || 65));
+      render();
+    });
+    document.getElementById('inp-custom-c')?.addEventListener('change', e => {
+      state.profile.customC = Math.max(30, Math.min(550, Number(e.target.value) || 190));
+      render();
     });
 
     document.querySelectorAll('[data-gender]').forEach(el => el.addEventListener('click', () => { state.profile.gender = el.dataset.gender; render(); }));
@@ -1365,25 +1460,35 @@
 
   function renderAnalyticsTab(plan, summary) {
     const pct = (val, target) => Math.min(100, Math.round((val / Math.max(1, target)) * 100));
+    const diffBadge = (val, target) => {
+      const delta = Math.round(((val - target) / Math.max(1, target)) * 100);
+      const sign = delta > 0 ? `+${delta}%` : `${delta}%`;
+      const ok = Math.abs(delta) <= 12;
+      return `<span class="macro-diff-pill ${ok ? 'ok' : 'warn'}">${sign}</span>`;
+    };
+    const fmtM = v => window.RationEngine.formatMoney(v, state.profile.country || 'ru');
 
     return `
       <div class="meals-grid">
         <div class="panel" style="margin-bottom:0;">
-          <h3 style="margin:0 0 14px; font-size:17px; font-weight:700;">🎯 Попадание в норму КБЖУ</h3>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+            <h3 style="margin:0; font-size:17px; font-weight:700;">🎯 Попадание в норму КБЖУ</h3>
+            <span class="carry-pill">${plan.targets.isCustom ? 'Ручная цель ±10%' : 'Автонорма ±10%'}</span>
+          </div>
           <div class="bar-row tabular">
-            <div class="bar-head"><span>Калории</span><span>${summary.avgDayKcal} / ${plan.targets.kcal} ккал</span></div>
+            <div class="bar-head"><span>Калории</span><span>${summary.avgDayKcal} / ${plan.targets.kcal} ккал ${diffBadge(summary.avgDayKcal, plan.targets.kcal)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayKcal, plan.targets.kcal)}%;"></div></div>
           </div>
           <div class="bar-row tabular">
-            <div class="bar-head"><span>Белки</span><span>${summary.avgDayP} / ${plan.targets.p} г</span></div>
+            <div class="bar-head"><span>Белки</span><span>${summary.avgDayP} / ${plan.targets.p} г ${diffBadge(summary.avgDayP, plan.targets.p)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayP, plan.targets.p)}%; background:#047857;"></div></div>
           </div>
           <div class="bar-row tabular">
-            <div class="bar-head"><span>Жиры</span><span>${summary.avgDayF} / ${plan.targets.f} г</span></div>
+            <div class="bar-head"><span>Жиры</span><span>${summary.avgDayF} / ${plan.targets.f} г ${diffBadge(summary.avgDayF, plan.targets.f)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayF, plan.targets.f)}%; background:#D97706;"></div></div>
           </div>
           <div class="bar-row tabular" style="margin-bottom:0;">
-            <div class="bar-head"><span>Углеводы</span><span>${summary.avgDayC} / ${plan.targets.c} г</span></div>
+            <div class="bar-head"><span>Углеводы</span><span>${summary.avgDayC} / ${plan.targets.c} г ${diffBadge(summary.avgDayC, plan.targets.c)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayC, plan.targets.c)}%; background:#0284C7;"></div></div>
           </div>
         </div>

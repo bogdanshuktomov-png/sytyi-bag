@@ -1,24 +1,44 @@
-// База магазинов РФ (реалистичные ценовые коэффициенты и позиционирование)
+// База магазинов РФ и Сербии (реалистичные ценовые коэффициенты и позиционирование)
+window.COUNTRIES = {
+  ru: { id: 'ru', name: 'Россия', flag: '🇷🇺', currency: '₽', priceScale: 1.0, defaultWeeklyBudget: 6000 },
+  rs: { id: 'rs', name: 'Сербия', flag: '🇷🇸', currency: 'RSD', priceScale: 1.38, defaultWeeklyBudget: 8500 },
+};
+
 window.STORES_DATA = [
-  { id: 'pyaterochka', name: 'Пятёрочка', short: '5', color: '#E52322', bg: '#FDECEC', multiplier: 1.00, tier: 'Эконом / у дома', delivery: false },
-  { id: 'magnit', name: 'Магнит', short: 'М', color: '#D81B2A', bg: '#FCEBEE', multiplier: 1.01, tier: 'Эконом / у дома', delivery: false },
-  { id: 'diksi', name: 'Дикси', short: 'Д', color: '#F37021', bg: '#FEF1E8', multiplier: 1.03, tier: 'У дома', delivery: false },
-  { id: 'chizhik', name: 'Чижик', short: 'Ч', color: '#F5B800', bg: '#FFF8DF', multiplier: 0.84, tier: 'Жёсткий дискаунтер', delivery: false },
-  { id: 'svetofor', name: 'Светофор', short: 'С', color: '#C92A2A', bg: '#FDECEC', multiplier: 0.78, tier: 'Склад-дискаунтер', delivery: false },
-  { id: 'perekrestok', name: 'Перекрёсток', short: 'П', color: '#2F8A3E', bg: '#EAF6EC', multiplier: 1.14, tier: 'Супермаркет', delivery: true },
-  { id: 'lenta', name: 'Лента', short: 'Л', color: '#004B9B', bg: '#E8F0FA', multiplier: 1.06, tier: 'Гипермаркет', delivery: true },
-  { id: 'auchan', name: 'Ашан', short: 'А', color: '#D71920', bg: '#FCEAEB', multiplier: 0.96, tier: 'Гипермаркет', delivery: true },
-  { id: 'metro', name: 'Метро', short: 'M', color: '#002D72', bg: '#E7EDF6', multiplier: 0.98, tier: 'Мелкий опт', delivery: true },
-  { id: 'vkusvill', name: 'ВкусВилл', short: 'ВВ', color: '#1F9E54', bg: '#E8F7EE', multiplier: 1.38, tier: 'Здоровые продукты', delivery: true },
-  { id: 'azbuka', name: 'Азбука вкуса', short: 'АВ', color: '#3E7A2A', bg: '#EDF4EA', multiplier: 1.78, tier: 'Премиум', delivery: true },
-  { id: 'lavka', name: 'Яндекс Лавка', short: 'ЯЛ', color: '#009BF5', bg: '#E6F5FE', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
-  { id: 'samokat', name: 'Самокат', short: 'СК', color: '#FF335F', bg: '#FFEBEF', multiplier: 1.22, tier: 'Экспресс-доставка', delivery: true },
-  { id: 'vernyi', name: 'Верный', short: 'В', color: '#E31E24', bg: '#FDECEC', multiplier: 0.99, tier: 'Эконом / у дома', delivery: false },
-  { id: 'okey', name: 'О’КЕЙ', short: 'ОК', color: '#D71920', bg: '#FCEAEB', multiplier: 1.07, tier: 'Гипермаркет', delivery: true },
-  { id: 'kb', name: 'Красное&Белое', short: 'КБ', color: '#C8102E', bg: '#FCEAEB', multiplier: 0.92, tier: 'У дома / дискаунтер', delivery: false },
-  { id: 'monetka', name: 'Монетка', short: 'МН', color: '#E52322', bg: '#FDECEC', multiplier: 0.97, tier: 'У дома', delivery: false },
-  { id: 'spar', name: 'SPAR', short: 'SP', color: '#007A33', bg: '#E8F5EE', multiplier: 1.15, tier: 'Супермаркет', delivery: true },
-  { id: 'yarche', name: 'Ярче!', short: 'Я!', color: '#78BE20', bg: '#EFF9E4', multiplier: 0.95, tier: 'У дома', delivery: false },
+  // ===== РОССИЯ =====
+  { id: 'pyaterochka', country: 'ru', name: 'Пятёрочка', short: '5', color: '#E52322', bg: '#FDECEC', multiplier: 1.00, tier: 'Эконом / у дома', delivery: false },
+  { id: 'magnit', country: 'ru', name: 'Магнит', short: 'М', color: '#D81B2A', bg: '#FCEBEE', multiplier: 1.01, tier: 'Эконом / у дома', delivery: false },
+  { id: 'diksi', country: 'ru', name: 'Дикси', short: 'Д', color: '#F37021', bg: '#FEF1E8', multiplier: 1.03, tier: 'У дома', delivery: false },
+  { id: 'chizhik', country: 'ru', name: 'Чижик', short: 'Ч', color: '#F5B800', bg: '#FFF8DF', multiplier: 0.84, tier: 'Жёсткий дискаунтер', delivery: false },
+  { id: 'svetofor', country: 'ru', name: 'Светофор', short: 'С', color: '#C92A2A', bg: '#FDECEC', multiplier: 0.78, tier: 'Склад-дискаунтер', delivery: false },
+  { id: 'perekrestok', country: 'ru', name: 'Перекрёсток', short: 'П', color: '#2F8A3E', bg: '#EAF6EC', multiplier: 1.14, tier: 'Супермаркет', delivery: true },
+  { id: 'lenta', country: 'ru', name: 'Лента', short: 'Л', color: '#004B9B', bg: '#E8F0FA', multiplier: 1.06, tier: 'Гипермаркет', delivery: true },
+  { id: 'auchan', country: 'ru', name: 'Ашан', short: 'А', color: '#D71920', bg: '#FCEAEB', multiplier: 0.96, tier: 'Гипермаркет', delivery: true },
+  { id: 'metro', country: 'ru', name: 'Метро', short: 'M', color: '#002D72', bg: '#E7EDF6', multiplier: 0.98, tier: 'Мелкий опт', delivery: true },
+  { id: 'vkusvill', country: 'ru', name: 'ВкусВилл', short: 'ВВ', color: '#1F9E54', bg: '#E8F7EE', multiplier: 1.38, tier: 'Здоровые продукты', delivery: true },
+  { id: 'azbuka', country: 'ru', name: 'Азбука вкуса', short: 'АВ', color: '#3E7A2A', bg: '#EDF4EA', multiplier: 1.78, tier: 'Премиум', delivery: true },
+  { id: 'lavka', country: 'ru', name: 'Яндекс Лавка', short: 'ЯЛ', color: '#009BF5', bg: '#E6F5FE', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
+  { id: 'samokat', country: 'ru', name: 'Самокат', short: 'СК', color: '#FF335F', bg: '#FFEBEF', multiplier: 1.22, tier: 'Экспресс-доставка', delivery: true },
+  { id: 'vernyi', country: 'ru', name: 'Верный', short: 'В', color: '#E31E24', bg: '#FDECEC', multiplier: 0.99, tier: 'Эконом / у дома', delivery: false },
+  { id: 'okey', country: 'ru', name: 'О’КЕЙ', short: 'ОК', color: '#D71920', bg: '#FCEAEB', multiplier: 1.07, tier: 'Гипермаркет', delivery: true },
+  { id: 'kb', country: 'ru', name: 'Красное&Белое', short: 'КБ', color: '#C8102E', bg: '#FCEAEB', multiplier: 0.92, tier: 'У дома / дискаунтер', delivery: false },
+  { id: 'monetka', country: 'ru', name: 'Монетка', short: 'МН', color: '#E52322', bg: '#FDECEC', multiplier: 0.97, tier: 'У дома', delivery: false },
+  { id: 'spar', country: 'ru', name: 'SPAR', short: 'SP', color: '#007A33', bg: '#E8F5EE', multiplier: 1.15, tier: 'Супермаркет', delivery: true },
+  { id: 'yarche', country: 'ru', name: 'Ярче!', short: 'Я!', color: '#78BE20', bg: '#EFF9E4', multiplier: 0.95, tier: 'У дома', delivery: false },
+
+  // ===== СЕРБИЯ =====
+  { id: 'lidl_rs', country: 'rs', name: 'Lidl', short: 'L', color: '#0050AA', bg: '#E7F0FA', multiplier: 0.92, tier: 'Дискаунтер', delivery: false },
+  { id: 'maxi_rs', country: 'rs', name: 'Maxi', short: 'MX', color: '#E30613', bg: '#FCEAEB', multiplier: 1.07, tier: 'Супермаркет', delivery: true },
+  { id: 'idea_rs', country: 'rs', name: 'Idea', short: 'ID', color: '#D81E28', bg: '#FCEAEB', multiplier: 1.05, tier: 'Супермаркет', delivery: true },
+  { id: 'univerexport_rs', country: 'rs', name: 'Univerexport', short: 'UE', color: '#0056A6', bg: '#E7F0FA', multiplier: 1.02, tier: 'Супермаркет', delivery: true },
+  { id: 'dis_rs', country: 'rs', name: 'DIS', short: 'DIS', color: '#E31E24', bg: '#FDECEC', multiplier: 0.96, tier: 'Гипермаркет', delivery: false },
+  { id: 'roda_rs', country: 'rs', name: 'Roda', short: 'RD', color: '#E2001A', bg: '#FCEAEB', multiplier: 1.03, tier: 'Гипермаркет', delivery: false },
+  { id: 'aroma_rs', country: 'rs', name: 'Aroma', short: 'AR', color: '#2B8A3E', bg: '#EAF6EC', multiplier: 1.08, tier: 'У дома', delivery: false },
+  { id: 'aman_rs', country: 'rs', name: 'Aman', short: 'AM', color: '#1E40AF', bg: '#E8EEFC', multiplier: 0.97, tier: 'У дома', delivery: false },
+  { id: 'mercator_rs', country: 'rs', name: 'Mercator', short: 'MC', color: '#004E9E', bg: '#E7F0FA', multiplier: 1.12, tier: 'Гипермаркет', delivery: true },
+  { id: 'svetofor_rs', country: 'rs', name: 'Svetofor', short: 'SV', color: '#C92A2A', bg: '#FDECEC', multiplier: 0.80, tier: 'Жёсткий дискаунтер', delivery: false },
+  { id: 'wolt_rs', country: 'rs', name: 'Wolt Market', short: 'W', color: '#009DE0', bg: '#E5F6FD', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
+  { id: 'glovo_rs', country: 'rs', name: 'Glovo Market', short: 'GL', color: '#FFC244', bg: '#FFF7E0', multiplier: 1.25, tier: 'Экспресс-доставка', delivery: true },
 ];
 
 // Базовая база продуктов (цены ориентировочно для Пятёрочки = 1.0x)
