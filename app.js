@@ -86,7 +86,22 @@
 
   const tg = window.Telegram?.WebApp;
   if (tg) {
-    try { tg.ready(); tg.expand(); } catch (_) {}
+    try {
+      tg.ready();
+      tg.expand();
+      if (tg.BackButton) {
+        tg.BackButton.onClick(() => {
+          if (state.view === 'wizard' && state.step > 1) {
+            state.step -= 1;
+            render();
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  function haptic(style = 'light') {
+    try { tg?.HapticFeedback?.impactOccurred?.(style); } catch (_) {}
   }
 
   function loadState() {
@@ -184,6 +199,12 @@
 
   function render() {
     saveState();
+    try {
+      if (tg?.BackButton) {
+        if (state.view === 'wizard' && state.step > 1) tg.BackButton.show();
+        else tg.BackButton.hide();
+      }
+    } catch (_) {}
     const root = document.getElementById('app');
     if (state.view === 'dashboard' && state.plan) {
       root.innerHTML = renderDashboard();
@@ -1103,6 +1124,7 @@
 
     document.querySelectorAll('[data-taste-cat]').forEach(btn => {
       btn.addEventListener('click', () => {
+        haptic('light');
         if (!state.profile.tastePrefs) state.profile.tastePrefs = {};
         const id = btn.dataset.tasteCat;
         const cur = state.profile.tastePrefs[id];
@@ -1883,6 +1905,7 @@
     // Дневник дня: отметить блюдо съеденным / сменить порцию / быстрые доборы
     document.querySelectorAll('[data-toggle-eaten]').forEach(btn => {
       btn.addEventListener('click', () => {
+        haptic('medium');
         const dIdx = Number(btn.dataset.dayIdx);
         const mKey = btn.dataset.toggleEaten;
         if (!state.dayLogs) state.dayLogs = {};
@@ -1938,6 +1961,7 @@
 
     document.querySelectorAll('[data-toggle-owned]').forEach(el => {
       el.addEventListener('click', () => {
+        haptic('light');
         const id = el.dataset.toggleOwned;
         state.ownedIngredients[id] = !state.ownedIngredients[id];
         render();
@@ -2080,8 +2104,10 @@
     document.getElementById('modal-subtitle').textContent = 'Напиши желание — подберём ПП-версию, посчитаем КБЖУ и добавим в чек.';
 
     const activeMeals = Object.keys(state.plan.days[state.activeDay]?.meals || { lunch: true });
+    const cur = window.RationEngine.getCountryMeta(state.profile.country || 'ru').currency;
+    const samplePrice = state.profile.country === 'rs' ? 300 : 200;
     const presets = [
-      'ПП-шаурма до 200 ₽',
+      `ПП-шаурма до ${samplePrice} ${cur}`,
       'Пицца на лаваше',
       'Домашний бургер с индейкой',
       'Поке-боул с лососем',
@@ -2091,7 +2117,7 @@
 
     document.getElementById('modal-body').innerHTML = `
       <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.04em;">ЧТО ХОЧЕТСЯ ПРИГОТОВИТЬ?</div>
-      <input id="craving-input" class="text-input" style="width:100%;" type="text" placeholder="Например: хочу шаурму ПП до 200 ₽" />
+      <input id="craving-input" class="text-input" style="width:100%;" type="text" placeholder="Например: хочу шаурму ПП до ${samplePrice} ${cur}" />
 
       <div class="craving-prompts">
         ${presets.map(pr => `<button type="button" class="craving-chip" data-preset="${pr}">${pr}</button>`).join('')}
@@ -2113,8 +2139,8 @@
       </div>
 
       <div style="margin-bottom:16px;">
-        <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Лимит цены за порцию (необязательно, ₽)</label>
-        <input id="craving-max-price" class="text-input tabular" style="width:100%;" type="number" placeholder="Например: 200" />
+        <label style="display:block; font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">Лимит цены за порцию (необязательно, ${cur})</label>
+        <input id="craving-max-price" class="text-input tabular" style="width:100%;" type="number" placeholder="Например: ${samplePrice}" />
       </div>
 
       <button id="btn-create-craving" class="btn-primary">Добавить в меню и корзину</button>
