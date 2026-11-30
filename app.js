@@ -2335,30 +2335,32 @@
     const searchOpenFoodFacts = async (term) => {
       const clean = (term || '').trim();
       if (clean.length < 2) { showToast('Введи хотя бы 2 буквы (например: мармелад или сырок).'); return; }
+      offQuery = clean;
       offLoading = true;
       offError = '';
       renderModalBody();
       try {
-        const host = state.profile.country === 'rs' ? 'rs.openfoodfacts.org' : 'ru.openfoodfacts.org';
-        const url = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,image_front_small_url`;
+        const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(clean)}&page_size=18&fields=code,product_name,brands,nutriments,image_front_small_url`;
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 6500);
+        const t = setTimeout(() => ctrl.abort(), 8000);
         const resp = await fetch(url, { signal: ctrl.signal });
         clearTimeout(t);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const data = await resp.json();
-        offResults = (data.products || [])
-          .filter(pr => pr.product_name && pr.nutriments && (pr.nutriments['energy-kcal_100g'] != null || pr.nutriments.proteins_100g != null))
+        const items = data.hits || data.products || [];
+        offResults = items
+          .filter(pr => pr.product_name && pr.nutriments && (pr.nutriments['energy-kcal_100g'] != null || pr.nutriments.proteins_100g != null || pr.nutriments.carbohydrates_100g != null))
           .map((pr, i) => {
             const n = pr.nutriments || {};
-            const p = Number((n.proteins_100g || 0).toFixed(1));
-            const f = Number((n.fat_100g || 0).toFixed(1));
-            const c = Number((n.carbohydrates_100g || 0).toFixed(1));
+            const p = Number((Number(n.proteins_100g) || 0).toFixed(1));
+            const f = Number((Number(n.fat_100g) || 0).toFixed(1));
+            const c = Number((Number(n.carbohydrates_100g) || 0).toFixed(1));
             const kcal = Math.round(n['energy-kcal_100g'] != null ? Number(n['energy-kcal_100g']) : (p * 4 + f * 9 + c * 4));
-            const brand = pr.brands ? ` (${pr.brands.split(',')[0].trim()})` : '';
+            const rawBrand = Array.isArray(pr.brands) ? pr.brands[0] : (pr.brands ? String(pr.brands).split(',')[0] : '');
+            const brand = rawBrand && rawBrand.trim() ? ` (${rawBrand.trim()})` : '';
             return {
               id: `off_${pr.code || i}`,
-              name: `${pr.product_name.trim()}${brand}`,
+              name: `${String(pr.product_name).trim()}${brand}`,
               emoji: '🌐',
               photo: pr.image_front_small_url || '',
               cat: 'Open Food Facts',
@@ -2367,9 +2369,9 @@
               kcal, p, f, c,
             };
           });
-        if (offResults.length === 0) offError = 'Ничего не нашлось в базе магазинов — попробуй другое слово или добавь свой продукт.';
+        if (offResults.length === 0) offError = 'Ничего не нашлось — попробуй более простое слово (например: «мармелад», «зефир», «творог») или добавь продукт вручную.';
       } catch (_) {
-        offError = 'База Open Food Facts сейчас отвечает медленно. Попробуй ещё раз или используй «Из базы» / «Свой продукт».';
+        offError = 'Не удалось связаться с Open Food Facts. Проверь интернет или используй «Быструю базу» / «Свой».';
       } finally {
         offLoading = false;
         renderModalBody();
