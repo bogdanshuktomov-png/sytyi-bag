@@ -2327,6 +2327,7 @@
 
     let mode = 'search'; // 'search' | 'off' | 'custom'
     let query = '';
+    let activeCat = 'all';
     let offQuery = '';
     let offResults = [];
     let offLoading = false;
@@ -2399,19 +2400,35 @@
     const renderModalBody = () => {
       const q = query.trim().toLowerCase();
       const catalog = getCatalog();
-      const filtered = q
-        ? catalog.filter(i => i.name.toLowerCase().includes(q) || (i.cat || '').toLowerCase().includes(q)).slice(0, 24)
-        : catalog.slice(0, 18);
+      const cats = [
+        { id: 'all', label: 'Все' },
+        { id: 'Сладости', label: '🍫 Сладости' },
+        { id: 'Фитнес', label: '💪 Фитнес' },
+        { id: 'Напитки', label: '☕ Напитки' },
+        { id: 'Молочка', label: '🥛 Молочка' },
+        { id: 'Фрукты и орехи', label: '🍎 Фрукты/орехи' },
+        { id: 'Кафе и фастфуд', label: '🍔 Кафе' },
+      ];
+      const filtered = catalog.filter(i => {
+        if (!q && activeCat !== 'all' && i.cat !== activeCat) return false;
+        if (q && !i.name.toLowerCase().includes(q) && !(i.cat || '').toLowerCase().includes(q)) return false;
+        return true;
+      }).slice(0, 35);
 
       document.getElementById('modal-body').innerHTML = `
         <div class="pill-group" style="margin-bottom:12px;">
           <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center;">🔍 Быстрая база</button>
-          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="flex:1; text-align:center;">🌐 Магазины (100k+)</button>
+          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="flex:1; text-align:center;">🌐 Онлайн-поиск</button>
           <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center;">➕ Свой</button>
         </div>
 
         ${mode === 'search' ? `
-          <input id="extra-search-inp" class="text-input" style="width:100%; margin-bottom:10px;" type="text" placeholder="Поиск: мармелад, зефир, протеин, капучино, творог..." value="${escapeHtml(query)}" />
+          <input id="extra-search-inp" class="text-input" style="width:100%; margin-bottom:8px;" type="text" placeholder="Поиск: Snickers, мармелад, Plazma, капучино, бурек, Bombbar..." value="${escapeHtml(query)}" />
+          <div class="extras-suggest-chips" style="margin-bottom:10px;">
+            ${cats.map(c => `
+              <button type="button" class="suggest-chip ${activeCat === c.id && !q ? 'active-cat' : ''}" data-extra-cat="${c.id}" style="${activeCat === c.id && !q ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
+            `).join('')}
+          </div>
           <div class="extra-picker-list">
             ${filtered.map(item => `
               <div class="extra-picker-row">
@@ -2425,7 +2442,7 @@
                   <button type="button" class="btn-primary extra-add-btn" data-add-extra-id="${item.id}">+</button>
                 </div>
               </div>
-            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — попробуй вкладку «🌐 Магазины (100k+)» или «➕ Свой».</div>'}
+            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — попробуй «🌐 Онлайн-поиск» или «➕ Свой».</div>'}
           </div>
         ` : mode === 'off' ? `
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">
@@ -2494,6 +2511,14 @@
       document.getElementById('ex-tab-search')?.addEventListener('click', () => { mode = 'search'; renderModalBody(); });
       document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
       document.getElementById('ex-tab-custom')?.addEventListener('click', () => { mode = 'custom'; renderModalBody(); });
+
+      document.querySelectorAll('[data-extra-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCat = btn.dataset.extraCat;
+          query = '';
+          renderModalBody();
+        });
+      });
 
       const offInp = document.getElementById('off-search-inp');
       if (offInp) {

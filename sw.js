@@ -1,5 +1,5 @@
-// Лёгкий офлайн-кэш «Сытый План» — корзина и меню открываются мгновенно даже без сети в супермаркете
-const CACHE_NAME = 'sytyi-plan-cache-v4';
+// Лёгкий офлайн-кэш «Сытый План» — HTML/JS/CSS всегда свежие (network-first), фото мгновенно из кэша
+const CACHE_NAME = 'sytyi-plan-cache-v5';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -21,8 +21,8 @@ self.addEventListener('fetch', event => {
   // Не кэшируем внешние API (геолокация, Overpass, Open Food Facts, Telegram SDK)
   if (url.origin !== self.location.origin) return;
 
-  // Для HTML — network-first (чтобы обновления всегда приходили сразу)
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+  // Для HTML, JS и CSS — network-first (чтобы все обновления приходили с 1-го раза, но при офлайне работало из кэша)
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(req)
         .then(resp => {
