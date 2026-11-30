@@ -1155,6 +1155,108 @@ window.RationEngine = (() => {
     };
   }
 
+  // ===== 6. УМНАЯ РАСКЛАДКА ПО ТАРЕЛКАМ ДЛЯ ПАРЫ / СЕМЬИ (ПОХУДЕНИЕ + МАССНАБОР) =====
+  function getIngredientRole(ingId) {
+    const db = window.INGREDIENTS_DB[ingId];
+    if (!db) return 'veg';
+    if (db.cat === 'Мясо и рыба' || ingId === 'eggs' || ingId.startsWith('cottage_cheese') || ingId === 'tofu' || ingId.startsWith('cheese') || ingId === 'mozzarella' || ingId === 'feta') return 'protein';
+    if (db.cat === 'Бакалея и крупы' || db.cat === 'Хлеб и выпечка' || ingId === 'potato' || ingId === 'sweet_potato' || ingId === 'banana' || ingId === 'honey') return 'carb';
+    if (db.cat === 'Масла и соусы' || db.cat === 'Орехи и снеки' || ingId === 'avocado' || ingId === 'butter' || ingId.startsWith('sour_cream') || ingId === 'cream' || ingId === 'cream_cheese') return 'fat';
+    return 'veg';
+  }
+
+  function calcMemberPlateBreakdown(recipe, entry, profile) {
+    if (!recipe || !entry || !profile) return null;
+    const targets = calcDailyTargets(profile);
+    if (!targets.members || targets.members.length < 2 || (entry.portionFactor || 1) <= 1) return null;
+
+    const primary = targets.members[0];
+    const scale = entry.calScale || 1;
+    const roleTotals = {};
+
+    const memberMults = targets.members.map(m => {
+      const pMult = Math.max(0.75, Math.min(1.65, m.p / Math.max(1, primary.p)));
+      const cMult = Math.max(0.65, Math.min(2.6, m.c / Math.max(1, primary.c)));
+      const fMult = Math.max(0.70, Math.min(2.0, m.f / Math.max(1, primary.f)));
+      const vMult = Math.max(0.85, Math.min(1.35, m.kcal / Math.max(1, primary.kcal)));
+      return { member: m, mults: { protein: pMult, carb: cMult, fat: fMult, veg: vMult } };
+    });
+
+    // Суммарные веса ролей, чтобы разложить именно общую кастрюлю без потерь
+    ['protein', 'carb', 'fat', 'veg'].forEach(role => {
+      roleTotals[role] = memberMults.reduce((s, mm) => s + mm.mults[role], 0);
+    });
+
+    const totalPotMult = (entry.portionFactor || 1) * scale;
+
+    return memberMults.map(({ member, mults }) => {
+      let plateKcal = 0, plateP = 0, plateF = 0, plateC = 0;
+      const items = [];
+
+      recipe.ingredients.forEach(ing => {
+        if (!ing.qty || ing.qty <= 0) return;
+        const db = window.INGREDIENTS_DB[ing.id];
+        if (!db) return;
+        const role = getIngredientRole(ing.id);
+        const potQty = ing.qty * totalPotMult;
+        const share = mults[role] / Math.max(0.01, roleTotals[role]);
+        const rawQty = potQty * share;
+        const qty = db.unit === 'шт'
+          ? Math.max(1, Math.round(rawQty))
+          : (rawQty < 15 ? Math.max(5, Math.round(rawQty / 5) * 5) : Math.round(rawQty / 5) * 5);
+        const m = calcIngMacros(ing.id, qty);
+        plateKcal += m.kcal;
+        plateP += m.p;
+        plateF += m.f;
+        plateC += m.c;
+        items.push({ id: ing.id, name: db.name, qty, unit: db.unit, role });
+      });
+
+      return {
+        name: member.name,
+        gender: member.gender,
+        goal: member.goal,
+        targetKcal: member.kcal,
+        sharePct: member.sharePct,
+        mealKcal: Math.round(plateKcal),
+        mealP: Math.round(plateP),
+        mealF: Math.round(plateF),
+        mealC: Math.round(plateC),
+        items,
+      };
+    });
+  }
+
+  function getMemberDailyBoosters(profile, dayIndex = 0) {
+    const targets = calcDailyTargets(profile);
+    if (!targets.members || targets.members.length < 2) return [];
+    const primary = targets.members[0];
+    const boosters = [];
+
+    const presets = [
+      { title: 'Банан + арахисовая паста + хлебцы', emoji: '🍌', kcal: 345, p: 11, f: 14, c: 46, items: 'Банан 120 г · Арахисовая паста 25 г · Хлебцы 30 г' },
+      { title: 'Творог 5% + мёд + грецкие орехи', emoji: '🥣', kcal: 395, p: 30, f: 21, c: 22, items: 'Творог 5% 150 г · Мёд 20 г · Орехи 25 г' },
+      { title: 'Протеиновый коктейль с бананом и овсянкой', emoji: '💪', kcal: 420, p: 31, f: 8, c: 56, items: 'Молоко 250 мл · Банан 120 г · Овсянка 40 г · Протеин 25 г' },
+      { title: 'Тосты с сыром и авокадо + финики', emoji: '🥑', kcal: 410, p: 14, f: 18, c: 48, items: 'Хлеб 60 г · Сыр 30 г · Авокадо 50 г · Финики 35 г' },
+    ];
+
+    targets.members.forEach((m, idx) => {
+      const gap = m.kcal - primary.kcal;
+      if (m.goal === 'gain' || gap >= 550) {
+        const pick = presets[(dayIndex + idx) % presets.length];
+        boosters.push({
+          memberName: m.name,
+          gender: m.gender,
+          goal: m.goal,
+          targetKcal: m.kcal,
+          ...pick,
+        });
+      }
+    });
+
+    return boosters;
+  }
+
   function formatQty(qty, unit) {
     if (unit === 'г' && qty >= 1000) return `${(qty / 1000).toFixed(1).replace('.0', '')} кг`;
     if (unit === 'мл' && qty >= 1000) return `${(qty / 1000).toFixed(1).replace('.0', '')} л`;
@@ -1192,6 +1294,8 @@ window.RationEngine = (() => {
     generateCustomDish,
     computePlanSummary,
     calcDayFact,
+    calcMemberPlateBreakdown,
+    getMemberDailyBoosters,
     encodeShareState,
     decodeShareState,
     buildIcsCalendar,

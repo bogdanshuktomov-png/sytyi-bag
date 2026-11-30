@@ -1315,6 +1315,7 @@
     });
     const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
     const dayExtras = (state.dayExtras && state.dayExtras[dayIdx]) || [];
+    const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
 
     const pct = (val, max) => Math.min(100, Math.round((val / Math.max(1, max)) * 100));
     const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
@@ -1445,6 +1446,25 @@
           `;
         }).join('')}
       </div>
+
+      ${boosters.length > 0 ? `
+        <div class="boosters-card">
+          <div style="font-weight:800; font-size:14.5px; margin-bottom:8px;">⚡ Личный добор-перекус (без отдельной готовки)</div>
+          ${boosters.map(b => `
+            <div class="booster-row tabular">
+              <div>
+                <div style="font-weight:800; font-size:13.5px;">${b.gender === 'female' ? '👩' : '👨'} Для ${escapeHtml(b.memberName)} (${b.goal === 'gain' ? 'масснабор' : 'высокая норма'} · ${b.targetKcal} ккал)</div>
+                <div style="font-size:13px; margin-top:2px;">${b.emoji} <strong>${b.title}</strong></div>
+                <div style="font-size:12px; color:var(--ink-muted);">${b.items}</div>
+              </div>
+              <div class="booster-macros">
+                <strong>+${b.kcal} ккал</strong>
+                <span>Б ${b.p} / Ж ${b.f} / У ${b.c}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
 
       <div class="extras-card">
         <div class="extras-header">
@@ -2134,8 +2154,55 @@
     document.getElementById('modal-title').textContent = 'Добавить продукт в дневник';
     document.getElementById('modal-subtitle').textContent = `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или добор Б/Ж/У`;
 
-    let mode = 'search'; // 'search' | 'custom'
+    let mode = 'search'; // 'search' | 'off' | 'custom'
     let query = '';
+    let offQuery = '';
+    let offResults = [];
+    let offLoading = false;
+    let offError = '';
+
+    const searchOpenFoodFacts = async (term) => {
+      const clean = (term || '').trim();
+      if (clean.length < 2) { showToast('Введи хотя бы 2 буквы (например: мармелад или сырок).'); return; }
+      offLoading = true;
+      offError = '';
+      renderModalBody();
+      try {
+        const host = state.profile.country === 'rs' ? 'rs.openfoodfacts.org' : 'ru.openfoodfacts.org';
+        const url = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments`;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 6500);
+        const resp = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(t);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        offResults = (data.products || [])
+          .filter(pr => pr.product_name && pr.nutriments && (pr.nutriments['energy-kcal_100g'] != null || pr.nutriments.proteins_100g != null))
+          .map((pr, i) => {
+            const n = pr.nutriments || {};
+            const p = Number((n.proteins_100g || 0).toFixed(1));
+            const f = Number((n.fat_100g || 0).toFixed(1));
+            const c = Number((n.carbohydrates_100g || 0).toFixed(1));
+            const kcal = Math.round(n['energy-kcal_100g'] != null ? Number(n['energy-kcal_100g']) : (p * 4 + f * 9 + c * 4));
+            const brand = pr.brands ? ` (${pr.brands.split(',')[0].trim()})` : '';
+            return {
+              id: `off_${pr.code || i}`,
+              name: `${pr.product_name.trim()}${brand}`,
+              emoji: '🌐',
+              cat: 'Open Food Facts',
+              unit: 'г',
+              defaultQty: 50,
+              kcal, p, f, c,
+            };
+          });
+        if (offResults.length === 0) offError = 'Ничего не нашлось в базе магазинов — попробуй другое слово или добавь свой продукт.';
+      } catch (_) {
+        offError = 'База Open Food Facts сейчас отвечает медленно. Попробуй ещё раз или используй «Из базы» / «Свой продукт».';
+      } finally {
+        offLoading = false;
+        renderModalBody();
+      }
+    };
 
     const getCatalog = () => {
       const fromCustom = (state.customFoods || []).map(f => ({ ...f, isUser: true }));
@@ -2164,8 +2231,9 @@
 
       document.getElementById('modal-body').innerHTML = `
         <div class="pill-group" style="margin-bottom:12px;">
-          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center;">🔍 Из базы</button>
-          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center;">➕ Свой продукт</button>
+          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center;">🔍 Быстрая база</button>
+          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="flex:1; text-align:center;">🌐 Магазины (100k+)</button>
+          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center;">➕ Свой</button>
         </div>
 
         ${mode === 'search' ? `
@@ -2183,7 +2251,32 @@
                   <button type="button" class="btn-primary extra-add-btn" data-add-extra-id="${item.id}">+</button>
                 </div>
               </div>
-            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — переключись на «Свой продукт», чтобы добавить вручную.</div>'}
+            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — попробуй вкладку «🌐 Магазины (100k+)» или «➕ Свой».</div>'}
+          </div>
+        ` : mode === 'off' ? `
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">
+            Живой поиск по открытой базе <strong>Open Food Facts</strong> (${state.profile.country === 'rs' ? 'Сербия' : 'Россия'}): конкретные бренды мармелада, йогуртов, батончиков и т.д.
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <input id="off-search-inp" class="text-input" style="flex:1;" type="text" placeholder="Например: мармелад Бон Пари, сырок Б.Ю. Александров, Plazma..." value="${escapeHtml(offQuery)}" />
+            <button type="button" id="btn-off-search" class="btn-primary" style="width:auto; min-height:42px; padding:8px 14px;" ${offLoading ? 'disabled' : ''}>${offLoading ? '...' : 'Найти'}</button>
+          </div>
+          ${offLoading ? `<div class="geo-progress-bar" style="margin-bottom:10px;"><div class="geo-progress-fill"></div></div>` : ''}
+          ${offError ? `<div style="padding:10px; font-size:13px; color:var(--ink-muted); text-align:center;">${offError}</div>` : ''}
+          <div class="extra-picker-list">
+            ${offResults.map(item => `
+              <div class="extra-picker-row">
+                <div class="extra-picker-info">
+                  <div class="extra-picker-name">${escapeHtml(item.name)}</div>
+                  <div class="extra-picker-meta tabular">на 100 г: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+                </div>
+                <div class="extra-picker-actions">
+                  <input type="number" class="extra-qty-inp tabular" data-off-qty="${item.id}" min="1" max="2000" value="${item.defaultQty}" />
+                  <span class="extra-unit-lbl">г</span>
+                  <button type="button" class="btn-primary extra-add-btn" data-add-off-id="${item.id}">+</button>
+                </div>
+              </div>
+            `).join('')}
           </div>
         ` : `
           <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px;">
@@ -2222,7 +2315,28 @@
       `;
 
       document.getElementById('ex-tab-search')?.addEventListener('click', () => { mode = 'search'; renderModalBody(); });
+      document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
       document.getElementById('ex-tab-custom')?.addEventListener('click', () => { mode = 'custom'; renderModalBody(); });
+
+      const offInp = document.getElementById('off-search-inp');
+      if (offInp) {
+        offInp.addEventListener('input', e => { offQuery = e.target.value; });
+        offInp.addEventListener('keydown', e => { if (e.key === 'Enter') searchOpenFoodFacts(offInp.value); });
+      }
+      document.getElementById('btn-off-search')?.addEventListener('click', () => {
+        searchOpenFoodFacts(document.getElementById('off-search-inp')?.value || offQuery);
+      });
+      document.querySelectorAll('[data-add-off-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.addOffId;
+          const item = offResults.find(x => x.id === id);
+          if (!item) return;
+          const qtyInp = document.querySelector(`[data-off-qty="${id}"]`);
+          const qty = Number(qtyInp?.value) || item.defaultQty;
+          document.getElementById('recipe-modal').classList.add('hidden');
+          addExtraToDay(dayIdx, item, qty);
+        });
+      });
 
       const searchInp = document.getElementById('extra-search-inp');
       if (searchInp) {
@@ -2349,6 +2463,28 @@
     }).join('');
 
     const stepsHtml = r.steps.map(s => `<li>${s}</li>`).join('');
+    const plates = window.RationEngine.calcMemberPlateBreakdown(r, entry, state.profile);
+    const platesHtml = plates ? `
+      <div class="plates-breakdown">
+        <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.04em;">
+          🍽️ КОМУ СКОЛЬКО ПОЛОЖИТЬ В ТАРЕЛКУ (ИЗ ОБЩЕЙ КАСТРЮЛИ)
+        </div>
+        <div class="plates-grid">
+          ${plates.map(pl => `
+            <div class="plate-card tabular">
+              <div class="plate-head">
+                <strong>${pl.gender === 'female' ? '👩' : '👨'} ${escapeHtml(pl.name)}</strong>
+                <span class="plate-kcal">${pl.mealKcal} ккал</span>
+              </div>
+              <div class="plate-macros">Б ${pl.mealP} / Ж ${pl.mealF} / У ${pl.mealC}</div>
+              <ul class="plate-ings">
+                ${pl.items.map(it => `<li><span>${it.name}</span><strong>${window.RationEngine.formatQty(it.qty, it.unit)}</strong></li>`).join('')}
+              </ul>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : '';
 
     document.getElementById('modal-body').innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
@@ -2361,6 +2497,7 @@
         Нажми <strong>⇄ Заменить</strong> (например, творог 5% → 0.5%) или <strong>− / +</strong>, чтобы подстроить БЖУ — корзина обновится сама.
       </div>
       <ul class="recipe-ing-list">${ingHtml}</ul>
+      ${platesHtml}
       <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:10px; letter-spacing:0.04em;">КАК ГОТОВИТЬ</div>
       <ol class="recipe-steps">${stepsHtml}</ol>
     `;
