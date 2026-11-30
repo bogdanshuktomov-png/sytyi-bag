@@ -400,6 +400,41 @@ img {
   opacity: 0.45;
 }
 
+.geo-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.geo-progress-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--brand-hover);
+}
+
+.geo-progress-track {
+  position: relative;
+  height: 4px;
+  width: 100%;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.geo-progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  background: var(--brand);
+  animation: geo-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes geo-slide {
+  0% { left: -42%; }
+  100% { left: 100%; }
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

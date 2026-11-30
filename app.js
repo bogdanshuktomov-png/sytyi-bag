@@ -31,6 +31,7 @@
     isSharedView: false,
     geoLoading: false,
     showAllStores: false,
+    cityCandidates: [],
     location: {
       city: '',
       source: '',
@@ -225,12 +226,31 @@
             </button>
           </div>
           <div class="geo-bar-row">
-            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="Или введи любой город РФ..." value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" />
+            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="Или введи любой город РФ..." value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
             <datalist id="ru-cities-list">
               ${window.GeoStores.POPULAR_CITIES.map(c => `<option value="${c}"></option>`).join('')}
             </datalist>
-            <button id="btn-city-apply" class="btn-secondary" style="padding:8px 14px; font-size:13px;" ${state.geoLoading ? 'disabled' : ''}>Найти</button>
+            <button id="btn-city-apply" class="btn-secondary" style="padding:8px 14px; font-size:13px;" ${state.geoLoading ? 'disabled' : ''}>${state.geoLoading ? 'Поиск...' : 'Найти'}</button>
           </div>
+          ${state.geoLoading ? `
+            <div class="geo-progress-wrap" role="status" aria-live="polite">
+              <div class="geo-progress-text">⏳ ${escapeHtml(state.geoStatusText || 'Ищем город и магазины на карте...')}</div>
+              <div class="geo-progress-track"><div class="geo-progress-bar"></div></div>
+            </div>
+          ` : ''}
+          ${(state.cityCandidates && state.cityCandidates.length > 0) ? `
+            <div style="border-top:1px solid var(--border); padding-top:8px;">
+              <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:6px;">УТОЧНИ ГОРОД И РЕГИОН:</div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${state.cityCandidates.map((c, idx) => `
+                  <button class="btn-secondary" data-pick-city="${idx}" style="width:100%; justify-content:space-between; font-size:13px; padding:8px 10px;">
+                    <span>📍 ${escapeHtml(c.label)}</span>
+                    <span style="color:var(--brand); font-size:12px;">Выбрать ›</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
           ${loc.city ? `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--ink-muted);">
               <span>📍 <strong>${escapeHtml(loc.city)}</strong> · доступно <strong>${availCount}</strong> из ${window.STORES_DATA.length}</span>
@@ -670,6 +690,7 @@
 
     document.getElementById('btn-detect-geo')?.addEventListener('click', async () => {
       state.geoLoading = true;
+      state.geoStatusText = 'Определяем координаты и ищем ближайшие магазины...';
       render();
       try {
         const res = await window.GeoStores.detectByGPS();
@@ -694,35 +715,68 @@
       }
     });
 
+    const applyCityResult = (res) => {
+      state.cityCandidates = [];
+      state.location = { city: res.city, source: res.source, availability: res.availability };
+      state.showAllStores = false;
+      if (!res.availability[state.profile.storeId]?.available) {
+        const firstOk = window.STORES_DATA.find(s => res.availability[s.id]?.available);
+        if (firstOk) state.profile.storeId = firstOk.id;
+      }
+      state.geoLoading = false;
+      render();
+      showToast(res.foundOsmCount > 0
+        ? `Нашли реальные магазины: ${res.city}!`
+        : `Показаны доступные сети: ${res.city}`);
+    };
+
     const applyCitySearch = async () => {
       const inp = document.getElementById('city-input');
       const city = (inp?.value || '').trim();
       if (!city) {
+        state.cityCandidates = [];
         state.location = { city: '', source: '', availability: null };
         render();
         return;
       }
       state.geoLoading = true;
+      state.geoStatusText = `Ищем «${city}» и проверяем магазины...`;
+      state.cityCandidates = [];
       render();
       try {
         const res = await window.GeoStores.detectByCityName(city);
-        state.location = { city: res.city, source: res.source, availability: res.availability };
-        state.showAllStores = false;
-        if (!res.availability[state.profile.storeId]?.available) {
-          const firstOk = window.STORES_DATA.find(s => res.availability[s.id]?.available);
-          if (firstOk) state.profile.storeId = firstOk.id;
+        if (res.needsChoice && res.candidates?.length) {
+          state.cityCandidates = res.candidates;
+          state.geoLoading = false;
+          render();
+          showToast('Найдено несколько городов с таким названием — выбери свой регион.');
+          return;
         }
-        state.geoLoading = false;
-        render();
-        showToast(res.foundOsmCount > 0
-          ? `Нашли реальные магазины в г. ${res.city}!`
-          : `Показаны доступные сети и доставки: ${res.city}`);
+        applyCityResult(res);
       } catch (err) {
         state.geoLoading = false;
         render();
         showToast(err.message || 'Не удалось найти город');
       }
     };
+
+    document.querySelectorAll('[data-pick-city]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cand = state.cityCandidates[Number(btn.dataset.pickCity)];
+        if (!cand) return;
+        state.geoLoading = true;
+        state.geoStatusText = `Загружаем магазины в г. ${cand.label}...`;
+        render();
+        try {
+          const res = await window.GeoStores.detectForCandidate(cand);
+          applyCityResult(res);
+        } catch (err) {
+          state.geoLoading = false;
+          render();
+          showToast(err.message || 'Не удалось загрузить магазины');
+        }
+      });
+    });
 
     document.getElementById('btn-city-apply')?.addEventListener('click', applyCitySearch);
     document.getElementById('city-input')?.addEventListener('keydown', e => {
