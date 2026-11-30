@@ -2798,13 +2798,31 @@
   }
 
   function downloadFile(filename, content, mime) {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     const blob = new Blob([content], { type: mime });
+
+    // На iPhone/iPad для .ics открываем напрямую через data URI (сразу предлагает Apple Календарь)
+    if (isIOS && filename.endsWith('.ics')) {
+      try {
+        const dataUrl = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(content);
+        const win = window.open(dataUrl, '_blank');
+        if (!win) location.href = dataUrl;
+        return;
+      } catch (_) {}
+    }
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => {
+      try { a.remove(); } catch (_) {}
+      URL.revokeObjectURL(url);
+    }, 5000);
   }
 
   function toggleArr(arr, val) {
