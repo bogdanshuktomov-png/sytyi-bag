@@ -204,7 +204,7 @@
     }).join('');
 
     const isLast = state.step === 9;
-    const ctaText = isLast ? 'Посчитать рацион бесплатно' : 'Далее';
+    const ctaText = isLast ? 'Просчитать рацион' : 'Далее';
 
     return `
       <div class="wizard-container">
@@ -696,32 +696,40 @@
     }
 
     if (step === 8) {
+      const matchInfo = window.RationEngine.countMatchingRecipes(p);
+      const hasAnyStop = p.allergies.length > 0 || p.dislikes.length > 0 || p.customStops.length > 0;
+      const isLowPool = matchInfo.matched < 25;
+      const ingNames = Object.values(window.INGREDIENTS_DB).map(i => i.name.split(' (')[0]);
+
       return `
-        <div class="section-caption">АЛЛЕРГИИ</div>
+        <div class="section-caption">🚫 АЛЛЕРГИИ (СТРОГО ИСКЛЮЧАЕМ)</div>
         <div class="grid-4">
           ${window.ALLERGIES_LIST.map(a => `
-            <div class="select-card ${p.allergies.includes(a.id) ? 'selected' : ''}" data-allergy="${a.id}" style="padding:11px 6px;">
-              <span class="check-dot">✓</span>
+            <div class="select-card ${p.allergies.includes(a.id) ? 'selected-danger' : ''}" data-allergy="${a.id}" style="padding:11px 6px;">
+              <span class="check-dot danger">🚫</span>
               <span class="emoji-md">${a.icon}</span>
               <div class="card-label" style="font-size:12px;">${a.label}</div>
             </div>
           `).join('')}
         </div>
 
-        <div class="section-caption">НЕ ЛЮБЛЮ</div>
+        <div class="section-caption">✕ НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
         <div class="grid-4">
           ${window.DISLIKES_LIST.map(d => `
-            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected' : ''}" data-dislike="${d.id}" style="padding:11px 6px;">
-              <span class="check-dot">✓</span>
+            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected-warn' : ''}" data-dislike="${d.id}" style="padding:11px 6px;">
+              <span class="check-dot warn">✕</span>
               <span class="emoji-md">${d.icon}</span>
               <div class="card-label" style="font-size:12px;">${d.label}</div>
             </div>
           `).join('')}
         </div>
 
-        <div class="section-caption">ЧЕГО-ТО НЕ ХВАТАЕТ?</div>
+        <div class="section-caption">СВОЙ СТОП-ПРОДУКТ</div>
         <div class="input-row">
-          <input id="custom-stop-input" class="text-input" type="text" placeholder="Напиши продукт, добавим в стоп-лист" />
+          <input id="custom-stop-input" class="text-input" type="text" list="stop-ing-list" placeholder="Начни вводить: брокколи, кабачок, творог..." />
+          <datalist id="stop-ing-list">
+            ${ingNames.map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}
+          </datalist>
           <button id="custom-stop-add" class="add-btn" aria-label="Добавить">+</button>
         </div>
         ${p.customStops.length > 0 ? `
@@ -731,6 +739,15 @@
             `).join('')}
           </div>
         ` : ''}
+
+        <div class="callout ${isLowPool ? 'warn' : 'good'}" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="tabular" style="font-size:13px;">
+            ${isLowPool
+              ? `<strong>⚠️ Осталось ${matchInfo.matched} из ${matchInfo.total} блюд</strong> — если снять пару ограничений, меню будет разнообразнее.`
+              : `<strong>✅ Под твои фильтры подходит ${matchInfo.matched} из ${matchInfo.total} блюд</strong>`}
+          </div>
+          ${hasAnyStop ? '<button type="button" id="btn-reset-stops" class="link-btn" style="font-size:12.5px;">Сбросить всё</button>' : ''}
+        </div>
       `;
     }
 
@@ -1114,6 +1131,12 @@
     document.querySelectorAll('[data-remove-stop]').forEach(btn => btn.addEventListener('click', () => {
       state.profile.customStops.splice(Number(btn.dataset.removeStop), 1); render();
     }));
+    document.getElementById('btn-reset-stops')?.addEventListener('click', () => {
+      state.profile.allergies = [];
+      state.profile.dislikes = [];
+      state.profile.customStops = [];
+      render();
+    });
 
     document.querySelectorAll('[data-appliance]').forEach(el => el.addEventListener('click', () => {
       toggleArr(state.profile.appliances, el.dataset.appliance);
@@ -2175,7 +2198,7 @@
       renderModalBody();
       try {
         const host = state.profile.country === 'rs' ? 'rs.openfoodfacts.org' : 'ru.openfoodfacts.org';
-        const url = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments`;
+        const url = `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,image_front_small_url`;
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 6500);
         const resp = await fetch(url, { signal: ctrl.signal });
@@ -2195,6 +2218,7 @@
               id: `off_${pr.code || i}`,
               name: `${pr.product_name.trim()}${brand}`,
               emoji: '🌐',
+              photo: pr.image_front_small_url || '',
               cat: 'Open Food Facts',
               unit: 'г',
               defaultQty: 50,
@@ -2272,9 +2296,12 @@
           <div class="extra-picker-list">
             ${offResults.map(item => `
               <div class="extra-picker-row">
-                <div class="extra-picker-info">
-                  <div class="extra-picker-name">${escapeHtml(item.name)}</div>
-                  <div class="extra-picker-meta tabular">на 100 г: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                  ${item.photo ? `<img class="off-thumb" src="${item.photo}" alt="" loading="lazy" />` : `<span style="font-size:20px; width:36px; text-align:center; flex-shrink:0;">🌐</span>`}
+                  <div class="extra-picker-info" style="min-width:0;">
+                    <div class="extra-picker-name">${escapeHtml(item.name)}</div>
+                    <div class="extra-picker-meta tabular">на 100 г: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+                  </div>
                 </div>
                 <div class="extra-picker-actions">
                   <input type="number" class="extra-qty-inp tabular" data-off-qty="${item.id}" min="1" max="2000" value="${item.defaultQty}" />

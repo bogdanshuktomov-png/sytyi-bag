@@ -301,6 +301,7 @@ window.RationEngine = (() => {
       }
       for (const d of (profile.dislikes || [])) {
         if (r.dislikes.includes(d)) return false;
+        if (d === 'sugar' && r.ingredients.some(i => i.id === 'honey' || i.id === 'dark_choc')) return false;
       }
 
       if (customStops.length > 0) {
@@ -326,6 +327,22 @@ window.RationEngine = (() => {
 
       return true;
     });
+  }
+
+  function countMatchingRecipes(profile) {
+    const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
+    let matched = 0;
+    for (const r of window.RECIPES_DB) {
+      if (!r.diets.includes(profile.diet)) continue;
+      if ((profile.allergies || []).some(a => r.allergens.includes(a))) continue;
+      if ((profile.dislikes || []).some(d => r.dislikes.includes(d) || (d === 'sugar' && r.ingredients.some(i => i.id === 'honey' || i.id === 'dark_choc')))) continue;
+      if (customStops.length > 0) {
+        const hay = [r.name.toLowerCase(), ...r.ingredients.map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase())].join(' ');
+        if (customStops.some(st => hay.includes(st))) continue;
+      }
+      matched++;
+    }
+    return { matched, total: window.RECIPES_DB.length };
   }
 
   function getCandidatePool(mealKey, profile) {
@@ -1350,6 +1367,7 @@ window.RationEngine = (() => {
     calcDailyTargets,
     calcRecipeBaseCost,
     getPortionFactor,
+    countMatchingRecipes,
     getCandidatePool,
     generateWeekPlan,
     swapMeal,

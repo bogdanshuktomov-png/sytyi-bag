@@ -2803,6 +2803,42 @@ img {
   border-color: #EF4444;
 }
 
+/* ===== Step 8 Danger (Allergies) & Warn (Dislikes) States + Open Food Facts Thumb ===== */
+.select-card.selected-danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.select-card.selected-danger .check-dot.danger {
+  display: inline-flex;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+}
+
+.select-card.selected-warn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.select-card.selected-warn .check-dot.warn {
+  display: inline-flex;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+}
+
+.off-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  padding: 2px;
+}
+
 @media (max-width: 600px) {
   .diary-bars {
     grid-template-columns: 1fr;
