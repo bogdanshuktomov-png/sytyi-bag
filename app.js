@@ -1350,6 +1350,18 @@
     card.addEventListener('pointercancel', onEnd);
   }
 
+  function getActiveMemberContext(plan) {
+    const baseTargets = (plan && plan.targets) || window.RationEngine.calcDailyTargets(state.profile);
+    const members = Array.isArray(baseTargets.members) && baseTargets.members.length > 1 ? baseTargets.members : null;
+    if (!members) {
+      return { hasMembers: false, mIdx: 0, member: null, relMult: 1, targetKcal: baseTargets.kcal, members: null, baseTargets };
+    }
+    const mIdx = Math.max(0, Math.min(Number(state.activeDiaryMember) || 0, members.length - 1));
+    const member = members[mIdx];
+    const relMult = Number(member.relToPrimary) || (member.kcal / Math.max(1, members[0].kcal)) || 1;
+    return { hasMembers: true, mIdx, member, relMult, targetKcal: member.kcal, members, baseTargets };
+  }
+
   // ==================== RESULTS DASHBOARD ====================
   function renderDashboard() {
     const p = state.profile;
@@ -1364,6 +1376,12 @@
     const isOver = diff < 0;
     const toBuyCount = summary.shoppingList.filter(i => !i.owned).length;
     const leftoversCount = summary.nextWeekLeftovers.length;
+    const mCtx = getActiveMemberContext(plan);
+    const kpiKcal = Math.round(summary.avgDayKcal * mCtx.relMult);
+    const kpiP = Math.round(summary.avgDayP * mCtx.relMult);
+    const kpiF = Math.round(summary.avgDayF * mCtx.relMult);
+    const kpiC = Math.round(summary.avgDayC * mCtx.relMult);
+    const memberTag = mCtx.hasMembers ? ` · ${mCtx.member.gender === 'female' ? '👩' : '👨'} ${escapeHtml(mCtx.member.name)}` : '';
 
     const isStoreFocus = state.activeTab === 'shopping' && Boolean(state.storeMode);
 
@@ -1433,13 +1451,13 @@
         ` : (state.activeTab === 'menu' || state.activeTab === 'diary' || state.activeTab === 'analytics') ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
-              <div class="kpi-label">Среднее КБЖУ / день</div>
-              <div class="kpi-value">${summary.avgDayKcal} ккал</div>
-              <div class="kpi-sub">Цель: ${plan.targets.kcal} ккал</div>
+              <div class="kpi-label">Среднее КБЖУ / день${memberTag}</div>
+              <div class="kpi-value">${kpiKcal} ккал</div>
+              <div class="kpi-sub">Цель: ${mCtx.targetKcal} ккал</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Баланс Б / Ж / У</div>
-              <div class="kpi-value" style="font-size:18px;">${summary.avgDayP} / ${summary.avgDayF} / ${summary.avgDayC} г</div>
+              <div class="kpi-value" style="font-size:18px;">${kpiP} / ${kpiF} / ${kpiC} г</div>
               <div class="kpi-sub">в среднем за день</div>
             </div>
           </div>
@@ -1465,7 +1483,10 @@
     const storeFactor = window.RationEngine.getStorePriceFactor(summary.store);
     const carryKeys = new Set(Object.keys(state.profile.carryoverStock || {}).filter(k => state.profile.carryoverStock[k] > 0));
     const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
-    const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
+    const mCtx = getActiveMemberContext(plan);
+    const relMult = mCtx.relMult;
+    const dKey = mCtx.mIdx > 0 ? `${dayIdx}_m${mCtx.mIdx}` : String(dayIdx);
+    const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
     const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
 
     const swipeDirCls = state.daySlideDir === 'left'
@@ -1477,16 +1498,18 @@
         ${plan.days.map((d, idx) => `
           <button class="day-pill ${idx === dayIdx ? 'active' : ''}" data-day="${idx}">
             <div class="day-pill-name">${d.dayShort}</div>
-            <div class="day-pill-meta tabular">${summary.daySummaries[idx].dKcal} ккал</div>
+            <div class="day-pill-meta tabular">${Math.round(summary.daySummaries[idx].dKcal * relMult)} ккал</div>
           </button>
         `).join('')}
       </div>
 
-      ${targets.members && targets.members.length > 1 ? `
+      ${mCtx.hasMembers ? `
         <div class="family-shares-bar tabular">
-          <span style="font-weight:800; color:var(--ink);">👥 Меню на ${targets.members.length} чел. (${targets.familyTotal.kcal} ккал/день):</span>
-          ${targets.members.map(m => `
-            <span class="family-share-chip">${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)}: ${m.kcal} ккал (${m.sharePct}%)</span>
+          <span style="font-weight:800; color:var(--ink); width:100%; font-size:12.5px;">👥 Меню на ${mCtx.members.length} чел. (${targets.familyTotal.kcal} ккал/день) — нажми для переключения:</span>
+          ${mCtx.members.map((m, idx) => `
+            <button type="button" class="family-share-chip ${idx === mCtx.mIdx ? 'active' : ''}" data-select-member="${idx}">
+              ${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)}: ${m.kcal} ккал (${m.sharePct}%)
+            </button>
           `).join('')}
         </div>
       ` : ''}
@@ -1497,7 +1520,7 @@
           <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
-          План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
+          План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}: ${Math.round(daySum.dKcal * relMult)} ккал · Б ${Math.round(daySum.dP * relMult)} / Ж ${Math.round(daySum.dF * relMult)} / У ${Math.round(daySum.dC * relMult)} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
         </div>
 
         <div class="meals-grid">
@@ -1516,17 +1539,19 @@
           const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
           if (!rawR) return '';
           const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
-          const scale = entry.calScale || 1;
+          const scale = (entry.calScale || 1) * relMult;
           const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
           const effPortion = (entry.portionFactor || 1) + extraGuests;
           const kcal = Math.round(r.kcal * scale);
           const p = Math.round(r.p * scale);
           const f = Math.round(r.f * scale);
           const c = Math.round(r.c * scale);
-          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * effPortion * scale);
+          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * effPortion * (entry.calScale || 1));
           const portionLabel = extraGuests > 0
             ? `👥 +${extraGuests} гост.`
-            : (entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция');
+            : (mCtx.hasMembers
+              ? (Math.abs(relMult - 1) < 0.08 ? `1 порция (${mCtx.member.sharePct}%)` : `порция ×${relMult.toFixed(1)} (${mCtx.member.sharePct}%)`)
+              : (entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция'));
           const sharedHint = summary.sharedBaseMap?.[`${day.dayIndex}_${mealKey}`] || null;
           const usesFridge = (state.profile.fridgeIds || []).some(fid => r.ingredients.some(i => i.id === fid));
           const usesCarry = r.ingredients.some(i => carryKeys.has(i.id));
@@ -2487,6 +2512,15 @@
       });
     });
 
+    document.querySelectorAll('[data-select-member]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeDiaryMember = Number(btn.dataset.selectMember) || 0;
+        state.daySlideDir = null;
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-day]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextDay = Number(btn.dataset.day);
@@ -3322,10 +3356,11 @@
     if (!rawR || !entry) return;
 
     const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
+    const mCtx = getActiveMemberContext(state.plan);
     const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
     const effPortion = (entry.portionFactor || 1) + extraGuests;
     const totalMult = effPortion * (entry.calScale || 1);
-    const scale = entry.calScale || 1;
+    const scale = (entry.calScale || 1) * mCtx.relMult;
     const soupShelf = window.RationEngine.getSoupShelfLife(r);
     const potDays = entry.isSoupPotCookDay ? (entry.soupPotDays || 2) : 1;
     const cookMult = totalMult * potDays;
@@ -3340,8 +3375,9 @@
     document.getElementById('modal-hero-img').src = window.Visuals.getRecipePhoto(r);
     document.getElementById('modal-hero-img').alt = r.name;
     document.getElementById('modal-hero-title').textContent = r.name;
+    const portionTitle = mCtx.hasMembers ? mCtx.member.name : '1 порц.';
     document.getElementById('modal-hero-subtitle').textContent =
-      `${entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time} мин`} · 1 порц.: ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)})${potDays > 1 ? ` · кастрюля на ${potDays} дня ≈ ${window.RationEngine.formatRub(potCost)}` : `${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈ ${window.RationEngine.formatRub(cost)}`}`;
+      `${entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time} мин`} · ${portionTitle}: ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)})${potDays > 1 ? ` · кастрюля на ${potDays} дня ≈ ${window.RationEngine.formatRub(potCost)}` : `${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈ ${window.RationEngine.formatRub(cost)}`}`;
 
     const fmtDelta = (val, label) => {
       if (!val) return '';
