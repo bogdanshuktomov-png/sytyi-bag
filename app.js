@@ -2,15 +2,9 @@
   const STORAGE_KEY = 'sytyi_plan_state_v3';
 
   const STEP_META = [
-    { name: 'Магазин', title: 'Где покупаешь продукты?', sub: 'Подстроим цены, фасовки и акции недели под полки твоего магазина.' },
-    { name: 'Кто ест', title: 'Кто будет питаться?', sub: 'Посчитаем точный размер порций и объём закупки.' },
-    { name: 'Приёмы пищи', title: 'Сколько приёмов пищи в день?', sub: 'Отметь, что готовишь себе, а что — на всю семью.' },
-    { name: 'Бюджет и срок', title: 'Период закупки и бюджет', sub: 'Выбери, на сколько дней закупаешься — посчитаем упаковки и бюджет точно под этот срок.' },
-    { name: 'Параметры и цель', title: 'Для точного расчёта КБЖУ', sub: 'Считаем дневную норму по формуле Миффлина — Сан-Жеора.' },
-    { name: 'Тип питания', title: 'Какой у тебя тип питания?', sub: 'Отфильтруем блюда, которые точно тебе подходят.' },
-    { name: 'Вкусы', title: 'Что тебе нравится?', sub: '1 тап — ❤️ чаще в меню · 2 тапа — 👎 реже · не трогай — обычно.' },
-    { name: 'Аллергии', title: 'Аллергии и стоп-лист', sub: 'Отметь всё, что не должно попасть в меню, или впиши своё.' },
-    { name: 'Кухня', title: 'Что есть на кухне?', sub: 'Рецепты подберём только под твою технику и ритм.' },
+    { name: 'Магазин и бюджет', title: 'Где, на кого и какой бюджет?', sub: 'Подстроим цены, упаковки и размер порций под твой магазин и семью.' },
+    { name: 'Цель и КБЖУ', title: 'Твоя цель и режим питания', sub: 'Рассчитаем точную норму КБЖУ и приёмы пищи на каждый день.' },
+    { name: 'Вкусы и фильтры', title: 'Что ты любишь есть?', sub: 'Отметь направления — а аллергии и технику при желании раскрой ниже.' },
   ];
 
   const POPULAR_FRIDGE_IDS = [
@@ -34,6 +28,7 @@
     cityCandidates: [],
     activeMemberIdx: 0,
     activeDiaryMember: 0,
+    advFiltersOpen: false,
     location: {
       city: '',
       source: '',
@@ -216,16 +211,19 @@
     }
   }
 
-  // ==================== WIZARD ====================
+  // ==================== WIZARD (3 БЫСТРЫХ ШАГА — ВАРИАНТ 1) ====================
   function renderWizard() {
+    const totalSteps = STEP_META.length;
+    if (state.step > totalSteps) state.step = totalSteps;
+    if (state.step < 1) state.step = 1;
     const meta = STEP_META[state.step - 1];
-    const segs = Array.from({ length: 9 }, (_, i) => {
+    const segs = Array.from({ length: totalSteps }, (_, i) => {
       const idx = i + 1;
       const cls = idx < state.step ? 'done' : idx === state.step ? 'active' : '';
       return `<div class="progress-seg ${cls}"></div>`;
     }).join('');
 
-    const isLast = state.step === 9;
+    const isLast = state.step === totalSteps;
     const ctaText = isLast ? 'Просчитать рацион' : 'Далее';
 
     return `
@@ -242,7 +240,7 @@
         <div class="progress-segments">${segs}</div>
         <div class="step-meta">
           <span>${meta.name}</span>
-          <span class="tabular">Шаг ${state.step} из 9</span>
+          <span class="tabular">Шаг ${state.step} из ${totalSteps}</span>
         </div>
 
         <h1 class="step-title">${meta.title}</h1>
@@ -260,6 +258,48 @@
   }
 
   function renderStepBody(step) {
+    const p = state.profile;
+    if (step === 1) {
+      return `
+        ${renderLegacyBlock(1)}
+        <div class="step-section-divider">👥 Кто будет питаться</div>
+        ${renderLegacyBlock(2)}
+        <div class="step-section-divider">💰 Период закупки и бюджет</div>
+        ${renderLegacyBlock(4)}
+      `;
+    }
+    if (step === 2) {
+      return `
+        ${renderLegacyBlock(5)}
+        <div class="step-section-divider">🍽️ Приёмы пищи в день</div>
+        ${renderLegacyBlock(3)}
+      `;
+    }
+    if (step === 3) {
+      const matchInfo = window.RationEngine.countMatchingRecipes(p);
+      const stopsCount = (p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0);
+      return `
+        <div class="section-caption" style="margin-top:0;">ТИП ПИТАНИЯ</div>
+        ${renderLegacyBlock(6)}
+        <div class="step-section-divider">❤️ Вкусовая карта</div>
+        ${renderLegacyBlock(7)}
+        <details id="adv-filters-details" class="adv-filters-box" ${state.advFiltersOpen ? 'open' : ''}>
+          <summary>
+            <span>⚙️ Аллергии, стоп-лист и кухня ${stopsCount > 0 ? `<span class="carry-pill">${stopsCount}</span>` : ''}</span>
+            <span class="adv-filters-meta tabular">${matchInfo.matched}/${matchInfo.total} блюд</span>
+          </summary>
+          <div class="adv-filters-body">
+            ${renderLegacyBlock(8)}
+            <div class="step-section-divider">🍳 Техника и время готовки</div>
+            ${renderLegacyBlock(9)}
+          </div>
+        </details>
+      `;
+    }
+    return '';
+  }
+
+  function renderLegacyBlock(step) {
     const p = state.profile;
 
     if (step === 1) {
@@ -817,7 +857,8 @@
       if (state.plan) { state.view = 'dashboard'; render(); }
     });
     document.getElementById('btn-next')?.addEventListener('click', () => {
-      if (state.step < 9) {
+      haptic('light');
+      if (state.step < STEP_META.length) {
         state.step++;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -835,6 +876,11 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
         showToast('Рацион, чек по упаковкам и остатки на следующую неделю готовы.');
       }
+    });
+
+    document.getElementById('adv-filters-details')?.addEventListener('toggle', e => {
+      state.advFiltersOpen = Boolean(e.target.open);
+      saveState();
     });
 
     document.querySelectorAll('[data-country]').forEach(btn => {
