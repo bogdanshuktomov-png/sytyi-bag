@@ -44,14 +44,19 @@ window.STORES_DATA = [
 
   // ===== США =====
   { id: 'walmart_us', country: 'us', name: 'Walmart', short: 'W', color: '#0071DC', bg: '#E6F1FC', multiplier: 0.95, tier: 'Гипермаркет', delivery: true },
-  { id: 'aldi_us', country: 'us', name: 'ALDI', short: 'AL', color: '#004B93', bg: '#E6EEF7', multiplier: 0.82, tier: 'Дискаунтер', delivery: false },
-  { id: 'traderjoes_us', country: 'us', name: "Trader Joe's", short: 'TJ', color: '#BA1F33', bg: '#FCEBEF', multiplier: 0.98, tier: 'Здоровые продукты', delivery: false },
+  { id: 'winco_us', country: 'us', name: 'WinCo Foods', short: 'WC', color: '#006838', bg: '#E6F4EC', multiplier: 0.81, tier: 'Склад-дискаунтер', delivery: false },
+  { id: 'groceryoutlet_us', country: 'us', name: 'Grocery Outlet', short: 'GO', color: '#E31837', bg: '#FCEAEB', multiplier: 0.78, tier: 'Дискаунтер', delivery: false },
   { id: 'costco_us', country: 'us', name: 'Costco', short: 'CS', color: '#E31837', bg: '#FCEAEB', multiplier: 0.86, tier: 'Мелкий опт / клуб', delivery: true },
-  { id: 'target_us', country: 'us', name: 'Target', short: 'TG', color: '#CC0000', bg: '#FDECEC', multiplier: 1.04, tier: 'Супермаркет', delivery: true },
-  { id: 'kroger_us', country: 'us', name: 'Kroger', short: 'KR', color: '#0056A3', bg: '#E7F0FA', multiplier: 1.02, tier: 'Супермаркет', delivery: true },
-  { id: 'publix_us', country: 'us', name: 'Publix', short: 'PB', color: '#3F8E33', bg: '#EAF6E8', multiplier: 1.12, tier: 'Супермаркет', delivery: true },
+  { id: 'traderjoes_us', country: 'us', name: "Trader Joe's", short: 'TJ', color: '#BA1F33', bg: '#FCEBEF', multiplier: 0.98, tier: 'Здоровые продукты', delivery: false },
   { id: 'safeway_us', country: 'us', name: 'Safeway', short: 'SW', color: '#E31837', bg: '#FCEAEB', multiplier: 1.09, tier: 'Супермаркет', delivery: true },
+  { id: 'raleys_us', country: 'us', name: "Raley's / Bel Air", short: 'RB', color: '#D32F2F', bg: '#FDECEC', multiplier: 1.10, tier: 'Супермаркет (CA)', delivery: true },
+  { id: 'target_us', country: 'us', name: 'Target', short: 'TG', color: '#CC0000', bg: '#FDECEC', multiplier: 1.04, tier: 'Супермаркет', delivery: true },
+  { id: 'sprouts_us', country: 'us', name: 'Sprouts', short: 'SP', color: '#2E7D32', bg: '#EAF6EC', multiplier: 1.16, tier: 'Фермерский / ЗОЖ', delivery: true },
+  { id: 'nugget_us', country: 'us', name: 'Nugget Markets', short: 'NM', color: '#1B5E20', bg: '#E8F4E9', multiplier: 1.28, tier: 'Премиум (Sacramento)', delivery: false },
   { id: 'wholefoods_us', country: 'us', name: 'Whole Foods', short: 'WF', color: '#00674B', bg: '#E6F4EF', multiplier: 1.38, tier: 'Органик / премиум', delivery: true },
+  { id: 'aldi_us', country: 'us', name: 'ALDI', short: 'AL', color: '#004B93', bg: '#E6EEF7', multiplier: 0.82, tier: 'Дискаунтер', delivery: false },
+  { id: 'kroger_us', country: 'us', name: 'Kroger / Food 4 Less', short: 'KR', color: '#0056A3', bg: '#E7F0FA', multiplier: 1.02, tier: 'Супермаркет', delivery: true },
+  { id: 'publix_us', country: 'us', name: 'Publix', short: 'PB', color: '#3F8E33', bg: '#EAF6E8', multiplier: 1.12, tier: 'Супермаркет', delivery: true },
   { id: 'amazonfresh_us', country: 'us', name: 'Amazon Fresh', short: 'AF', color: '#232F3E', bg: '#EEF0F3', multiplier: 1.15, tier: 'Экспресс-доставка', delivery: true },
 ];
 

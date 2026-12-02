@@ -1301,43 +1301,47 @@
     const toBuyCount = summary.shoppingList.filter(i => !i.owned).length;
     const leftoversCount = summary.nextWeekLeftovers.length;
 
+    const isStoreFocus = state.activeTab === 'shopping' && Boolean(state.storeMode);
+
     return `
       <div class="dashboard-container">
-        ${state.isSharedView ? `
+        ${state.isSharedView && !isStoreFocus ? `
           <div class="share-banner">
             <div><strong>Открыта совместная корзина семьи</strong> — вычёркивай купленное и делись обновлённой ссылкой.</div>
             <button id="btn-dismiss-shared" class="btn-secondary" style="padding:6px 10px; font-size:12px;">Скрыть</button>
           </div>
         ` : ''}
 
-        <div class="dash-hero">
-          <img class="dash-hero-bg" src="brand_banner.jpg" alt="" />
-          <div class="dash-hero-content">
-            <div>
-              <div class="brand-mark">
-                <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" />
-                <span>Сытый Бэг</span>
-                <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
-              </div>
-              <div style="font-size:13px; color:rgba(255,255,255,0.88); margin-top:4px;">
-                ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''} ·
-                ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
-                Бюджет: ${window.RationEngine.formatRub(budget)}
+        ${!isStoreFocus ? `
+          <div class="dash-hero">
+            <img class="dash-hero-bg" src="brand_banner.jpg" alt="" />
+            <div class="dash-hero-content">
+              <div>
+                <div class="brand-mark">
+                  <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" />
+                  <span>Сытый Бэг</span>
+                  <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
+                </div>
+                <div style="font-size:13px; color:rgba(255,255,255,0.88); margin-top:4px;">
+                  ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''} ·
+                  ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
+                  Бюджет: ${window.RationEngine.formatRub(budget)}
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="tab-bar tab-bar-6">
-          <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><span>📅</span><span>Меню</span></button>
-          <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><span>🔥</span><span>Дневник</span></button>
-          <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap">🛒${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
-          <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><span>🧊</span><span>Остатки</span></button>
-          <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><span>📊</span><span>Итоги</span></button>
-          <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><span>⚙️</span><span>Настроить</span></button>
-        </div>
+          <div class="tab-bar tab-bar-6">
+            <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><span>📅</span><span>Меню</span></button>
+            <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><span>🔥</span><span>Дневник</span></button>
+            <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap">🛒${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
+            <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><span>🧊</span><span>Остатки</span></button>
+            <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><span>📊</span><span>Итоги</span></button>
+            <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><span>⚙️</span><span>Настроить</span></button>
+          </div>
+        ` : ''}
 
-        ${state.activeTab === 'shopping' ? `
+        ${state.activeTab === 'shopping' && !isStoreFocus ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
               <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
@@ -1734,7 +1738,7 @@
             <div>
               <div style="font-weight:800; font-size:15px;">🛍️ В магазине · ${summary.store.name}</div>
               <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
-                Куплено <strong>${boughtCount} из ${totalCount}</strong> · осталось ≈ <strong>${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</strong>
+                Куплено <strong>${boughtCount} из ${totalCount}</strong> · весь закуп ≈ <strong>${window.RationEngine.formatRub(summary.totalCost)}</strong>
               </div>
             </div>
             <button type="button" id="btn-toggle-store-mode" class="btn-secondary" style="padding:7px 12px; font-size:12.5px;">Выйти</button>

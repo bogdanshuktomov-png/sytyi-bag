@@ -37,13 +37,18 @@ window.GeoStores = (() => {
     glovo_rs: ['glovo'],
     // США
     walmart_us: ['walmart'],
+    winco_us: ['winco'],
+    groceryoutlet_us: ['grocery outlet'],
     aldi_us: ['aldi'],
     traderjoes_us: ['trader joe'],
     costco_us: ['costco'],
     target_us: ['target'],
-    kroger_us: ['kroger', 'ralphs', 'fred meyer', 'king soopers'],
+    kroger_us: ['kroger', 'ralphs', 'fred meyer', 'king soopers', 'food 4 less'],
     publix_us: ['publix'],
     safeway_us: ['safeway', 'albertsons', 'vons'],
+    raleys_us: ["raley's", 'raleys', 'bel air', 'nob hill'],
+    sprouts_us: ['sprouts'],
+    nugget_us: ['nugget market'],
     wholefoods_us: ['whole foods'],
     amazonfresh_us: ['amazon fresh'],
   };
@@ -189,9 +194,9 @@ window.GeoStores = (() => {
 
   // Оценка доступности сетей по названию города, региону и стране (ru | rs)
   const US_CITIES = [
-    'New York', 'Los Angeles', 'Chicago', 'Miami', 'Austin', 'Seattle',
+    'Sacramento', 'New York', 'Los Angeles', 'Chicago', 'Miami', 'Austin', 'Seattle',
     'San Francisco', 'Boston', 'Denver', 'Dallas', 'Houston', 'Atlanta',
-    'San Diego', 'Philadelphia', 'Phoenix', 'Las Vegas', 'Portland', 'Washington', 'Orlando', 'Brooklyn'
+    'San Diego', 'Philadelphia', 'Phoenix', 'Las Vegas', 'Portland', 'Washington', 'Orlando', 'Brooklyn', 'Roseville', 'Davis'
   ];
 
   function getAvailabilityByCity(cityName, regionName = '', country = 'ru') {
@@ -200,11 +205,16 @@ window.GeoStores = (() => {
     const result = {};
 
     const isUS = country === 'us' ||
-      reg.includes('united states') || reg.includes('сша') ||
+      reg.includes('united states') || reg.includes('сша') || reg.includes('california') || reg.includes('калифорни') ||
+      norm.includes('sacramento') || norm.includes('сакраменто') ||
       US_CITIES.some(c => normalizeCity(c) === norm);
 
     if (isUS) {
-      ['walmart_us', 'aldi_us', 'traderjoes_us', 'costco_us', 'target_us', 'kroger_us', 'publix_us', 'safeway_us', 'wholefoods_us', 'amazonfresh_us'].forEach(id => {
+      const isSacOrNorCal = norm.includes('sacramento') || norm.includes('сакраменто') || norm.includes('roseville') || norm.includes('davis') || norm.includes('san francisco') || reg.includes('california') || reg.includes('калифорни');
+      const ids = isSacOrNorCal
+        ? ['winco_us', 'groceryoutlet_us', 'walmart_us', 'costco_us', 'traderjoes_us', 'safeway_us', 'raleys_us', 'target_us', 'sprouts_us', 'nugget_us', 'kroger_us', 'wholefoods_us', 'amazonfresh_us']
+        : ['walmart_us', 'aldi_us', 'traderjoes_us', 'costco_us', 'target_us', 'kroger_us', 'publix_us', 'safeway_us', 'sprouts_us', 'wholefoods_us', 'amazonfresh_us'];
+      ids.forEach(id => {
         result[id] = { available: true, reason: id === 'amazonfresh_us' ? 'доставка 1–2 ч' : 'в городе', distance: null };
       });
       return result;
