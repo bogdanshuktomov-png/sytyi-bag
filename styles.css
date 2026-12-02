@@ -2206,6 +2206,80 @@ img {
 }
 
 /* ===== Интерактивный тур со сносками ===== */
+/* ===== Mobile-First UX Polish (Cart, Modals, Tour, KBP) ===== */
+.promo-toggle-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+}
+
+.promo-toggle-bar > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.promo-toggle-bar .switch {
+  flex-shrink: 0;
+}
+
+.shop-item-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.shop-item-left > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-sheet {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-body {
+  overflow-y: visible !important;
+  padding-top: 14px !important;
+}
+
+.modal-tabs-4 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.modal-tabs-4 .pill-btn {
+  padding: 8px 3px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+input::placeholder,
+textarea::placeholder {
+  font-weight: 400 !important;
+  color: var(--ink-muted);
+  opacity: 0.65;
+}
+
+.family-shares-compact {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  padding: 8px !important;
+}
+
+.family-shares-compact .family-share-chip {
+  justify-content: center;
+  text-align: center;
+  padding: 8px 6px;
+  font-size: 12px;
+}
+
 .tour-layer {
   position: fixed;
   inset: 0;
@@ -3558,6 +3632,80 @@ img {
 }
 
 /* ===== Интерактивный тур со сносками ===== */
+/* ===== Mobile-First UX Polish (Cart, Modals, Tour, KBP) ===== */
+.promo-toggle-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+}
+
+.promo-toggle-bar > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.promo-toggle-bar .switch {
+  flex-shrink: 0;
+}
+
+.shop-item-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.shop-item-left > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-sheet {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-body {
+  overflow-y: visible !important;
+  padding-top: 14px !important;
+}
+
+.modal-tabs-4 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.modal-tabs-4 .pill-btn {
+  padding: 8px 3px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+input::placeholder,
+textarea::placeholder {
+  font-weight: 400 !important;
+  color: var(--ink-muted);
+  opacity: 0.65;
+}
+
+.family-shares-compact {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  padding: 8px !important;
+}
+
+.family-shares-compact .family-share-chip {
+  justify-content: center;
+  text-align: center;
+  padding: 8px 6px;
+  font-size: 12px;
+}
+
 .tour-layer {
   position: fixed;
   inset: 0;

@@ -355,14 +355,6 @@
         : (country === 'rs' ? window.GeoStores.SERBIAN_CITIES : window.GeoStores.POPULAR_CITIES);
 
       return `
-        <div class="wizard-hero-strip">
-          <img src="lunch_fish.jpg" alt="Рацион на неделю" />
-          <div class="wizard-hero-overlay">
-            <div style="font-size:12px; font-weight:700; opacity:0.88;">Без подписок и скрытых оплат</div>
-            <div style="font-size:17px; font-weight:700; letter-spacing:-0.02em;">Подбор меню на нужный период и чек по реальным упаковкам</div>
-          </div>
-        </div>
-
         <div class="country-select-row">
           <label for="country-select" class="country-select-label">Страна</label>
           <div class="country-select-wrap country-flag-only">
@@ -922,17 +914,17 @@
 
   function bindWizardEvents() {
     document.getElementById('btn-back')?.addEventListener('click', () => {
-      if (state.step > 1) { state.step--; render(); }
+      if (state.step > 1) { state.step--; render(); window.scrollTo(0, 0); }
     });
     document.getElementById('btn-jump-plan')?.addEventListener('click', () => {
-      if (state.plan) { state.view = 'dashboard'; render(); }
+      if (state.plan) { state.view = 'dashboard'; render(); window.scrollTo(0, 0); }
     });
     document.getElementById('btn-next')?.addEventListener('click', () => {
       haptic('light');
       if (state.step < STEP_META.length) {
         state.step++;
         render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo(0, 0);
       } else {
         state.weekNumber = 1;
         state.profile.carryoverStock = {};
@@ -1436,7 +1428,7 @@
                   <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
                 </div>
                 <div style="font-size:13px; color:rgba(255,255,255,0.88); margin-top:4px;">
-                  ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''} ·
+                  ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city.split(',')[0].trim())})` : ''} ·
                   ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
                   Бюджет: ${window.RationEngine.formatRub(budget)}
                 </div>
@@ -1535,11 +1527,10 @@
       </div>
 
       ${mCtx.hasMembers ? `
-        <div class="family-shares-bar tabular">
-          <span style="font-weight:800; color:var(--ink); width:100%; font-size:12.5px;">👥 Меню на ${mCtx.members.length} чел. (${targets.familyTotal.kcal} ккал/день) — нажми для переключения:</span>
+        <div class="family-shares-bar family-shares-compact tabular">
           ${mCtx.members.map((m, idx) => `
             <button type="button" class="family-share-chip ${idx === mCtx.mIdx ? 'active' : ''}" data-select-member="${idx}">
-              ${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)}: ${m.kcal} ккал (${m.sharePct}%)
+              ${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)} · ${m.kcal} ккал (${m.sharePct}%)
             </button>
           `).join('')}
         </div>
@@ -1952,13 +1943,14 @@
       : POPULAR_FRIDGE_IDS;
 
     return `
-      <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-        <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:auto; min-height:40px; padding:9px 16px; font-size:13.5px;">
-          🛍️ Режим «Я в магазине»
+      <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+        <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">
+          🛍️ Я в магазине
         </button>
-        <div style="font-size:12.5px; color:var(--ink-muted); font-weight:700;" class="tabular">
-          В тележке: ${boughtCount} / ${totalCount}
-        </div>
+        <button id="btn-share-family" class="btn-secondary" style="min-height:38px; padding:7px 11px; font-size:12.5px;">🔗 Поделиться</button>
+        <button id="btn-copy-tg" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">📋 TG</button>
+        <button id="btn-download-txt" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">⬇️ .txt</button>
+        <button id="btn-mark-pantry" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">🧂 Специи дома</button>
       </div>
 
       <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
@@ -2030,16 +2022,8 @@
         </div>
       ` : ''}
 
-      <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <div style="font-size:13.5px; color:var(--ink-muted);">
-          Считаем <strong>целыми упаковками и банками</strong>, как на кассе. Нажми на товар, если он уже есть дома.
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="btn-mark-pantry" class="btn-secondary">🧂 Масло и специи уже дома</button>
-          <button id="btn-share-family" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">🔗 Поделиться</button>
-          <button id="btn-copy-tg" class="btn-secondary">📋 В Telegram</button>
-          <button id="btn-download-txt" class="btn-secondary">⬇️ .txt</button>
-        </div>
+      <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px;">
+        Считаем <strong>целыми упаковками</strong>, как на кассе. Нажми на товар, если он уже дома.
       </div>
 
       ${Object.entries(grouped).map(([cat, items]) => `
@@ -2127,9 +2111,9 @@
           <div class="leftover-table tabular">
             ${leftovers.slice(0, 14).map(item => `
               <div class="leftover-row">
-                <div>
+                <div style="min-width:0;">
                   <strong>${item.name}</strong>
-                  <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">${item.cat}</span>
+                  <div style="font-size:12px; color:var(--ink-muted); margin-top:1px;">${item.cat}</div>
                 </div>
                 <div style="text-align:right; white-space:nowrap;">
                   <strong>${window.RationEngine.formatQty(item.qty, item.unit)}</strong>
@@ -3016,16 +3000,21 @@
       return;
     }
 
+    document.getElementById('toast')?.classList.add('hidden');
     const isStickyNav = Boolean(target.closest('.tab-bar-6'));
-    const initRect = target.getBoundingClientRect();
-    if (!isStickyNav && (initRect.top < 85 || initRect.bottom > window.innerHeight - 170)) {
-      target.scrollIntoView({ behavior: 'auto', block: 'center' });
+    if (stepIdx === 0) {
+      window.scrollTo(0, 0);
+    } else {
+      const initRect = target.getBoundingClientRect();
+      if (!isStickyNav && (initRect.top < 85 || initRect.bottom > window.innerHeight - 170)) {
+        target.scrollIntoView({ behavior: 'auto', block: 'center' });
+      }
     }
 
     const renderOverlay = () => {
       document.getElementById('tour-layer')?.remove();
       const rect = target.getBoundingClientRect();
-      const pad = 5;
+      const pad = 4;
       const top = Math.max(4, Math.round(rect.top - pad));
       const left = Math.max(4, Math.round(rect.left - pad));
       const width = Math.min(window.innerWidth - 8, Math.round(rect.width + pad * 2));
@@ -3068,7 +3057,7 @@
       });
     };
 
-    requestAnimationFrame(() => requestAnimationFrame(renderOverlay));
+    setTimeout(() => requestAnimationFrame(renderOverlay), 110);
   }
 
   // ===== Модалка «Хочу конкретное блюдо» (выбор из выпадающего списка нашей базы 278 блюд) =====
@@ -3343,7 +3332,7 @@
         { id: 'Бакалея и крупы', label: '🌾 Крупы' },
         { id: 'Молочка и яйца', label: '🥛 Молочка' },
         { id: 'Овощи и фрукты', label: '🥦 Овощи' },
-        { id: 'Масла и соусы', label: '🫒 Соусы' },
+        { id: 'Масла и соусы', label: '🧂 Соусы' },
       ];
       const crCatalogMatches = (crQ.length >= 1
         ? catalog.filter(i => i.name.toLowerCase().includes(crQ))
@@ -3359,11 +3348,11 @@
       };
 
       document.getElementById('modal-body').innerHTML = `
-        <div class="pill-group" style="margin-bottom:12px; gap:4px;">
-          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">🔍 База</button>
-          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">🌐 Онлайн</button>
-          <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">🍳 Рецепт</button>
-          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">➕ Продукт</button>
+        <div class="pill-group modal-tabs-4" style="margin-bottom:12px; gap:4px;">
+          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">🔍 База</button>
+          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">🌐 Онлайн</button>
+          <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe">🍳 Рецепт</button>
+          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">➕ Своё</button>
         </div>
 
         ${mode === 'search' ? `
