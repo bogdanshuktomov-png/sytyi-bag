@@ -853,8 +853,8 @@
         <div class="panel" style="margin-top:14px;">
           <div class="toggle-row">
             <div>
-              <div style="font-weight:800; font-size:14.5px;">Готовка на 2 дня (Batch Cooking)</div>
-              <div style="font-size:12.5px; color:var(--ink-muted);">Готовим обед/ужин сразу на 2 дня — экономит до 3 часов в неделю</div>
+              <div style="font-weight:800; font-size:14.5px;">Готовка на 2 дня</div>
+              <div style="font-size:12.5px; color:var(--ink-muted);">Обед и ужин сразу на 2 дня — экономит до 3 часов в неделю</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="batch-toggle" ${p.batchCooking ? 'checked' : ''} />
@@ -1415,7 +1415,10 @@
       <div id="menu-swipe-area" class="menu-swipe-area">
         <div class="menu-day-header-row">
           <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
-          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button id="btn-lazy-day" class="btn-lazy-pill" type="button" title="Заменить ужин на быстрый вариант до 12 мин">⚡ Устал (10 мин)</button>
+            <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 13px; font-size:13px;">✨ Хочу блюдо</button>
+          </div>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
           План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
@@ -1423,16 +1426,32 @@
 
         <div class="meals-grid">
         ${Object.entries(day.meals).map(([mealKey, entry]) => {
+          if (entry.skipped) {
+            return `
+              <div class="meal-skipped-row">
+                <div>
+                  <strong>🥂 ${window.RationEngine.MEAL_LABELS[mealKey]}: ем не дома</strong>
+                  <div style="font-size:12px; color:var(--ink-muted);">Продукты вычтены из корзины</div>
+                </div>
+                <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:12.5px;" data-unskip-meal="${mealKey}" data-day-idx="${day.dayIndex}">Вернуть</button>
+              </div>
+            `;
+          }
           const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
           if (!rawR) return '';
           const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
           const scale = entry.calScale || 1;
+          const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
+          const effPortion = (entry.portionFactor || 1) + extraGuests;
           const kcal = Math.round(r.kcal * scale);
           const p = Math.round(r.p * scale);
           const f = Math.round(r.f * scale);
           const c = Math.round(r.c * scale);
-          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * entry.portionFactor * scale);
-          const portionLabel = entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция';
+          const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * effPortion * scale);
+          const portionLabel = extraGuests > 0
+            ? `👥 +${extraGuests} гост.`
+            : (entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция');
+          const sharedHint = summary.sharedBaseMap?.[`${day.dayIndex}_${mealKey}`] || null;
           const usesFridge = (state.profile.fridgeIds || []).some(fid => r.ingredients.some(i => i.id === fid));
           const usesCarry = r.ingredients.some(i => carryKeys.has(i.id));
           const photo = window.Visuals.getRecipePhoto(r);
@@ -1472,6 +1491,13 @@
                     <span>Б ${p} / Ж ${f} / У ${c}</span>
                     <span>${portionLabel}</span>
                   </div>
+                  ${sharedHint ? `
+                    <div class="shared-base-hint">
+                      ${sharedHint.type === 'cook'
+                        ? `🔄 Заготовь ${sharedHint.baseName} с запасом — пригодится в ${sharedHint.partnerDay}`
+                        : `⚡ Быстрее: ${sharedHint.baseName} уже с ${sharedHint.partnerDay}`}
+                    </div>
+                  ` : ''}
                 </div>
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
@@ -1680,8 +1706,106 @@
   }
 
   function renderShoppingTab(summary) {
+    const allItems = summary.shoppingList || [];
+    const totalCount = allItems.length;
+    const boughtCount = allItems.filter(i => i.owned).length;
+    const pct = totalCount > 0 ? Math.round((boughtCount / totalCount) * 100) : 0;
+
+    // 🛍️ РЕЖИМ «Я В МАГАЗИНЕ» — чистый крупный чек-лист для одной руки
+    if (state.storeMode) {
+      const toBuyGrouped = {};
+      const boughtItems = [];
+      allItems.forEach(item => {
+        if (item.owned) {
+          boughtItems.push(item);
+        } else {
+          if (!toBuyGrouped[item.cat]) toBuyGrouped[item.cat] = [];
+          toBuyGrouped[item.cat].push(item);
+        }
+      });
+
+      return `
+        <div class="store-mode-bar">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
+            <div>
+              <div style="font-weight:800; font-size:15px;">🛍️ В магазине · ${summary.store.name}</div>
+              <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
+                Куплено <strong>${boughtCount} из ${totalCount}</strong> · осталось ≈ <strong>${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</strong>
+              </div>
+            </div>
+            <button type="button" id="btn-toggle-store-mode" class="btn-secondary" style="padding:7px 12px; font-size:12.5px;">Выйти</button>
+          </div>
+          <div class="store-progress-track">
+            <div class="store-progress-fill" style="width:${pct}%;"></div>
+          </div>
+        </div>
+
+        ${Object.keys(toBuyGrouped).length === 0 ? `
+          <div class="panel" style="text-align:center; padding:24px 16px;">
+            <div style="font-size:32px; margin-bottom:6px;">🎉</div>
+            <div style="font-weight:800; font-size:17px;">Всё в тележке!</div>
+            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${totalCount} позиций отмечены — можно на кассу.</div>
+          </div>
+        ` : Object.entries(toBuyGrouped).map(([cat, items]) => `
+          <div class="shop-cat-card">
+            <div class="shop-cat-title">${cat}</div>
+            ${items.map(item => {
+              const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
+              const subOpen = state.storeSubOpenId === item.id;
+              const subs = subOpen ? window.RationEngine.getStoreSubOptions(item.id) : [];
+              const customSubName = state.storeSubNotes?.[item.id];
+              return `
+                <div class="store-item-wrap">
+                  <div class="shop-item store-row" data-toggle-owned="${item.id}">
+                    <div class="shop-item-left">
+                      <div class="check-box store-check"></div>
+                      <div>
+                        <div style="font-weight:800; font-size:15.5px;">
+                          ${customSubName ? `${escapeHtml(customSubName)} <span style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">(вместо ${item.name})</span>` : item.name}
+                        </div>
+                        <div style="font-size:12.5px; color:var(--ink-muted);">${buyLabel}</div>
+                      </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <div class="tabular" style="font-weight:800; font-size:14.5px; white-space:nowrap;">${window.RationEngine.formatRub(item.price)}</div>
+                      <button type="button" class="store-sub-btn ${subOpen ? 'active' : ''}" data-store-sub-toggle="${item.id}" title="Нет в магазине — чем заменить">⇄ Нет?</button>
+                    </div>
+                  </div>
+                  ${subOpen ? `
+                    <div class="store-sub-drawer">
+                      <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">Нет на полке? Возьми:</span>
+                      ${subs.length > 0 ? subs.map(s => `
+                        <button type="button" class="store-sub-chip" data-store-sub-pick="${item.id}" data-sub-name="${escapeHtml(s.name)}">${s.name}</button>
+                      `).join('') : '<span style="font-size:12px; color:var(--ink-muted);">Любой аналог из этого отдела</span>'}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `).join('')}
+
+        ${boughtItems.length > 0 ? `
+          <details class="store-bought-box">
+            <summary>✓ В тележке (${boughtItems.length})</summary>
+            <div style="margin-top:8px;">
+              ${boughtItems.map(item => `
+                <div class="shop-item owned" data-toggle-owned="${item.id}">
+                  <div class="shop-item-left">
+                    <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
+                    <span style="font-weight:700; font-size:14px;">${item.name}</span>
+                  </div>
+                  <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        ` : ''}
+      `;
+    }
+
     const grouped = {};
-    summary.shoppingList.forEach(item => {
+    allItems.forEach(item => {
       if (!grouped[item.cat]) grouped[item.cat] = [];
       grouped[item.cat].push(item);
     });
@@ -1696,6 +1820,15 @@
       : POPULAR_FRIDGE_IDS;
 
     return `
+      <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+        <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:auto; min-height:40px; padding:9px 16px; font-size:13.5px;">
+          🛍️ Режим «Я в магазине»
+        </button>
+        <div style="font-size:12.5px; color:var(--ink-muted); font-weight:700;" class="tabular">
+          В тележке: ${boughtCount} / ${totalCount}
+        </div>
+      </div>
+
       <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
         <summary class="cart-home-summary">
           <div>
@@ -2199,6 +2332,58 @@
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
+
+    // 🆘 Кнопка «Устал (10 мин)» на выбранный день
+    document.getElementById('btn-lazy-day')?.addEventListener('click', () => {
+      const res = window.RationEngine.makeLazyDay(state.plan, state.activeDay, state.profile);
+      if (res.recipe) {
+        try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light'); } catch (_) {}
+        render();
+        showToast(`⚡ Заменили на быстрое блюдо «${res.recipe.name}» (${res.recipe.time} мин) — КБЖУ сохранено.`);
+      }
+    });
+
+    // 🥂 Вернуть пропущенный приём пищи
+    document.querySelectorAll('[data-unskip-meal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dIdx = Number(btn.dataset.dayIdx);
+        const mk = btn.dataset.unskipMeal;
+        if (state.plan?.days?.[dIdx]?.meals?.[mk]) {
+          state.plan.days[dIdx].meals[mk].skipped = false;
+          render();
+          showToast('Блюдо возвращено в меню и корзину.');
+        }
+      });
+    });
+
+    // 🛍️ Режим «Я в магазине» + замены отсутствующего товара
+    document.getElementById('btn-toggle-store-mode')?.addEventListener('click', () => {
+      state.storeMode = !state.storeMode;
+      state.storeSubOpenId = null;
+      render();
+    });
+
+    document.querySelectorAll('[data-store-sub-toggle]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const id = btn.dataset.storeSubToggle;
+        state.storeSubOpenId = state.storeSubOpenId === id ? null : id;
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-store-sub-pick]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const id = btn.dataset.storeSubPick;
+        const subName = btn.dataset.subName;
+        if (!state.storeSubNotes) state.storeSubNotes = {};
+        state.storeSubNotes[id] = subName;
+        state.storeSubOpenId = null;
+        render();
+        showToast(`В списке заменено на «${subName}».`);
+      });
+    });
 
     document.getElementById('btn-optimize-budget')?.addEventListener('click', () => {
       state.plan = window.RationEngine.optimizePlanForBudget(state.plan, state.profile, {
@@ -2983,7 +3168,9 @@
     if (!rawR || !entry) return;
 
     const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
-    const totalMult = (entry.portionFactor || 1) * (entry.calScale || 1);
+    const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
+    const effPortion = (entry.portionFactor || 1) + extraGuests;
+    const totalMult = effPortion * (entry.calScale || 1);
     const scale = entry.calScale || 1;
     const soupShelf = window.RationEngine.getSoupShelfLife(r);
     const potDays = entry.isSoupPotCookDay ? (entry.soupPotDays || 2) : 1;
@@ -3102,17 +3289,26 @@
     ` : '';
 
     document.getElementById('modal-body').innerHTML = `
+      <div class="meal-plan-controls">
+        <button type="button" id="btn-modal-skip-meal" class="btn-secondary" style="padding:7px 11px; font-size:12.5px;">🥂 Не готовлю</button>
+        <div class="guest-stepper tabular">
+          <span style="font-size:12.5px; font-weight:700; color:var(--ink-muted);">👥 Гости:</span>
+          <button type="button" id="btn-modal-guest-minus" class="ing-step-btn" aria-label="Меньше гостей">−</button>
+          <strong style="min-width:24px; text-align:center; font-size:13.5px;">+${extraGuests}</strong>
+          <button type="button" id="btn-modal-guest-plus" class="ing-step-btn" aria-label="Больше гостей">+</button>
+        </div>
+      </div>
       ${soupPotBannerHtml}
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
         <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em;">
           ${potDays > 1
-            ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ${entry.portionFactor > 1 ? `семья ×${entry.portionFactor} × ${potDays}` : `${potDays} порции`})`
-            : `ИНГРЕДИЕНТЫ (${entry.portionFactor > 1 ? `на семью, ×${entry.portionFactor}` : 'на 1 порцию'})`}
+            ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ×${effPortion * potDays})`
+            : `ИНГРЕДИЕНТЫ (${effPortion > 1 ? `на компанию, ×${effPortion}` : 'на 1 порцию'})`}
         </div>
         ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px;">↺ Сбросить замены</button>` : ''}
       </div>
       <div style="font-size:12px; color:var(--ink-muted); margin-bottom:10px;">
-        Нажми <strong>⇄ Заменить</strong> (например, творог 5% → 0.5%) или <strong>− / +</strong>, чтобы подстроить БЖУ — корзина обновится сама.
+        Нажми <strong>⇄ Заменить</strong> или <strong>− / +</strong> — корзина и БЖУ обновятся сами.
       </div>
       <ul class="recipe-ing-list">${ingHtml}</ul>
       ${platesHtml}
@@ -3133,6 +3329,25 @@
         el.classList.toggle('is-done');
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
       });
+    });
+
+    document.getElementById('btn-modal-skip-meal')?.addEventListener('click', () => {
+      entry.skipped = true;
+      document.getElementById('recipe-modal').classList.add('hidden');
+      render();
+      showToast('Приём пищи убран — продукты вычтены из корзины.');
+    });
+
+    document.getElementById('btn-modal-guest-minus')?.addEventListener('click', () => {
+      entry.extraGuests = Math.max(0, (Number(entry.extraGuests) || 0) - 1);
+      render();
+      openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+    });
+
+    document.getElementById('btn-modal-guest-plus')?.addEventListener('click', () => {
+      entry.extraGuests = Math.min(8, (Number(entry.extraGuests) || 0) + 1);
+      render();
+      openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
     });
 
     // События внутри модалки рецепта

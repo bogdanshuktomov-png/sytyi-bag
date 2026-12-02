@@ -827,8 +827,144 @@ window.RationEngine = (() => {
       isSoupPotRepeat: false,
       isSoupPotCookDay: false,
       soupPotDays: 1,
+      skipped: false,
+      isLazySwap: false,
     };
     return plan;
+  }
+
+  // ===== 🆘 КНОПКА «УСТАЛ / ДО 12 МИН» НА ЛЮБОЙ ДЕНЬ =====
+  function makeLazyDay(plan, dayIndex, profile) {
+    const day = plan.days[dayIndex];
+    if (!day) return { plan, swappedMeal: null, recipe: null };
+
+    const targetMealKey = day.meals.dinner ? 'dinner' : (day.meals.lunch ? 'lunch' : Object.keys(day.meals)[0]);
+    if (!targetMealKey) return { plan, swappedMeal: null, recipe: null };
+
+    const curEntry = day.meals[targetMealKey];
+    const curRecipe = findRecipe(curEntry.recipeId);
+    const curKcal = curRecipe ? curRecipe.kcal : 420;
+
+    // Берём быстрые блюда из пула (сначала того же приёма, затем вообще любые быстрые кроме сладких завтраков для ужина)
+    let pool = getCandidatePool(targetMealKey, { ...profile, maxCookTime: 99 })
+      .filter(r => r.id !== curEntry.recipeId && r.time <= 12);
+
+    if (pool.length === 0) {
+      pool = getCandidatePool(targetMealKey, { ...profile, maxCookTime: 99 })
+        .filter(r => r.id !== curEntry.recipeId && r.time <= 15);
+    }
+    if (pool.length === 0) {
+      pool = window.RECIPES_DB.filter(r => r.time <= 12 && r.meal !== 'snack' && r.id !== curEntry.recipeId);
+    }
+    if (pool.length === 0) return { plan, swappedMeal: null, recipe: null };
+
+    // Сортируем по близости КБЖУ и минимальному времени готовки
+    pool.sort((a, b) => {
+      const scoreA = Math.abs(a.kcal - curKcal) + a.time * 6;
+      const scoreB = Math.abs(b.kcal - curKcal) + b.time * 6;
+      return scoreA - scoreB;
+    });
+
+    const chosen = pool[Math.floor(Math.random() * Math.min(3, pool.length))];
+
+    // Отвязываем кастрюлю супа, если заменили её часть
+    if (curEntry.isSoupPotCookDay && plan.days[dayIndex + 1]?.meals?.[targetMealKey]?.isSoupPotRepeat) {
+      plan.days[dayIndex + 1].meals[targetMealKey].isSoupPotRepeat = false;
+    }
+    if (curEntry.isSoupPotRepeat && plan.days[dayIndex - 1]?.meals?.[targetMealKey]?.isSoupPotCookDay) {
+      plan.days[dayIndex - 1].meals[targetMealKey].isSoupPotCookDay = false;
+      plan.days[dayIndex - 1].meals[targetMealKey].soupPotDays = 1;
+    }
+
+    day.meals[targetMealKey] = {
+      ...curEntry,
+      recipeId: chosen.id,
+      isBatchRepeat: false,
+      isBatchCookDay: false,
+      isSoupPotRepeat: false,
+      isSoupPotCookDay: false,
+      soupPotDays: 1,
+      skipped: false,
+      isLazySwap: true,
+    };
+    return { plan, swappedMeal: targetMealKey, recipe: chosen };
+  }
+
+  // ===== 🔄 УМНАЯ СВЯЗКА «ОДНА ОСНОВА НА 2 ДНЯ» (курица, индейка, гречка, рис...) =====
+  const SHARED_BASE_LABELS = {
+    chicken_breast: 'куриное филе',
+    chicken_thigh: 'куриное бедро',
+    turkey_fillet: 'филе индейки',
+    beef_mince: 'фарш',
+    buckwheat: 'гречку',
+    rice: 'рис',
+    bulgur: 'булгур',
+    potato: 'картофель',
+    pasta: 'макароны',
+  };
+
+  function detectSharedBasePrep(plan, customRecipes = []) {
+    const hints = {}; // key: `${dayIdx}_${mealKey}` -> { type: 'cook'|'reuse', baseName, partnerDay }
+    const slots = ['lunch', 'dinner'];
+
+    for (let d = 0; d < plan.days.length - 1; d++) {
+      const dayA = plan.days[d];
+      const dayB = plan.days[d + 1];
+
+      for (const mA of slots) {
+        const eA = dayA.meals[mA];
+        if (!eA || eA.skipped || eA.isSoupPotCookDay || eA.isSoupPotRepeat || eA.isBatchCookDay || eA.isBatchRepeat) continue;
+        const rA = findRecipe(eA.recipeId, customRecipes);
+        if (!rA) continue;
+        const basesA = (rA.ingredients || []).map(i => i.id).filter(id => SHARED_BASE_LABELS[id]);
+        if (basesA.length === 0) continue;
+
+        for (const mB of slots) {
+          const eB = dayB.meals[mB];
+          if (!eB || eB.skipped || eB.recipeId === eA.recipeId || eB.isSoupPotRepeat || eB.isBatchRepeat) continue;
+          const rB = findRecipe(eB.recipeId, customRecipes);
+          if (!rB) continue;
+          const shared = basesA.find(id => (rB.ingredients || []).some(i => i.id === id));
+          if (shared) {
+            const keyA = `${d}_${mA}`;
+            const keyB = `${d + 1}_${mB}`;
+            if (!hints[keyA] && !hints[keyB]) {
+              hints[keyA] = { type: 'cook', baseName: SHARED_BASE_LABELS[shared], partnerDay: dayB.dayShort };
+              hints[keyB] = { type: 'reuse', baseName: SHARED_BASE_LABELS[shared], partnerDay: dayA.dayShort };
+            }
+          }
+        }
+      }
+    }
+    return hints;
+  }
+
+  // ===== 🛍️ ЗАМЕНЫ В МАГАЗИНЕ («Нет на полке → чем заменить») =====
+  const STORE_SUB_OVERRIDES = {
+    broccoli: ['Цветная капуста', 'Стручковая фасоль', 'Кабачок'],
+    zucchini: ['Баклажан', 'Брокколи', 'Стручковая фасоль'],
+    avocado: ['Оливковое масло + огурец', 'Хумус', 'Орехи / семечки'],
+    salmon: ['Форель', 'Скумбрия', 'Филе минтая'],
+    shrimp: ['Кальмар', 'Филе минтая', 'Куриное филе'],
+    greek_yogurt: ['Сметана 10–15%', 'Мягкий творог 0–5%', 'Кефир 2.5%'],
+    greens: ['Зелёный лук', 'Листья салата / руккола', 'Шпинат'],
+    berries: ['Замороженные ягоды', 'Яблоко', 'Банан'],
+  };
+
+  function getStoreSubOptions(ingId) {
+    if (STORE_SUB_OVERRIDES[ingId]) {
+      return STORE_SUB_OVERRIDES[ingId].map((name, i) => ({ id: `${ingId}_sub_${i}`, name }));
+    }
+    const swaps = getSwapOptions(ingId, 100);
+    if (swaps && swaps.length > 0) {
+      return swaps.slice(0, 3).map(s => ({ id: s.id, name: s.name }));
+    }
+    const db = window.INGREDIENTS_DB[ingId];
+    if (!db) return [];
+    return Object.entries(window.INGREDIENTS_DB)
+      .filter(([id, item]) => id !== ingId && item.cat === db.cat)
+      .slice(0, 3)
+      .map(([id, item]) => ({ id, name: item.name }));
   }
 
   function optimizePlanForBudget(plan, profile, { usePromos = true, customRecipes = [] } = {}) {
@@ -983,12 +1119,14 @@ window.RationEngine = (() => {
       let dCost = 0, dKcal = 0, dP = 0, dF = 0, dC = 0;
 
       Object.entries(day.meals).forEach(([, entry]) => {
+        if (entry.skipped) return;
         const rawRecipe = findRecipe(entry.recipeId, customRecipes);
         if (!rawRecipe) return;
         const recipe = resolveRecipe(rawRecipe, recipeEdits);
 
         const scale = entry.calScale || 1;
-        const pFactor = entry.portionFactor || 1;
+        const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
+        const pFactor = (entry.portionFactor || 1) + extraGuests;
         const totalMult = scale * pFactor;
 
         dKcal += Math.round(recipe.kcal * scale);
@@ -1262,6 +1400,7 @@ window.RationEngine = (() => {
       shoppingList,
       storeComparison,
       prepTips,
+      sharedBaseMap: detectSharedBasePrep(plan, customRecipes),
     };
   }
 
@@ -1750,6 +1889,9 @@ window.RationEngine = (() => {
     getCandidatePool,
     generateWeekPlan,
     swapMeal,
+    makeLazyDay,
+    detectSharedBasePrep,
+    getStoreSubOptions,
     optimizePlanForBudget,
     generateCustomDish,
     computePlanSummary,
