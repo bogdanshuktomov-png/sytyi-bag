@@ -2223,9 +2223,11 @@ img {
 
 .tour-tooltip {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(360px, calc(100vw - 24px));
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
+  max-width: 360px;
+  width: auto;
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -3573,9 +3575,11 @@ img {
 
 .tour-tooltip {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(360px, calc(100vw - 24px));
+  left: 12px;
+  right: 12px;
+  margin: 0 auto;
+  max-width: 360px;
+  width: auto;
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   background: var(--surface);
