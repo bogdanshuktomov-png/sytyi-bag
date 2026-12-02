@@ -231,7 +231,8 @@
         <div class="top-bar">
           <button id="btn-back" class="icon-btn ${state.step === 1 ? 'invisible' : ''}" aria-label="Назад">‹</button>
           <div class="brand-mark">
-            <span>🥗 Сытый План</span>
+            <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" />
+            <span>Сытый Бэг</span>
             <span class="brand-badge">FREE</span>
           </div>
           <button id="btn-jump-plan" class="icon-btn ${state.plan ? '' : 'invisible'}" title="К готовому плану" aria-label="К плану">📋</button>
@@ -261,6 +262,13 @@
     const p = state.profile;
     if (step === 1) {
       return `
+        <div class="wizard-brand-banner">
+          <img class="wizard-brand-banner-bg" src="brand_banner.jpg" alt="" />
+          <div class="wizard-brand-banner-body">
+            <h2 class="wizard-brand-banner-title">Собери сытный пакет за 30 секунд</h2>
+            <p class="wizard-brand-banner-sub">Реальные цены твоих магазинов, точное КБЖУ и ноль лишних покупок.</p>
+          </div>
+        </div>
         ${renderLegacyBlock(1)}
         <div class="step-section-divider">👥 Кто будет питаться</div>
         ${renderLegacyBlock(2)}
@@ -279,6 +287,12 @@
       const matchInfo = window.RationEngine.countMatchingRecipes(p);
       const stopsCount = (p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0);
       return `
+        <div class="mascot-tip-card">
+          <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" />
+          <div class="mascot-tip-text">
+            <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда 👍 и убери нелюбимые 👎 — мы пересчитаем чек и остатки автоматически.
+          </div>
+        </div>
         <div class="section-caption" style="margin-top:0;">ТИП ПИТАНИЯ</div>
         ${renderLegacyBlock(6)}
         <div class="step-section-divider">❤️ Вкусовая карта</div>
@@ -1286,21 +1300,22 @@
         ` : ''}
 
         <div class="dash-hero">
-          <img class="dash-hero-bg" src="dinner_salad.jpg" alt="" />
+          <img class="dash-hero-bg" src="brand_banner.jpg" alt="" />
           <div class="dash-hero-content">
             <div>
               <div class="brand-mark">
-                <span>🥗 Сытый План</span>
+                <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" />
+                <span>Сытый Бэг</span>
                 <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
               </div>
-              <div style="font-size:13.5px; color:rgba(255,255,255,0.86); margin-top:5px;">
+              <div style="font-size:13.5px; color:rgba(255,255,255,0.88); margin-top:5px;">
                 Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
                 ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
                 Бюджет: ${window.RationEngine.formatRub(budget)}
               </div>
               <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
                 ${window.RationEngine.PERIOD_OPTIONS.map(opt => `
-                  <button class="btn-glass" data-dash-period="${opt.days}" style="min-height:30px; padding:4px 10px; font-size:12px; ${summary.periodDays === opt.days ? 'background:#059669; border-color:#059669;' : ''}">
+                  <button class="btn-glass" data-dash-period="${opt.days}" style="min-height:30px; padding:4px 10px; font-size:12px; ${summary.periodDays === opt.days ? 'background:var(--brand); border-color:var(--brand);' : ''}">
                     ${opt.label}
                   </button>
                 `).join('')}
@@ -1785,15 +1800,18 @@
 
     return `
       <div class="panel">
-        <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🧊 Остатки в холодильнике после Недели ${state.weekNumber}</h3>
-            <p style="margin:0; font-size:13.5px; color:var(--ink-muted);">
-              Поскольку продукты покупаются целыми упаковками, эти остатки точно останутся дома — перенеси их в Неделю ${state.weekNumber + 1}, чтобы не покупать лишнее.
+        <div class="fridge-hero-banner">
+          <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" />
+          <div style="flex:1; min-width:180px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:4px;">
+              <h3 style="margin:0; font-size:17px; font-weight:700;">🧊 Остатки после Недели ${state.weekNumber}</h3>
+              <div class="tabular" style="font-weight:800; font-size:15px; color:var(--brand); white-space:nowrap;">
+                Запас: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}
+              </div>
+            </div>
+            <p style="margin:0; font-size:13px; color:var(--ink-muted); line-height:1.4;">
+              Продукты покупаются целыми упаковками — перенеси эти остатки в Неделю ${state.weekNumber + 1}, чтобы не покупать лишнее.
             </p>
-          </div>
-          <div class="tabular" style="font-weight:800; font-size:16px; color:var(--brand); white-space:nowrap;">
-            Запас: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}
           </div>
         </div>
 
@@ -2149,7 +2167,7 @@
     });
 
     document.getElementById('btn-download-txt')?.addEventListener('click', () => {
-      downloadFile(`sytyi-plan-week${state.weekNumber}-${state.profile.storeId}.txt`, buildTelegramExportText(), 'text/plain;charset=utf-8');
+      downloadFile(`sytyi-bag-week${state.weekNumber}-${state.profile.storeId}.txt`, buildTelegramExportText(), 'text/plain;charset=utf-8');
       showToast('Файл .txt сохранён.');
     });
 
@@ -2227,7 +2245,7 @@
     });
     document.getElementById('btn-download-ics')?.addEventListener('click', () => {
       const ics = window.RationEngine.buildIcsCalendar(state.plan, state.profile, state.reminderHour, state.customRecipes);
-      downloadFile('sytyi-plan-reminders.ics', ics, 'text/calendar;charset=utf-8');
+      downloadFile('sytyi-bag-reminders.ics', ics, 'text/calendar;charset=utf-8');
       showToast('Календарь напоминаний (.ics) скачан.');
     });
     document.getElementById('btn-test-notify')?.addEventListener('click', () => {
@@ -2238,12 +2256,12 @@
 
       if ('Notification' in window) {
         if (Notification.permission === 'granted') {
-          new Notification('Сытый План — Напоминание', { body });
+          new Notification('Сытый Бэг — Напоминание', { body });
           showToast('Уведомление отправлено.');
         } else if (Notification.permission !== 'denied') {
           Notification.requestPermission().then(perm => {
             if (perm === 'granted') {
-              new Notification('Сытый План — Напоминание', { body });
+              new Notification('Сытый Бэг — Напоминание', { body });
               showToast('Уведомления включены.');
             } else {
               showToast(`Пример напоминания: ${body}`);
@@ -2875,7 +2893,7 @@
       recipeEdits: state.recipeEdits,
     });
     const lines = [];
-    lines.push(`СЫТЫЙ ПЛАН — Цикл ${state.weekNumber} (${summary.periodMeta.label}, ${summary.periodDays} дн.)`);
+    lines.push(`СЫТЫЙ БЭГ — Цикл ${state.weekNumber} (${summary.periodMeta.label}, ${summary.periodDays} дн.)`);
     lines.push(`Магазин: ${summary.store.name}${state.usePromos ? ` (акции −${window.RationEngine.formatRub(summary.promoSavings)})` : ''}`);
     lines.push(`Чек на кассе (${summary.periodMeta.short}): ${window.RationEngine.formatRub(summary.totalCost)} (докупить: ${window.RationEngine.formatRub(summary.remainingToBuyTotal)})`);
     lines.push(`Останется в запас на Неделю ${state.weekNumber + 1}: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}`);

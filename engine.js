@@ -1156,7 +1156,7 @@ window.RationEngine = (() => {
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Sytyi Plan//Meal Planner RU//RU',
+      'PRODID:-//Sytyi Bag//Meal Planner RU//RU',
       'CALSCALE:GREGORIAN',
     ];
 
