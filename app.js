@@ -1437,10 +1437,12 @@
                 <img src="${photo}" alt="${r.name}" loading="lazy" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${window.RationEngine.MEAL_LABELS[mealKey]}</span>
-                  <span class="meal-time-glass tabular">${r.time} мин</span>
+                  <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
                 </div>
-                ${(entry.isBatchCookDay || entry.isBatchRepeat || usesFridge || usesCarry || r.trend2026 || r.isEdited) ? `
+                ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || usesFridge || usesCarry || r.trend2026 || r.isEdited) ? `
                   <div class="meal-photo-bottom-tags">
+                    ${entry.isSoupPotCookDay ? `<span class="soup-pot-badge">🍲 Кастрюля (${entry.soupPotDays || 2} дн.)</span>` : ''}
+                    ${entry.isSoupPotRepeat ? '<span class="soup-repeat-badge">♻️ Из кастрюли</span>' : ''}
                     ${r.isEdited ? '<span class="meal-type-glass" style="background:rgba(217,119,6,0.94);">✏️ Изменён состав</span>' : ''}
                     ${r.trend2026 ? '<span class="meal-type-glass" style="background:rgba(5,150,105,0.92);">2026</span>' : ''}
                     ${entry.isBatchCookDay ? '<span class="batch-badge">На 2 дня</span>' : ''}
@@ -2047,6 +2049,17 @@
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
           </button>
         </div>
+
+        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div>
+            <div style="font-weight:800; font-size:14.5px;">🍲 Варить супы кастрюлей на 2 дня</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Рецепт и корзина считают 1 кастрюлю на 2 дня подряд, во 2-й день — разогрев 5 мин с учётом сроков хранения</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="soup-pot-toggle" ${p.soupPotMode !== false ? 'checked' : ''} />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
       </div>
     `;
   }
@@ -2124,6 +2137,17 @@
       state.activeTab = 'menu';
       render();
       showToast(`Обновили блюда в меню на цикл ${state.weekNumber}`);
+    });
+
+    document.getElementById('soup-pot-toggle')?.addEventListener('change', e => {
+      state.profile.soupPotMode = e.target.checked;
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      render();
+      showToast(e.target.checked
+        ? '🍲 Супы теперь планируются кастрюлей на 2 дня.'
+        : 'Режим кастрюли супа отключён — супы по 1 дню.');
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
@@ -2873,10 +2897,14 @@
     const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
     const totalMult = (entry.portionFactor || 1) * (entry.calScale || 1);
     const scale = entry.calScale || 1;
+    const soupShelf = window.RationEngine.getSoupShelfLife(r);
+    const potDays = entry.isSoupPotCookDay ? (entry.soupPotDays || 2) : 1;
+    const cookMult = totalMult * potDays;
     const store = window.RationEngine.getStore(state.profile.storeId);
     const storeFactor = window.RationEngine.getStorePriceFactor(store);
     const promos = state.usePromos ? window.RationEngine.getStorePromos(store.id) : null;
     const cost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * totalMult);
+    const potCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * cookMult);
 
     document.getElementById('modal-header-std').classList.add('hidden');
     document.getElementById('modal-hero').classList.remove('hidden');
@@ -2884,7 +2912,7 @@
     document.getElementById('modal-hero-img').alt = r.name;
     document.getElementById('modal-hero-title').textContent = r.name;
     document.getElementById('modal-hero-subtitle').textContent =
-      `${r.time} мин · 1 порц.: ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)})${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈ ${window.RationEngine.formatRub(cost)}`;
+      `${entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time} мин`} · 1 порц.: ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)})${potDays > 1 ? ` · кастрюля на ${potDays} дня ≈ ${window.RationEngine.formatRub(potCost)}` : `${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈ ${window.RationEngine.formatRub(cost)}`}`;
 
     const fmtDelta = (val, label) => {
       if (!val) return '';
@@ -2898,7 +2926,7 @@
       if (!db) return '';
       const displayQty = ing.qty <= 0
         ? 0
-        : (db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * totalMult)) : Math.round((ing.qty * totalMult) / 5) * 5);
+        : (db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * cookMult)) : Math.round((ing.qty * cookMult) / 5) * 5);
       const swaps = window.RationEngine.getSwapOptions(ing.id, Math.max(1, ing.qty || rawR.ingredients[idx]?.qty || 50));
       const isSwapped = Boolean(state.recipeEdits?.[r.id]?.[idx]);
       const isExpanded = expandedSwapIdx === idx;
@@ -2965,10 +2993,33 @@
       </div>
     ` : '';
 
+    const soupPotBannerHtml = (entry.isSoupPotCookDay || entry.isSoupPotRepeat || soupShelf) ? `
+      <div class="soup-pot-banner ${entry.isSoupPotRepeat ? 'is-repeat' : ''}">
+        <div class="soup-pot-banner-title">
+          ${entry.isSoupPotCookDay
+            ? `🍲 Варим 1 кастрюлю сразу на ${potDays} дня`
+            : (entry.isSoupPotRepeat
+              ? '♻️ Суп уже готов со вчерашней кастрюли!'
+              : '🍲 Совет по хранению супа')}
+          ${soupShelf ? `<span class="soup-shelf-pill">⏱️ ${soupShelf.label}</span>` : ''}
+        </div>
+        <div class="soup-pot-banner-text">
+          ${entry.isSoupPotCookDay
+            ? `Ингредиенты ниже уже посчитаны на всю кастрюлю (сегодня + завтра). Завтра на обед уйдёт всего 5 минут на разогрев.${soupShelf ? ' ' + soupShelf.note : ''}`
+            : (entry.isSoupPotRepeat
+              ? `Просто разогрей 1 порцию за 5 минут. Ниже указан состав 1 твоей порции для контроля КБЖУ.${soupShelf ? ' ' + soupShelf.note : ''}`
+              : (soupShelf ? soupShelf.note : ''))}
+        </div>
+      </div>
+    ` : '';
+
     document.getElementById('modal-body').innerHTML = `
+      ${soupPotBannerHtml}
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
         <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em;">
-          ИНГРЕДИЕНТЫ (${entry.portionFactor > 1 ? `на семью, ×${entry.portionFactor}` : 'на 1 порцию'})
+          ${potDays > 1
+            ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ${entry.portionFactor > 1 ? `семья ×${entry.portionFactor} × ${potDays}` : `${potDays} порции`})`
+            : `ИНГРЕДИЕНТЫ (${entry.portionFactor > 1 ? `на семью, ×${entry.portionFactor}` : 'на 1 порцию'})`}
         </div>
         ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px;">↺ Сбросить замены</button>` : ''}
       </div>

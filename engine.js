@@ -503,6 +503,80 @@ window.RationEngine = (() => {
     return score;
   }
 
+  // Сроки хранения супов по видам (для логики «1 кастрюля на 2 дня»)
+  function getSoupShelfLife(recipe) {
+    if (!recipe) return null;
+    const text = `${recipe.name || ''} ${recipe.tasteGroup || ''}`.toLowerCase();
+    const isRealSoup =
+      text.includes('суп') || text.includes('борщ') || text.includes('щи ') ||
+      text.startsWith('щи') || text.includes('свекольн') || text.includes('уха') ||
+      text.includes('солянк') || text.includes('рассольн') || text.includes('харчо') ||
+      text.includes('том-ям') || text.includes('минестроне') || text.includes('фо-бо') ||
+      text.includes('похлёбк') || text.includes('окрошк') || text.includes('гаспачо') ||
+      text.includes('чорба') || text.includes('бульон');
+    if (!isRealSoup) return null;
+
+    const ingIds = new Set((recipe.ingredients || []).map(i => i.id));
+
+    // 1. Молочные супы: 12–24 ч (не растягиваем на 2 дня)
+    if (text.includes('молочн')) {
+      return {
+        maxDays: 1,
+        label: '12–24 ч',
+        category: 'milk',
+        note: 'Молочный суп лучше есть свежим в день приготовления (хранится 12–24 ч).',
+      };
+    }
+
+    // 2. С рыбой, морепродуктами, сливками, сыром или грибами: 1–2 дня (до 36 ч)
+    const isDelicate =
+      text.includes('рыб') || text.includes('уха') || text.includes('лосос') ||
+      text.includes('сёмг') || text.includes('форел') || text.includes('кревет') ||
+      text.includes('морепрод') || text.includes('том-ям') || text.includes('сливоч') ||
+      text.includes('сливк') || text.includes('сырн') || text.includes('грибн') ||
+      text.includes('шампиньон') ||
+      ingIds.has('salmon') || ingIds.has('pollock') || ingIds.has('shrimp') ||
+      ingIds.has('tuna') || ingIds.has('cheese') || ingIds.has('mushrooms');
+
+    if (isDelicate) {
+      return {
+        maxDays: 2,
+        label: '1–2 дня (до 36 ч)',
+        category: 'delicate',
+        note: 'Супы со сливками, сыром, рыбой или грибами хранятся 1–2 дня (оптимально до 36 часов).',
+      };
+    }
+
+    // 3. Куриные и с крупами/лапшой: 2–3 дня (+ совет хранить лапшу/крупу отдельно)
+    const hasGrainOrNoodle =
+      text.includes('лапш') || text.includes('вермишел') || text.includes('макарон') ||
+      text.includes('рис') || text.includes('гречк') || text.includes('перлов') ||
+      text.includes('пшен') || text.includes('булгур') ||
+      ingIds.has('pasta') || ingIds.has('rice') || ingIds.has('buckwheat') || ingIds.has('bulgur');
+
+    const isChicken = text.includes('курин') || text.includes('индейк') || ingIds.has('chicken_breast') || ingIds.has('chicken_thigh') || ingIds.has('turkey_fillet');
+
+    if (hasGrainOrNoodle || isChicken) {
+      return {
+        maxDays: 3,
+        label: '2–3 дня',
+        category: 'chicken_grain',
+        hasGrainOrNoodle,
+        note: hasGrainOrNoodle
+          ? 'Хранится 2–3 дня. Совет: лапшу или крупу лучше варить отдельно и добавлять в тарелку, чтобы не разбухли.'
+          : 'Куриный суп отлично хранится в холодильнике 2–3 дня.',
+      };
+    }
+
+    // 4. Мясные, борщ, щи, овощные и бобовые без сливок: 2–4 дня
+    return {
+      maxDays: 3,
+      label: '2–4 дня',
+      category: 'classic',
+      note: 'Борщ, щи, мясные и овощные супы без сливок отлично держатся 2–4 дня — на второй день вкус ещё насыщеннее.',
+    };
+  }
+
   function generateWeekPlan(profile, { usePromos = true } = {}) {
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
@@ -531,13 +605,39 @@ window.RationEngine = (() => {
     const usedCounts = {};
     const days = [];
     const macroWeight = profile.macroMode === 'custom' ? 2.6 : 1.0;
+    const soupPotEnabled = profile.soupPotMode !== false;
+    let soupPotsUsed = 0;
+    let lastSoupDay = -3;
 
     for (let d = 0; d < 7; d++) {
-      // Какие слоты фиксированы из вчерашнего batch cooking
+      // Какие слоты фиксированы из вчерашней кастрюли супа или batch cooking
       const fixedMeals = {};
+      const fixedSoupSlots = {};
       const freeMeals = [];
 
       for (const m of activeMeals) {
+        if (
+          soupPotEnabled &&
+          (m === 'lunch' || m === 'dinner') &&
+          d > 0 &&
+          days[d - 1] &&
+          days[d - 1].meals[m]
+        ) {
+          const prevEntry = days[d - 1].meals[m];
+          if (!prevEntry.isSoupPotRepeat) {
+            const prevRecipe = findRecipe(prevEntry.recipeId);
+            const shelf = prevRecipe ? getSoupShelfLife(prevRecipe) : null;
+            if (shelf && shelf.maxDays >= 2) {
+              fixedMeals[m] = prevRecipe;
+              fixedSoupSlots[m] = true;
+              days[d - 1].meals[m].isSoupPotCookDay = true;
+              days[d - 1].meals[m].soupPotDays = 2;
+              lastSoupDay = d;
+              continue;
+            }
+          }
+        }
+
         if (
           profile.batchCooking &&
           (m === 'lunch' || m === 'dinner') &&
@@ -557,11 +657,21 @@ window.RationEngine = (() => {
         freeMeals.push(m);
       }
 
-      // Для каждого свободного приёма берём топ-6 лучших кандидатов по вкусам/бюджету/холодильнику
+      // Для каждого свободного приёма берём топ-7 лучших кандидатов по вкусам/бюджету/холодильнику
       const topByMeal = {};
       for (const m of freeMeals) {
         topByMeal[m] = pools[m]
-          .map(r => ({ recipe: r, baseScore: scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos) }))
+          .map(r => {
+            let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos);
+            if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(r)) {
+              if (soupPotsUsed >= 2 || (d - lastSoupDay <= 1)) {
+                baseScore -= 80; // не ставим 2 разных супа подряд и не более 2 кастрюль в неделю
+              } else if (d === 6) {
+                baseScore -= 35; // не начинаем новую кастрюлю на 2 дня в воскресенье
+              }
+            }
+            return { recipe: r, baseScore };
+          })
           .sort((a, b) => b.baseScore - a.baseScore)
           .slice(0, 7);
       }
@@ -620,9 +730,14 @@ window.RationEngine = (() => {
       const dayMeals = {};
       for (const m of activeMeals) {
         const chosen = bestCombo ? bestCombo[m] : pools[m][0];
-        const isRepeat = Boolean(fixedMeals[m]);
-        if (!isRepeat) {
+        const isSoupRepeat = Boolean(fixedSoupSlots[m]);
+        const isRepeat = Boolean(fixedMeals[m]) && !isSoupRepeat;
+        if (!isRepeat && !isSoupRepeat) {
           usedCounts[chosen.id] = (usedCounts[chosen.id] || 0) + 1;
+          if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(chosen)) {
+            soupPotsUsed += 1;
+            lastSoupDay = d;
+          }
         }
         dayMeals[m] = {
           recipeId: chosen.id,
@@ -630,6 +745,9 @@ window.RationEngine = (() => {
           calScale: bestDayScale,
           isBatchRepeat: isRepeat,
           isBatchCookDay: false,
+          isSoupPotRepeat: isSoupRepeat,
+          isSoupPotCookDay: false,
+          soupPotDays: 1,
         };
       }
 
@@ -691,11 +809,24 @@ window.RationEngine = (() => {
 
     alternatives.sort((a, b) => rank(b) - rank(a));
 
+    const prevSlot = plan.days[dayIndex].meals[mealKey];
+    // Если меняем один из дней «кастрюли супа» — аккуратно отвязываем парный день
+    if (prevSlot.isSoupPotCookDay && plan.days[dayIndex + 1]?.meals?.[mealKey]?.isSoupPotRepeat) {
+      plan.days[dayIndex + 1].meals[mealKey].isSoupPotRepeat = false;
+    }
+    if (prevSlot.isSoupPotRepeat && plan.days[dayIndex - 1]?.meals?.[mealKey]?.isSoupPotCookDay) {
+      plan.days[dayIndex - 1].meals[mealKey].isSoupPotCookDay = false;
+      plan.days[dayIndex - 1].meals[mealKey].soupPotDays = 1;
+    }
+
     plan.days[dayIndex].meals[mealKey] = {
-      ...plan.days[dayIndex].meals[mealKey],
+      ...prevSlot,
       recipeId: alternatives[0].id,
       isBatchRepeat: false,
       isBatchCookDay: false,
+      isSoupPotRepeat: false,
+      isSoupPotCookDay: false,
+      soupPotDays: 1,
     };
     return plan;
   }
@@ -1076,15 +1207,22 @@ window.RationEngine = (() => {
       .sort((a, b) => a.price - b.price);
 
     const prepTips = [];
+    const soupPots = [];
     const batchDishes = [];
     plan.days.forEach(d => {
       Object.values(d.meals).forEach(e => {
-        if (e.isBatchCookDay) {
+        if (e.isSoupPotCookDay) {
+          const r = findRecipe(e.recipeId, customRecipes);
+          if (r) soupPots.push(`«${r.name}» (${d.dayShort} + след. день)`);
+        } else if (e.isBatchCookDay) {
           const r = findRecipe(e.recipeId, customRecipes);
           if (r && !batchDishes.includes(r.name)) batchDishes.push(r.name);
         }
       });
     });
+    if (soupPots.length > 0) {
+      prepTips.push(`🍲 Суп варим одной кастрюлей сразу на 2 дня: ${soupPots.join(', ')} — во 2-й день просто разогреть за 5 мин.`);
+    }
     if (batchDishes.length > 0) {
       prepTips.push(`Готовка на 2 дня включена для: ${batchDishes.slice(0, 3).join(', ')} — сэкономит ~1.5 часа на неделе.`);
     }
@@ -1593,6 +1731,7 @@ window.RationEngine = (() => {
     PERIOD_OPTIONS,
     TASTE_CATEGORIES,
     getRecipeTasteCategories,
+    getSoupShelfLife,
     getPeriodMeta,
     getStore,
     getCountryMeta,
