@@ -2,9 +2,10 @@
   const STORAGE_KEY = 'sytyi_plan_state_v3';
 
   const STEP_META = [
-    { name: 'Магазин и бюджет', title: 'Выбери магазин и бюджет', sub: 'Подстроим размер порций и корзину под твой магазин' },
+    { name: 'Магазин', title: 'Выбери свой магазин', sub: 'Подстроим цены и упаковки под твой магазин' },
+    { name: 'Семья и бюджет', title: 'Кто будет питаться и бюджет', sub: 'Подстроим размер порций, период закупки и чек на кассе' },
     { name: 'Цель и КБЖУ', title: 'Твоя цель и режим питания', sub: 'Рассчитаем точную норму КБЖУ и приёмы пищи на каждый день.' },
-    { name: 'Вкусы и фильтры', title: 'Что ты любишь есть?', sub: 'Отметь направления — а аллергии и технику при желании раскрой ниже.' },
+    { name: 'Вкусы и фильтры', title: 'Что ты любишь есть?', sub: 'Отметь направления, технику дома и при желании стоп-лист.' },
   ];
 
   const POPULAR_FRIDGE_IDS = [
@@ -270,20 +271,23 @@
           </div>
         </div>
         ${renderLegacyBlock(1)}
-        <div class="step-section-divider">👥 Кто будет питаться</div>
+      `;
+    }
+    if (step === 2) {
+      return `
         ${renderLegacyBlock(2)}
         <div class="step-section-divider">💰 Период закупки и бюджет</div>
         ${renderLegacyBlock(4)}
       `;
     }
-    if (step === 2) {
+    if (step === 3) {
       return `
         ${renderLegacyBlock(5)}
         <div class="step-section-divider">🍽️ Приёмы пищи в день</div>
         ${renderLegacyBlock(3)}
       `;
     }
-    if (step === 3) {
+    if (step === 4) {
       const matchInfo = window.RationEngine.countMatchingRecipes(p);
       const stopsCount = (p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0);
       return `
