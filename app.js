@@ -3016,26 +3016,30 @@
       return;
     }
 
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const isStickyNav = Boolean(target.closest('.tab-bar-6'));
+    const initRect = target.getBoundingClientRect();
+    if (!isStickyNav && (initRect.top < 85 || initRect.bottom > window.innerHeight - 170)) {
+      target.scrollIntoView({ behavior: 'auto', block: 'center' });
+    }
 
     const renderOverlay = () => {
       document.getElementById('tour-layer')?.remove();
       const rect = target.getBoundingClientRect();
-      const pad = 6;
-      const top = Math.max(8, rect.top - pad);
-      const left = Math.max(6, rect.left - pad);
-      const width = Math.min(window.innerWidth - 12, rect.width + pad * 2);
-      const height = rect.height + pad * 2;
+      const pad = 5;
+      const top = Math.max(4, Math.round(rect.top - pad));
+      const left = Math.max(4, Math.round(rect.left - pad));
+      const width = Math.min(window.innerWidth - 8, Math.round(rect.width + pad * 2));
+      const height = Math.round(rect.height + pad * 2);
 
       const spaceBelow = window.innerHeight - (top + height);
-      const placeAbove = spaceBelow < 210 && top > 210;
+      const placeAbove = spaceBelow < 220 && top > 210;
 
       const layer = document.createElement('div');
       layer.id = 'tour-layer';
       layer.className = 'tour-layer';
       layer.innerHTML = `
         <div class="tour-spotlight" style="top:${top}px; left:${left}px; width:${width}px; height:${height}px;"></div>
-        <div class="tour-tooltip" style="${placeAbove ? `bottom:${window.innerHeight - top + 12}px;` : `top:${top + height + 12}px;`}">
+        <div class="tour-tooltip" style="${placeAbove ? `bottom:${Math.max(12, window.innerHeight - top + 12)}px;` : `top:${Math.min(window.innerHeight - 210, top + height + 12)}px;`}">
           <div class="tour-tooltip-head">
             <img class="tour-mascot-mini" src="brand_mascot.jpg" alt="" />
             <div style="flex:1; min-width:0;">
@@ -3064,7 +3068,7 @@
       });
     };
 
-    setTimeout(renderOverlay, 240);
+    requestAnimationFrame(() => requestAnimationFrame(renderOverlay));
   }
 
   // ===== Модалка «Хочу конкретное блюдо» (выбор из выпадающего списка нашей базы 278 блюд) =====
