@@ -297,15 +297,15 @@
         ${renderLegacyBlock(6)}
         <div class="step-section-divider">❤️ Вкусовая карта</div>
         ${renderLegacyBlock(7)}
+        <div class="step-section-divider">🍳 Техника дома и время готовки</div>
+        ${renderLegacyBlock(9)}
         <details id="adv-filters-details" class="adv-filters-box" ${state.advFiltersOpen ? 'open' : ''}>
           <summary>
-            <span>⚙️ Аллергии, стоп-лист и кухня ${stopsCount > 0 ? `<span class="carry-pill">${stopsCount}</span>` : ''}</span>
+            <span>🚫 Аллергии и стоп-лист ${stopsCount > 0 ? `<span class="carry-pill">${stopsCount}</span>` : ''}</span>
             <span class="adv-filters-meta tabular">${matchInfo.matched}/${matchInfo.total} блюд</span>
           </summary>
           <div class="adv-filters-body">
             ${renderLegacyBlock(8)}
-            <div class="step-section-divider">🍳 Техника и время готовки</div>
-            ${renderLegacyBlock(9)}
           </div>
         </details>
       `;
