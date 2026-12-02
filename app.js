@@ -3350,12 +3350,26 @@
       return `<span class="swap-delta ${cls}">${sign} ${label}</span>`;
     };
 
+    const totalKcal = Math.round(r.kcal * scale);
+    const totalP = Math.round(r.p * scale);
+    const totalF = Math.round(r.f * scale);
+    const totalC = Math.round(r.c * scale);
+
     const ingHtml = r.ingredients.map((ing, idx) => {
       const db = window.INGREDIENTS_DB[ing.id];
       if (!db) return '';
       const displayQty = ing.qty <= 0
         ? 0
         : (db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * cookMult)) : Math.round((ing.qty * cookMult) / 5) * 5);
+      const ingM = ing.qty > 0
+        ? window.RationEngine.calcIngMacros(ing.id, ing.qty * scale)
+        : { kcal: 0, p: 0, f: 0, c: 0 };
+      const iKcal = Math.round(ingM.kcal || 0);
+      const iP = Math.round(ingM.p || 0);
+      const iF = Math.round(ingM.f || 0);
+      const iC = Math.round(ingM.c || 0);
+      const hiF = totalF > 0 && iF >= 4 && (iF / totalF) >= 0.35;
+      const hiP = totalP > 0 && iP >= 8 && (iP / totalP) >= 0.40;
       const swaps = window.RationEngine.getSwapOptions(ing.id, Math.max(1, ing.qty || rawR.ingredients[idx]?.qty || 50));
       const isSwapped = Boolean(state.recipeEdits?.[r.id]?.[idx]);
       const isExpanded = expandedSwapIdx === idx;
@@ -3363,9 +3377,19 @@
       return `
         <li class="recipe-ing-row ${ing.qty <= 0 ? 'is-omitted' : ''}">
           <div class="recipe-ing-main">
-            <div class="recipe-ing-name-wrap">
-              <span class="recipe-ing-name">${db.name}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}</span>
-              ${swaps.length > 0 ? `<button type="button" class="ing-swap-trigger ${isExpanded ? 'active' : ''}" data-expand-swap="${idx}" title="Заменить продукт">⇄ Заменить</button>` : ''}
+            <div class="recipe-ing-left-col">
+              <div class="recipe-ing-name-wrap">
+                <span class="recipe-ing-name">${db.name}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}</span>
+                ${swaps.length > 0 ? `<button type="button" class="ing-swap-trigger ${isExpanded ? 'active' : ''}" data-expand-swap="${idx}" title="Заменить продукт">⇄ Заменить</button>` : ''}
+              </div>
+              <div class="recipe-ing-macros tabular">
+                ${ing.qty <= 0
+                  ? '<span>0 ккал</span>'
+                  : `<span>${iKcal} ккал</span>
+                     <span class="${hiP ? 'ing-macro-hi-p' : ''}">Б ${iP}</span>
+                     <span class="${hiF ? 'ing-macro-hi-f' : ''}">Ж ${iF}</span>
+                     <span>У ${iC}</span>`}
+              </div>
             </div>
             <div class="ing-stepper tabular">
               <button type="button" class="ing-step-btn" data-ing-step="-1" data-ing-idx="${idx}" aria-label="Уменьшить">−</button>
@@ -3443,6 +3467,12 @@
     ` : '';
 
     document.getElementById('modal-body').innerHTML = `
+      <div class="recipe-macro-bar tabular">
+        <div class="recipe-macro-cell"><span>Ккал</span><strong>${totalKcal}</strong></div>
+        <div class="recipe-macro-cell"><span>Белки</span><strong style="color:var(--brand);">${totalP} г</strong></div>
+        <div class="recipe-macro-cell"><span>Жиры</span><strong style="color:var(--accent);">${totalF} г</strong></div>
+        <div class="recipe-macro-cell"><span>Углеводы</span><strong>${totalC} г</strong></div>
+      </div>
       <div class="meal-plan-controls">
         <button type="button" id="btn-modal-skip-meal" class="btn-secondary" style="padding:7px 11px; font-size:12.5px;">🥂 Не готовлю</button>
         <div class="guest-stepper tabular">
