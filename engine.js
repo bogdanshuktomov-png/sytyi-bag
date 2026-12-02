@@ -72,10 +72,18 @@ window.RationEngine = (() => {
 
   function formatMoney(val, countryOrStore = 'ru') {
     const cid = typeof countryOrStore === 'string'
-      ? (countryOrStore === 'rs' ? 'rs' : 'ru')
+      ? (window.COUNTRIES && window.COUNTRIES[countryOrStore] ? countryOrStore : 'ru')
       : (countryOrStore?.country || 'ru');
-    const cur = getCountryMeta(cid).currency;
-    return `${Math.round(val).toLocaleString('ru-RU')} ${cur}`;
+    const meta = getCountryMeta(cid);
+    const num = Number(val) || 0;
+    if (meta.prefix) {
+      const abs = Math.abs(num);
+      const formatted = abs < 20 && Math.abs(abs - Math.round(abs)) >= 0.05
+        ? abs.toFixed(2)
+        : Math.round(abs).toLocaleString('en-US');
+      return `${num < 0 ? '−' : ''}${meta.currency}${formatted}`;
+    }
+    return `${Math.round(num).toLocaleString('ru-RU')} ${meta.currency}`;
   }
 
   function findRecipe(recipeId, customRecipes = []) {
@@ -1312,9 +1320,11 @@ window.RationEngine = (() => {
       .reduce((sum, i) => sum + i.price, 0);
     const leftoverValue = nextWeekLeftoversTotal;
 
-    const compareIds = store.country === 'rs'
-      ? ['svetofor_rs', 'lidl_rs', 'dis_rs', 'univerexport_rs', 'maxi_rs', 'wolt_rs']
-      : ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill'];
+    const compareIds = store.country === 'us'
+      ? ['aldi_us', 'costco_us', 'walmart_us', 'traderjoes_us', 'kroger_us', 'wholefoods_us']
+      : (store.country === 'rs'
+        ? ['svetofor_rs', 'lidl_rs', 'dis_rs', 'univerexport_rs', 'maxi_rs', 'wolt_rs']
+        : ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill']);
 
     const storeComparison = compareIds
       .map(id => {
@@ -1860,10 +1870,6 @@ window.RationEngine = (() => {
 
   function applyLivePricePayload(payload) {
     if (!payload) return;
-    if (payload.fxRate && window.COUNTRIES && window.COUNTRIES.rs) {
-      // Реальный курс RUB->RSD с поправкой на индекс цен ритейла Сербии (+5%)
-      window.COUNTRIES.rs.priceScale = Number((payload.fxRate * 1.05).toFixed(3));
-    }
     const overrides = payload.overrides || {};
     let applied = 0;
     for (const [id, newVal] of Object.entries(overrides)) {
@@ -1880,9 +1886,9 @@ window.RationEngine = (() => {
     }
     livePriceMeta = {
       updatedAt: payload.updatedAt || Date.now(),
-      fxRate: payload.fxRate || null,
+      fxRate: null,
       updatedCount: applied,
-      source: payload.source || 'Open Prices + FX',
+      source: payload.source || 'Локальный прайс',
     };
   }
 
@@ -1918,19 +1924,8 @@ window.RationEngine = (() => {
       }
     };
 
-    // 1. Живой курс RUB->RSD: сначала ЦБ РФ (работает в РФ без VPN, CORS *), затем fallback open.er-api.com
-    const [cbrData, fxData, ruData] = await Promise.all([
-      fetchJson('https://www.cbr-xml-daily.ru/daily_json.js', 5500),
-      fetchJson('https://open.er-api.com/v6/latest/RUB', 5500),
-      fetchJson('https://prices.openfoodfacts.org/api/v1/prices?currency=RUB&size=35&order_by=-date', 6500),
-    ]);
-
-    let fxRate = null;
-    if (cbrData?.Valute?.RSD?.Value && cbrData?.Valute?.RSD?.Nominal) {
-      fxRate = Number((cbrData.Valute.RSD.Nominal / cbrData.Valute.RSD.Value).toFixed(4));
-    } else if (fxData?.rates?.RSD) {
-      fxRate = Number(fxData.rates.RSD);
-    }
+    const ruData = await fetchJson('https://prices.openfoodfacts.org/api/v1/prices?currency=RUB&size=35&order_by=-date', 5500);
+    const fxRate = null;
     const buckets = {};
 
     if (ruData && Array.isArray(ruData.items)) {
@@ -1998,8 +1993,7 @@ window.RationEngine = (() => {
   }
 
   function formatRub(val) {
-    const cur = getCountryMeta(activeCountry).currency;
-    return `${Math.round(val).toLocaleString('ru-RU')} ${cur}`;
+    return formatMoney(val, activeCountry);
   }
 
   return {

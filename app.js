@@ -350,7 +350,9 @@
         }
       }
       const availCount = avail ? countryStores.filter(s => avail[s.id]?.available).length : countryStores.length;
-      const citySuggestions = country === 'rs' ? window.GeoStores.SERBIAN_CITIES : window.GeoStores.POPULAR_CITIES;
+      const citySuggestions = country === 'us'
+        ? window.GeoStores.US_CITIES
+        : (country === 'rs' ? window.GeoStores.SERBIAN_CITIES : window.GeoStores.POPULAR_CITIES);
 
       return `
         <div class="wizard-hero-strip">
@@ -362,8 +364,9 @@
         </div>
 
         <div class="pill-group" style="margin-bottom:10px;">
-          <button class="pill-btn ${country === 'ru' ? 'active' : ''}" data-country="ru" style="flex:1; text-align:center;">🇷🇺 Россия (₽)</button>
-          <button class="pill-btn ${country === 'rs' ? 'active' : ''}" data-country="rs" style="flex:1; text-align:center;">🇷🇸 Сербия (RSD)</button>
+          ${Object.values(window.COUNTRIES).map(c => `
+            <button class="pill-btn ${country === c.id ? 'active' : ''}" data-country="${c.id}" style="flex:1; text-align:center;">${c.flag} ${c.name} (${c.currency})</button>
+          `).join('')}
         </div>
 
         <div class="geo-bar">
@@ -373,7 +376,7 @@
             </button>
           </div>
           <div class="geo-bar-row">
-            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="${country === 'rs' ? 'Введи город Сербии (Белград, Нови-Сад...)' : 'Или введи любой город РФ...'}" value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
+            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="${country === 'us' ? 'Введи город США (New York, Miami...)' : (country === 'rs' ? 'Введи город Сербии (Белград, Нови-Сад...)' : 'Или введи любой город РФ...')}" value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
             <datalist id="ru-cities-list">
               ${citySuggestions.map(c => `<option value="${c}"></option>`).join('')}
             </datalist>
@@ -529,8 +532,9 @@
       const periodMeta = window.RationEngine.getPeriodMeta(periodDays);
       const periodFactor = periodDays / 7;
       const eqPeople = p.adults + (p.hasKids ? p.kidsCount * 0.6 : 0);
-      const minBudget = Math.round(2200 * cMeta.priceScale * eqPeople * periodFactor / 100) * 100;
-      const maxBudget = Math.round(25000 * cMeta.priceScale * Math.max(1, eqPeople * 0.7) * periodFactor / 500) * 500;
+      const bStep = cMeta.budgetStep || 100;
+      const minBudget = Math.max(bStep * 4, Math.round((2200 * cMeta.priceScale * eqPeople * periodFactor) / bStep) * bStep);
+      const maxBudget = Math.max(minBudget + bStep * 10, Math.round((25000 * cMeta.priceScale * Math.max(1, eqPeople * 0.7) * periodFactor) / (bStep * 5)) * (bStep * 5));
       const perPersonWeek = Math.round((p.weeklyBudget / periodFactor) / eqPeople);
       const perDay = Math.round(p.weeklyBudget / periodDays);
 
@@ -564,7 +568,7 @@
             БЮДЖЕТ НА ${periodMeta.genitive.toUpperCase()}
           </div>
           <div class="budget-input-wrap">
-            <input id="budget-input" class="budget-input tabular" type="number" min="1500" max="500000" step="100" value="${p.weeklyBudget}" />
+            <input id="budget-input" class="budget-input tabular" type="number" min="${bStep * 2}" max="${maxBudget * 4}" step="${bStep}" value="${p.weeklyBudget}" />
             <span class="budget-currency">${cMeta.currency}</span>
           </div>
           <div id="budget-per-info" style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;" class="tabular">
@@ -574,7 +578,7 @@
           <div id="budget-tier-sub" style="font-size:13.5px; color:var(--ink-muted);">${tierSub}</div>
         </div>
 
-        <input id="budget-slider" class="range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="100" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
+        <input id="budget-slider" class="range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="${bStep}" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
         <div class="range-bounds tabular">
           <span>${fmtM(minBudget)}<br/><small>минимум</small></span>
           <span style="text-align:right;">${fmtM(maxBudget)}+</span>
@@ -909,8 +913,9 @@
         if (state.profile.country === nextCountry) return;
         const prevMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
         const nextMeta = window.RationEngine.getCountryMeta(nextCountry);
+        const nextStep = nextMeta.budgetStep || 100;
         state.profile.country = nextCountry;
-        state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / 100) * 100;
+        state.profile.weeklyBudget = Math.max(nextStep * 4, Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / nextStep) * nextStep);
         const firstStore = window.STORES_DATA.find(s => (s.country || 'ru') === nextCountry);
         if (firstStore) state.profile.storeId = firstStore.id;
         state.location = { city: '', source: '', availability: null };
@@ -1417,10 +1422,7 @@
       <div id="menu-swipe-area" class="menu-swipe-area">
         <div class="menu-day-header-row">
           <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
-          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <button id="btn-lazy-day" class="btn-lazy-pill" type="button" title="Заменить ужин на быстрый вариант до 12 мин">⚡ Устал (10 мин)</button>
-            <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 13px; font-size:13px;">✨ Хочу блюдо</button>
-          </div>
+          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
           План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
@@ -2229,6 +2231,14 @@
             </div>
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
           </button>
+
+          <button id="btn-lazy-day" class="settings-action-card" type="button">
+            <div>
+              <div class="settings-action-title">⚡ Устал — быстрый ужин до 12 мин</div>
+              <div class="settings-action-sub">Заменить ужин выбранного дня на простой вариант без поломки КБЖУ</div>
+            </div>
+            <span style="font-size:18px; color:var(--ink-muted);">›</span>
+          </button>
         </div>
 
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
@@ -2257,7 +2267,8 @@
       const nextDays = Math.max(1, Math.min(60, Math.round(Number(rawDays) || 7)));
       state.customPeriodOpen = keepCustomOpen;
       if (prevDays !== nextDays) {
-        state.profile.weeklyBudget = Math.max(500, Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / 100) * 100);
+        const bStep = window.RationEngine.getCountryMeta(state.profile.country || 'ru').budgetStep || 100;
+        state.profile.weeklyBudget = Math.max(bStep * 4, Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / bStep) * bStep);
         state.profile.periodDays = nextDays;
         render();
         const meta = window.RationEngine.getPeriodMeta(nextDays);
@@ -2333,13 +2344,14 @@
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
 
-    // 🆘 Кнопка «Устал (10 мин)» на выбранный день
+    // 🆘 Кнопка «Устал — быстрый ужин до 12 мин» (в Настройках)
     document.getElementById('btn-lazy-day')?.addEventListener('click', () => {
       const res = window.RationEngine.makeLazyDay(state.plan, state.activeDay, state.profile);
       if (res.recipe) {
         try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light'); } catch (_) {}
+        state.activeTab = 'menu';
         render();
-        showToast(`⚡ Заменили на быстрое блюдо «${res.recipe.name}» (${res.recipe.time} мин) — КБЖУ сохранено.`);
+        showToast(`⚡ Ужин заменён на «${res.recipe.name}» (${res.recipe.time} мин) — КБЖУ сохранено.`);
       }
     });
 

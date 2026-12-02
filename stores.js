@@ -1,7 +1,8 @@
-// База магазинов РФ и Сербии (реалистичные ценовые коэффициенты и позиционирование)
+// База магазинов РФ, Сербии и США (реалистичные локальные цены и валюты)
 window.COUNTRIES = {
-  ru: { id: 'ru', name: 'Россия', flag: '🇷🇺', currency: '₽', priceScale: 1.0, defaultWeeklyBudget: 6000 },
-  rs: { id: 'rs', name: 'Сербия', flag: '🇷🇸', currency: 'RSD', priceScale: 1.38, defaultWeeklyBudget: 8500 },
+  ru: { id: 'ru', name: 'Россия', flag: '🇷🇺', currency: '₽', prefix: false, priceScale: 1.0, defaultWeeklyBudget: 6000, budgetStep: 100 },
+  rs: { id: 'rs', name: 'Сербия', flag: '🇷🇸', currency: 'RSD', prefix: false, priceScale: 1.38, defaultWeeklyBudget: 8500, budgetStep: 100 },
+  us: { id: 'us', name: 'США', flag: '🇺🇸', currency: '$', prefix: true, priceScale: 0.0235, defaultWeeklyBudget: 120, budgetStep: 5 },
 };
 
 window.STORES_DATA = [
@@ -40,6 +41,18 @@ window.STORES_DATA = [
   { id: 'sunce_rs', country: 'rs', name: 'Sunce', short: 'SN', color: '#F59E0B', bg: '#FEF3C7', multiplier: 0.99, tier: 'Супермаркет / у дома', delivery: false },
   { id: 'wolt_rs', country: 'rs', name: 'Wolt Market', short: 'W', color: '#009DE0', bg: '#E5F6FD', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
   { id: 'glovo_rs', country: 'rs', name: 'Glovo Market', short: 'GL', color: '#FFC244', bg: '#FFF7E0', multiplier: 1.25, tier: 'Экспресс-доставка', delivery: true },
+
+  // ===== США =====
+  { id: 'walmart_us', country: 'us', name: 'Walmart', short: 'W', color: '#0071DC', bg: '#E6F1FC', multiplier: 0.95, tier: 'Гипермаркет', delivery: true },
+  { id: 'aldi_us', country: 'us', name: 'ALDI', short: 'AL', color: '#004B93', bg: '#E6EEF7', multiplier: 0.82, tier: 'Дискаунтер', delivery: false },
+  { id: 'traderjoes_us', country: 'us', name: "Trader Joe's", short: 'TJ', color: '#BA1F33', bg: '#FCEBEF', multiplier: 0.98, tier: 'Здоровые продукты', delivery: false },
+  { id: 'costco_us', country: 'us', name: 'Costco', short: 'CS', color: '#E31837', bg: '#FCEAEB', multiplier: 0.86, tier: 'Мелкий опт / клуб', delivery: true },
+  { id: 'target_us', country: 'us', name: 'Target', short: 'TG', color: '#CC0000', bg: '#FDECEC', multiplier: 1.04, tier: 'Супермаркет', delivery: true },
+  { id: 'kroger_us', country: 'us', name: 'Kroger', short: 'KR', color: '#0056A3', bg: '#E7F0FA', multiplier: 1.02, tier: 'Супермаркет', delivery: true },
+  { id: 'publix_us', country: 'us', name: 'Publix', short: 'PB', color: '#3F8E33', bg: '#EAF6E8', multiplier: 1.12, tier: 'Супермаркет', delivery: true },
+  { id: 'safeway_us', country: 'us', name: 'Safeway', short: 'SW', color: '#E31837', bg: '#FCEAEB', multiplier: 1.09, tier: 'Супермаркет', delivery: true },
+  { id: 'wholefoods_us', country: 'us', name: 'Whole Foods', short: 'WF', color: '#00674B', bg: '#E6F4EF', multiplier: 1.38, tier: 'Органик / премиум', delivery: true },
+  { id: 'amazonfresh_us', country: 'us', name: 'Amazon Fresh', short: 'AF', color: '#232F3E', bg: '#EEF0F3', multiplier: 1.15, tier: 'Экспресс-доставка', delivery: true },
 ];
 
 // Базовая база продуктов (цены ориентировочно для Пятёрочки = 1.0x)

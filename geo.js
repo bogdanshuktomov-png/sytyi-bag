@@ -35,6 +35,17 @@ window.GeoStores = (() => {
     sunce_rs: ['sunce', 'сунце'],
     wolt_rs: ['wolt'],
     glovo_rs: ['glovo'],
+    // США
+    walmart_us: ['walmart'],
+    aldi_us: ['aldi'],
+    traderjoes_us: ['trader joe'],
+    costco_us: ['costco'],
+    target_us: ['target'],
+    kroger_us: ['kroger', 'ralphs', 'fred meyer', 'king soopers'],
+    publix_us: ['publix'],
+    safeway_us: ['safeway', 'albertsons', 'vons'],
+    wholefoods_us: ['whole foods'],
+    amazonfresh_us: ['amazon fresh'],
   };
 
   // Региональное покрытие доставок и нишевых сетей по городам РФ
@@ -177,10 +188,27 @@ window.GeoStores = (() => {
   }
 
   // Оценка доступности сетей по названию города, региону и стране (ru | rs)
+  const US_CITIES = [
+    'New York', 'Los Angeles', 'Chicago', 'Miami', 'Austin', 'Seattle',
+    'San Francisco', 'Boston', 'Denver', 'Dallas', 'Houston', 'Atlanta',
+    'San Diego', 'Philadelphia', 'Phoenix', 'Las Vegas', 'Portland', 'Washington', 'Orlando', 'Brooklyn'
+  ];
+
   function getAvailabilityByCity(cityName, regionName = '', country = 'ru') {
     const norm = normalizeCity(cityName);
     const reg = normalizeCity(regionName);
     const result = {};
+
+    const isUS = country === 'us' ||
+      reg.includes('united states') || reg.includes('сша') ||
+      US_CITIES.some(c => normalizeCity(c) === norm);
+
+    if (isUS) {
+      ['walmart_us', 'aldi_us', 'traderjoes_us', 'costco_us', 'target_us', 'kroger_us', 'publix_us', 'safeway_us', 'wholefoods_us', 'amazonfresh_us'].forEach(id => {
+        result[id] = { available: true, reason: id === 'amazonfresh_us' ? 'доставка 1–2 ч' : 'в городе', distance: null };
+      });
+      return result;
+    }
 
     const isSerbia = country === 'rs' ||
       reg.includes('серби') || reg.includes('srbij') || reg.includes('serbia') || reg.includes('войводин') || reg.includes('vojvodin') ||
@@ -379,9 +407,10 @@ window.GeoStores = (() => {
     if (!cleanCity) return [];
 
     try {
-      const codes = preferredCountry === 'rs' ? 'rs,ru' : 'ru,rs';
+      const codes = preferredCountry === 'us' ? 'us' : (preferredCountry === 'rs' ? 'rs,ru' : 'ru,rs');
+      const lang = preferredCountry === 'us' ? 'en,ru' : 'ru';
       const nomResp = await fetchWithTimeout(
-        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${codes}&limit=8&addressdetails=1&accept-language=ru&q=${encodeURIComponent(cleanCity)}`,
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${codes}&limit=8&addressdetails=1&accept-language=${lang}&q=${encodeURIComponent(cleanCity)}`,
         { headers: { 'Accept': 'application/json' } },
         4000
       );
@@ -394,12 +423,12 @@ window.GeoStores = (() => {
         const addr = item.address || {};
         const name = addr.city || addr.town || addr.village || addr.hamlet || (item.display_name || '').split(',')[0].trim();
         const region = addr.state || addr.region || addr.county || '';
-        const cc = addr.country_code === 'rs' ? 'rs' : 'ru';
+        const cc = addr.country_code === 'us' ? 'us' : (addr.country_code === 'rs' ? 'rs' : 'ru');
         if (!name) continue;
         const key = `${cc}|${normalizeCity(name)}|${normalizeCity(region)}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        const countryTag = cc === 'rs' ? 'Сербия' : '';
+        const countryTag = cc === 'us' ? 'США' : (cc === 'rs' ? 'Сербия' : '');
         const suffix = [region && normalizeCity(region) !== normalizeCity(name) ? region : '', countryTag].filter(Boolean).join(', ');
         candidates.push({
           name,
@@ -465,8 +494,9 @@ window.GeoStores = (() => {
     if (candidates.length === 1) {
       return detectForCandidate(candidates[0]);
     }
+    const isUs = preferredCountry === 'us' || US_CITIES.some(c => normalizeCity(c) === normalizeCity(cleanCity));
     const isRs = preferredCountry === 'rs' || SERBIAN_CITIES.some(c => normalizeCity(c) === normalizeCity(cleanCity));
-    const country = isRs ? 'rs' : 'ru';
+    const country = isUs ? 'us' : (isRs ? 'rs' : 'ru');
     return {
       city: cleanCity,
       country,
@@ -479,6 +509,7 @@ window.GeoStores = (() => {
   return {
     POPULAR_CITIES,
     SERBIAN_CITIES,
+    US_CITIES,
     formatDistance,
     getAvailabilityByCity,
     detectByGPS,
