@@ -2367,6 +2367,14 @@
             </div>
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
           </button>
+
+          <button id="btn-replay-tour" class="settings-action-card" type="button">
+            <div>
+              <div class="settings-action-title">💡 Показать подсказки по приложению</div>
+              <div class="settings-action-sub">Короткий гид из 5 шагов: куда нажимать и где прячутся главные фишки</div>
+            </div>
+            <span style="font-size:18px; color:var(--ink-muted);">›</span>
+          </button>
         </div>
 
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
@@ -2533,6 +2541,22 @@
       render();
       showToast('Блюда оптимизированы под твой бюджет.');
     });
+
+    document.getElementById('btn-replay-tour')?.addEventListener('click', () => {
+      state.tourDone = false;
+      state.activeTab = 'menu';
+      render();
+      setTimeout(() => startOnboardingTour(0), 260);
+    });
+
+    // Автозапуск короткого гида при первом входе на дашборд
+    if (!state.tourDone && state.activeTab === 'menu' && !state.storeMode) {
+      setTimeout(() => {
+        if (state.view === 'dashboard' && !state.tourDone && !document.getElementById('tour-layer')) {
+          startOnboardingTour(0);
+        }
+      }, 450);
+    }
 
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2940,6 +2964,107 @@
         showToast(`Пример напоминания: ${body}`);
       }
     });
+  }
+
+  // ===== ИНТЕРАКТИВНЫЙ ГИД СО СНОСКАМИ (ПЕРВЫЙ ЗАПУСК) =====
+  const TOUR_STEPS = [
+    {
+      selector: '.tab-bar-6',
+      title: 'Главные разделы',
+      text: 'Здесь всё под рукой: 📅 Меню, 🔥 Дневник КБЖУ (с добавлением своих рецептов), 🛒 Корзина, 🧊 Остатки, 📊 Итоги и ⚙️ Настройки.',
+    },
+    {
+      selector: '.day-pills',
+      title: 'Дни недели и свайп',
+      text: 'Переключай дни нажатием или просто смахивай экран влево/вправо. Если в семье 2+ человека — ниже можно переключать КБЖУ между людьми.',
+    },
+    {
+      selector: '#btn-open-craving',
+      title: '✨ Хочу конкретное блюдо',
+      text: 'Захотелось борща, шаурмы или сырников? Нажми сюда — выбери блюдо из 272 рецептов, и оно само встроится в меню и корзину.',
+    },
+    {
+      selector: '.btn-recipe-highlight',
+      title: '👨‍🍳 Умный рецепт',
+      text: 'Внутри видно КБЖУ каждого ингредиента, можно убавить жир, заменить продукт, отметить «Не готовлю» или добавить гостей.',
+    },
+    {
+      selector: '[data-tab="shopping"]',
+      title: '🛒 Корзина и режим «В магазине»',
+      text: 'Список покупок уже посчитан целыми упаковками под твой бюджет. Внутри есть удобный чек-лист «Я в магазине» и короткая ссылка для семьи.',
+    },
+  ];
+
+  function closeOnboardingTour() {
+    document.getElementById('tour-layer')?.remove();
+    state.tourDone = true;
+    saveState();
+  }
+
+  function startOnboardingTour(stepIdx = 0) {
+    document.getElementById('tour-layer')?.remove();
+    const steps = TOUR_STEPS.filter(s => document.querySelector(s.selector));
+    if (steps.length === 0 || stepIdx >= steps.length) {
+      closeOnboardingTour();
+      return;
+    }
+
+    const step = steps[stepIdx];
+    const target = document.querySelector(step.selector);
+    if (!target) {
+      closeOnboardingTour();
+      return;
+    }
+
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    const renderOverlay = () => {
+      document.getElementById('tour-layer')?.remove();
+      const rect = target.getBoundingClientRect();
+      const pad = 6;
+      const top = Math.max(8, rect.top - pad);
+      const left = Math.max(6, rect.left - pad);
+      const width = Math.min(window.innerWidth - 12, rect.width + pad * 2);
+      const height = rect.height + pad * 2;
+
+      const spaceBelow = window.innerHeight - (top + height);
+      const placeAbove = spaceBelow < 210 && top > 210;
+
+      const layer = document.createElement('div');
+      layer.id = 'tour-layer';
+      layer.className = 'tour-layer';
+      layer.innerHTML = `
+        <div class="tour-spotlight" style="top:${top}px; left:${left}px; width:${width}px; height:${height}px;"></div>
+        <div class="tour-tooltip" style="${placeAbove ? `bottom:${window.innerHeight - top + 12}px;` : `top:${top + height + 12}px;`}">
+          <div class="tour-tooltip-head">
+            <img class="tour-mascot-mini" src="brand_mascot.jpg" alt="" />
+            <div style="flex:1; min-width:0;">
+              <div class="tour-step-count">Подсказка ${stepIdx + 1} из ${steps.length}</div>
+              <div class="tour-title">${step.title}</div>
+            </div>
+            <button type="button" id="tour-skip-x" class="icon-btn" style="width:30px; height:30px; font-size:13px;" aria-label="Закрыть">✕</button>
+          </div>
+          <div class="tour-text">${step.text}</div>
+          <div class="tour-actions">
+            <button type="button" id="tour-skip-btn" class="link-btn" style="font-size:13px; color:var(--ink-muted);">Пропустить</button>
+            <button type="button" id="tour-next-btn" class="btn-primary" style="width:auto; min-height:38px; padding:8px 16px; font-size:13.5px;">
+              ${stepIdx + 1 < steps.length ? 'Далее →' : 'Понятно, поехали! 🚀'}
+            </button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(layer);
+
+      document.getElementById('tour-skip-x')?.addEventListener('click', closeOnboardingTour);
+      document.getElementById('tour-skip-btn')?.addEventListener('click', closeOnboardingTour);
+      document.getElementById('tour-next-btn')?.addEventListener('click', () => {
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        if (stepIdx + 1 < steps.length) startOnboardingTour(stepIdx + 1);
+        else closeOnboardingTour();
+      });
+    };
+
+    setTimeout(renderOverlay, 240);
   }
 
   // ===== Модалка «Хочу конкретное блюдо» (выбор из выпадающего списка нашей базы 278 блюд) =====

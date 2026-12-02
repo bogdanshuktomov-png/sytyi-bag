@@ -2205,6 +2205,82 @@ img {
   font-size: 12.5px;
 }
 
+/* ===== Интерактивный тур со сносками ===== */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: auto;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 3px var(--brand), 0 0 0 9999px rgba(15, 24, 20, 0.56);
+  pointer-events: none;
+  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tour-tooltip {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 18px 42px rgba(15, 24, 20, 0.28);
+  animation: tabReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.tour-mascot-mini {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  outline: none;
+  border: 1px solid var(--border);
+}
+
+.tour-step-count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brand);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tour-title {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.tour-text {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  margin-bottom: 12px;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .cr-builder-box {
   padding: 12px;
   border-radius: var(--radius-md);
@@ -3416,6 +3492,82 @@ img {
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1.35;
+}
+
+/* ===== Интерактивный тур со сносками ===== */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: auto;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 3px var(--brand), 0 0 0 9999px rgba(15, 24, 20, 0.56);
+  pointer-events: none;
+  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tour-tooltip {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 18px 42px rgba(15, 24, 20, 0.28);
+  animation: tabReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.tour-mascot-mini {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  outline: none;
+  border: 1px solid var(--border);
+}
+
+.tour-step-count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brand);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tour-title {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.tour-text {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  margin-bottom: 12px;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .cr-builder-box {
