@@ -89,7 +89,6 @@ window.RationEngine = (() => {
   function findRecipe(recipeId, customRecipes = []) {
     return (
       window.RECIPES_DB.find(r => r.id === recipeId) ||
-      (window.CRAVING_TEMPLATES || []).map(t => t.recipe).find(r => r.id === recipeId) ||
       (customRecipes || []).find(r => r.id === recipeId) ||
       null
     );

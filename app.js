@@ -3084,11 +3084,8 @@
     const storeFactor = window.RationEngine.getStorePriceFactor(store);
     const promos = state.usePromos ? window.RationEngine.getStorePromos(store.id) : null;
 
-    // Объединяем всю базу рецептов + 6 шаблонов без дублей
-    const allDishes = [
-      ...window.RECIPES_DB,
-      ...(window.CRAVING_TEMPLATES || []).map(t => t.recipe),
-    ].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    // Вся база 272 рецептов (100% с индивидуальными фото)
+    const allDishes = [...window.RECIPES_DB].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
     let selectedDay = state.activeDay;
     let selectedMeal = activeMeals.includes('lunch') ? 'lunch' : activeMeals[0];
