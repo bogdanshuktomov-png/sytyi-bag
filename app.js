@@ -1445,7 +1445,7 @@
           </div>
         ` : ''}
 
-        <div>
+        <div class="tab-content-stage">
           ${state.activeTab === 'menu' ? renderMenuTab(plan, summary) : ''}
           ${state.activeTab === 'diary' ? renderDiaryTab(plan, summary) : ''}
           ${state.activeTab === 'shopping' ? renderShoppingTab(summary) : ''}
@@ -1468,6 +1468,10 @@
     const dayLogs = (state.dayLogs && state.dayLogs[dayIdx]) || {};
     const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
 
+    const swipeDirCls = state.daySlideDir === 'left'
+      ? 'slide-from-left'
+      : (state.daySlideDir === 'right' ? 'slide-from-right' : '');
+
     return `
       <div class="day-pills">
         ${plan.days.map((d, idx) => `
@@ -1487,7 +1491,7 @@
         </div>
       ` : ''}
 
-      <div id="menu-swipe-area" class="menu-swipe-area">
+      <div id="menu-swipe-area" class="menu-swipe-area ${swipeDirCls}">
         <div class="menu-day-header-row">
           <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
           <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
@@ -2475,45 +2479,115 @@
     });
 
     document.querySelectorAll('[data-tab]').forEach(btn => {
-      btn.addEventListener('click', () => { state.activeTab = btn.dataset.tab; render(); });
+      btn.addEventListener('click', () => {
+        state.daySlideDir = null;
+        state.activeTab = btn.dataset.tab;
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        render();
+      });
     });
 
     document.querySelectorAll('[data-day]').forEach(btn => {
-      btn.addEventListener('click', () => { state.activeDay = Number(btn.dataset.day); render(); });
+      btn.addEventListener('click', () => {
+        const nextDay = Number(btn.dataset.day);
+        if (nextDay === state.activeDay) return;
+        state.daySlideDir = nextDay > state.activeDay ? 'right' : 'left';
+        state.activeDay = nextDay;
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        render();
+        requestAnimationFrame(() => {
+          document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        });
+      });
     });
 
-    // Свайп влево / вправо между днями недели в меню
+    // Предзагрузка фото соседних дней, чтобы при свайпе картинки появлялись мгновенно без мигания
+    if (state.activeTab === 'menu' && state.plan?.days?.length > 1) {
+      [state.activeDay - 1, state.activeDay + 1].forEach(idx => {
+        const adj = state.plan.days[idx];
+        if (!adj) return;
+        Object.values(adj.meals || {}).forEach(e => {
+          const rec = window.RationEngine.findRecipe(e.recipeId, state.customRecipes);
+          if (rec) {
+            const img = new Image();
+            img.src = window.Visuals.getRecipePhoto(rec);
+          }
+        });
+      });
+    }
+
+    // Интерактивный свайп влево / вправо между днями недели (следует за пальцем + пружинный отскок)
     const swipeArea = document.getElementById('menu-swipe-area');
     if (swipeArea && state.plan?.days?.length > 1) {
       let touchStartX = 0;
       let touchStartY = 0;
-      let touchTracking = false;
+      let lockedAxis = null; // 'x' | 'y' | null
+      let lastDx = 0;
 
       swipeArea.addEventListener('touchstart', e => {
         if (e.touches.length !== 1) return;
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
-        touchTracking = true;
+        lockedAxis = null;
+        lastDx = 0;
+        swipeArea.style.transition = 'none';
+      }, { passive: true });
+
+      swipeArea.addEventListener('touchmove', e => {
+        if (e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (!lockedAxis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+          lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+        }
+        if (lockedAxis !== 'x') return;
+        lastDx = dx;
+        const totalDays = state.plan.days.length;
+        const atEdge = (dx > 0 && state.activeDay === 0) || (dx < 0 && state.activeDay === totalDays - 1);
+        const factor = atEdge ? 0.16 : 0.44;
+        const shift = Math.max(-130, Math.min(130, dx * factor));
+        const fade = Math.max(0.72, 1 - Math.abs(shift) / 320);
+        swipeArea.style.transform = `translate3d(${shift}px, 0, 0)`;
+        swipeArea.style.opacity = String(fade);
+      }, { passive: true });
+
+      const resetSwipePos = () => {
+        swipeArea.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        swipeArea.style.transform = 'translate3d(0, 0, 0)';
+        swipeArea.style.opacity = '1';
+      };
+
+      swipeArea.addEventListener('touchcancel', () => {
+        lockedAxis = null;
+        resetSwipePos();
       }, { passive: true });
 
       swipeArea.addEventListener('touchend', e => {
-        if (!touchTracking || !e.changedTouches.length) return;
-        touchTracking = false;
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        const dy = e.changedTouches[0].clientY - touchStartY;
-        if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+        if (lockedAxis !== 'x') {
+          lockedAxis = null;
+          return;
+        }
+        lockedAxis = null;
+        const dx = e.changedTouches.length ? (e.changedTouches[0].clientX - touchStartX) : lastDx;
+        if (Math.abs(dx) < 48) {
+          resetSwipePos();
+          return;
+        }
 
         const totalDays = state.plan.days.length;
         const nextDay = dx < 0
           ? Math.min(totalDays - 1, state.activeDay + 1)
           : Math.max(0, state.activeDay - 1);
         if (nextDay !== state.activeDay) {
+          state.daySlideDir = nextDay > state.activeDay ? 'right' : 'left';
           state.activeDay = nextDay;
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
           render();
           requestAnimationFrame(() => {
             document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
           });
+        } else {
+          resetSwipePos();
         }
       }, { passive: true });
     }
