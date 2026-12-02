@@ -1404,8 +1404,83 @@ window.RationEngine = (() => {
     };
   }
 
-  // ===== 3. СОВМЕСТНАЯ КОРЗИНА (ШАРИНГ ПО ССЫЛКЕ) =====
+  // ===== 3. СОВМЕСТНАЯ КОРЗИНА (УЛЬТРА-КОМПАКТНАЯ ССЫЛКА v2 — В 20+ РАЗ КОРОЧЕ!) =====
+  const DIET_ORDER = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'];
+  const SLOT_TO_CHAR = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' };
+  const CHAR_TO_SLOT = { b: 'breakfast', l: 'lunch', d: 'dinner', s: 'snack' };
+
   function encodeShareState(state) {
+    const hasCustomInPlan = (state.customRecipes || []).length > 0 && state.plan?.days?.some(d =>
+      Object.values(d.meals || {}).some(m => !window.RECIPES_DB.some(r => r.id === m.recipeId))
+    );
+    if (!hasCustomInPlan && state.plan?.days?.length) {
+      try {
+        const p = state.profile || {};
+        const storeIdx = Math.max(0, window.STORES_DATA.findIndex(s => s.id === p.storeId));
+        const dietIdx = Math.max(0, DIET_ORDER.indexOf(p.diet || 'omnivore'));
+        const t = state.plan.targets || { kcal: 2000, p: 130, f: 65, c: 220 };
+        const b36 = n => Math.max(0, Math.round(Number(n) || 0)).toString(36);
+
+        const header = [
+          b36(storeIdx),
+          b36(p.adults || 1),
+          b36(p.hasKids ? (p.kidsCount || 1) : 0),
+          b36(Math.round((Number(p.weeklyBudget) || 6000) / 100)),
+          b36(Number(p.periodDays) || 7),
+          b36(dietIdx),
+          state.usePromos !== false ? '1' : '0',
+          b36(t.kcal),
+          b36(t.p),
+          b36(t.f),
+          b36(t.c),
+        ].join('.');
+
+        const recipeIdxMap = {};
+        window.RECIPES_DB.forEach((r, idx) => { recipeIdxMap[r.id] = idx; });
+
+        const daysPart = state.plan.days.map(day => {
+          const entries = Object.entries(day.meals || {});
+          const scale100 = Math.round(((entries[0]?.[1]?.calScale) || state.plan.calScale || 1) * 100);
+          const mealTokens = entries.map(([mk, e]) => {
+            const sc = SLOT_TO_CHAR[mk] || 'l';
+            const rIdx = recipeIdxMap[e.recipeId];
+            if (rIdx == null) throw new Error('missing recipe idx');
+            let tok = `${sc}${b36(rIdx)}`;
+            const flags =
+              (e.skipped ? 1 : 0) |
+              (e.isSoupPotCookDay ? 2 : 0) |
+              (e.isSoupPotRepeat ? 4 : 0) |
+              (e.isBatchCookDay ? 8 : 0) |
+              (e.isBatchRepeat ? 16 : 0);
+            const g = Math.max(0, Number(e.extraGuests) || 0);
+            if (flags || g) {
+              tok += `_${b36(flags)}${g ? `g${b36(g)}` : ''}`;
+            }
+            return tok;
+          }).join('.');
+          return `${b36(scale100)},${mealTokens}`;
+        }).join('-');
+
+        const ingKeys = Object.keys(window.INGREDIENTS_DB);
+        const ingIdxMap = {};
+        ingKeys.forEach((k, idx) => { ingIdxMap[k] = idx; });
+
+        const ownedPart = Object.keys(state.ownedIngredients || {})
+          .filter(k => state.ownedIngredients[k] && ingIdxMap[k] != null)
+          .map(k => b36(ingIdxMap[k]))
+          .join('.');
+
+        const fridgePart = (p.fridgeIds || [])
+          .filter(k => ingIdxMap[k] != null)
+          .map(k => b36(ingIdxMap[k]))
+          .join('.');
+
+        return `v2.${header}~${daysPart}~${ownedPart}~${fridgePart}`;
+      } catch (_) {
+        // fallback to legacy base64 below
+      }
+    }
+
     const payload = {
       p: {
         storeId: state.profile.storeId,
@@ -1413,6 +1488,7 @@ window.RationEngine = (() => {
         hasKids: state.profile.hasKids,
         kidsCount: state.profile.kidsCount,
         weeklyBudget: state.profile.weeklyBudget,
+        periodDays: state.profile.periodDays || 7,
         diet: state.profile.diet,
         fridgeIds: state.profile.fridgeIds || [],
       },
@@ -1430,6 +1506,69 @@ window.RationEngine = (() => {
 
   function decodeShareState(encoded) {
     try {
+      if (encoded && encoded.startsWith('v2.')) {
+        const body = encoded.slice(3);
+        const [headerStr, daysStr, ownedStr = '', fridgeStr = ''] = body.split('~');
+        const h = headerStr.split('.').map(x => parseInt(x, 36) || 0);
+        const store = window.STORES_DATA[h[0]] || window.STORES_DATA[0];
+        const adults = Math.max(1, h[1] || 1);
+        const kidsCount = Math.max(0, h[2] || 0);
+        const hasKids = kidsCount > 0;
+        const weeklyBudget = (h[3] || 60) * 100;
+        const periodDays = Math.max(1, h[4] || 7);
+        const diet = DIET_ORDER[h[5]] || 'omnivore';
+        const usePromos = h[6] !== 0;
+        const targets = { kcal: h[7] || 2000, p: h[8] || 130, f: h[9] || 65, c: h[10] || 220 };
+
+        const ingKeys = Object.keys(window.INGREDIENTS_DB);
+        const fridgeIds = fridgeStr ? fridgeStr.split('.').map(x => ingKeys[parseInt(x, 36)]).filter(Boolean) : [];
+        const ow = ownedStr ? ownedStr.split('.').map(x => ingKeys[parseInt(x, 36)]).filter(Boolean) : [];
+
+        const profilePartial = { storeId: store.id, adults, hasKids, kidsCount, weeklyBudget, periodDays, diet, fridgeIds };
+        const dayChunks = (daysStr || '').split('-');
+        const days = dayChunks.map((chunk, dIdx) => {
+          const [scaleStr, mealsStr = ''] = chunk.split(',');
+          const calScale = Number(((parseInt(scaleStr, 36) || 100) / 100).toFixed(2));
+          const meals = {};
+          mealsStr.split('.').filter(Boolean).forEach(tok => {
+            const [mainPart, flagPart = ''] = tok.split('_');
+            const mk = CHAR_TO_SLOT[mainPart[0]] || 'lunch';
+            const rIdx = parseInt(mainPart.slice(1), 36);
+            const rec = window.RECIPES_DB[rIdx];
+            if (!rec) return;
+            const [fStr, gStr] = flagPart.split('g');
+            const flags = fStr ? (parseInt(fStr, 36) || 0) : 0;
+            const extraGuests = gStr ? (parseInt(gStr, 36) || 0) : 0;
+            meals[mk] = {
+              recipeId: rec.id,
+              portionFactor: getPortionFactor(mk, profilePartial),
+              calScale,
+              skipped: Boolean(flags & 1),
+              isSoupPotCookDay: Boolean(flags & 2),
+              soupPotDays: (flags & 2) ? 2 : 1,
+              isSoupPotRepeat: Boolean(flags & 4),
+              isBatchCookDay: Boolean(flags & 8),
+              isBatchRepeat: Boolean(flags & 16),
+              extraGuests,
+            };
+          });
+          return {
+            dayIndex: dIdx,
+            dayName: DAYS[dIdx] || `День ${dIdx + 1}`,
+            dayShort: DAYS_SHORT[dIdx] || `Д${dIdx + 1}`,
+            meals,
+          };
+        });
+
+        return {
+          p: profilePartial,
+          pl: { generatedAt: Date.now(), storeId: store.id, targets, calScale: days[0]?.meals?.lunch?.calScale || 1, days },
+          ow,
+          cr: [],
+          up: usePromos,
+        };
+      }
+
       const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);

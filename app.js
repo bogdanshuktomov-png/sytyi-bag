@@ -117,8 +117,10 @@
   }
 
   function checkIncomingShareLink() {
-    if (!location.hash.startsWith('#share=')) return;
-    const encoded = location.hash.slice('#share='.length);
+    let encoded = '';
+    if (location.hash.startsWith('#s=')) encoded = location.hash.slice('#s='.length);
+    else if (location.hash.startsWith('#share=')) encoded = location.hash.slice('#share='.length);
+    else return;
     const decoded = window.RationEngine.decodeShareState(encoded);
     if (decoded && decoded.pl && decoded.p) {
       state.profile = { ...state.profile, ...decoded.p };
@@ -2565,8 +2567,8 @@
 
     document.getElementById('btn-share-family')?.addEventListener('click', () => {
       const encoded = window.RationEngine.encodeShareState(state);
-      const url = `${location.origin}${location.pathname}#share=${encoded}`;
-      copyText(url, 'Ссылка на совместную корзину скопирована.');
+      const url = `${location.origin}${location.pathname}#s=${encoded}`;
+      copyText(url, 'Короткая ссылка на совместную корзину скопирована.');
     });
 
     document.getElementById('btn-copy-tg')?.addEventListener('click', () => {
