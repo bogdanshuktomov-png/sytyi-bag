@@ -553,15 +553,43 @@
         calloutText = 'Хватит с запасом — сможем добавить лосось, креветки, ягоды и заготовки.';
       }
 
+      const isCustomPeriod = periodDays !== 7 && periodDays !== 30;
+      const showWizCustom = isCustomPeriod || !!state.wizardCustomPeriodOpen;
+
       return `
         <div class="section-caption" style="margin-top:0;">ПЕРИОД ЗАКУПКИ</div>
-        <div class="pill-group" style="margin-bottom:18px;">
+        <div class="pill-group" style="margin-bottom:${showWizCustom ? '10px' : '18px'};">
           ${window.RationEngine.PERIOD_OPTIONS.map(opt => `
-            <button class="pill-btn ${periodDays === opt.days ? 'active' : ''}" data-period-days="${opt.days}" style="flex:1; text-align:center;">
+            <button type="button" class="pill-btn ${periodDays === opt.days && !state.wizardCustomPeriodOpen ? 'active' : ''}" data-period-days="${opt.days}" style="flex:1; text-align:center;">
               ${opt.label} (${opt.short})
             </button>
           `).join('')}
+          <button type="button" id="btn-wiz-custom-period" class="pill-btn ${showWizCustom ? 'active' : ''}" style="flex:1; text-align:center;">
+            Свой срок${isCustomPeriod ? ` (${periodDays} дн.)` : ''}
+          </button>
         </div>
+
+        ${showWizCustom ? `
+          <div class="custom-period-box" style="margin-top:0; margin-bottom:16px;">
+            <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:8px;">
+              КОЛИЧЕСТВО ДНЕЙ (ОТ 1 ДО 60)
+            </div>
+            <div class="custom-period-stepper">
+              <button type="button" id="btn-wiz-days-minus" class="qty-btn" aria-label="Меньше дней">−</button>
+              <input id="wiz-days-input" class="custom-period-input tabular" type="number" min="1" max="60" value="${periodDays}" />
+              <span style="font-size:14px; font-weight:700; color:var(--ink-muted);">дн.</span>
+              <button type="button" id="btn-wiz-days-plus" class="qty-btn" aria-label="Больше дней">+</button>
+              <button type="button" id="btn-wiz-days-apply" class="btn-primary" style="width:auto; min-height:40px; padding:8px 14px; font-size:13px; margin-left:auto;">
+                Применить
+              </button>
+            </div>
+            <div class="custom-period-chips">
+              ${[3, 5, 10, 14, 21, 45].map(d => `
+                <button type="button" class="custom-period-chip ${periodDays === d ? 'active' : ''}" data-wiz-days-chip="${d}">${d} дн.</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <div class="budget-hero">
           <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em; margin-bottom:6px;">
@@ -1076,15 +1104,51 @@
       });
     });
 
+    const applyWizardPeriodDays = (rawDays, keepCustomOpen = false) => {
+      const prevDays = Number(state.profile.periodDays) || 7;
+      const nextDays = Math.max(1, Math.min(60, Math.round(Number(rawDays) || 7)));
+      const bStep = window.RationEngine.getCountryMeta(state.profile.country || 'ru').budgetStep || 100;
+      state.wizardCustomPeriodOpen = keepCustomOpen;
+      if (prevDays !== nextDays) {
+        state.profile.weeklyBudget = Math.max(bStep * 4, Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / bStep) * bStep);
+        state.profile.periodDays = nextDays;
+      }
+      render();
+    };
+
     document.querySelectorAll('[data-period-days]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const prevDays = Number(state.profile.periodDays) || 7;
-        const nextDays = Number(btn.dataset.periodDays) || 7;
-        if (prevDays !== nextDays) {
-          state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / 100) * 100;
-          state.profile.periodDays = nextDays;
-          render();
-        }
+        applyWizardPeriodDays(Number(btn.dataset.periodDays) || 7, false);
+      });
+    });
+
+    document.getElementById('btn-wiz-custom-period')?.addEventListener('click', () => {
+      state.wizardCustomPeriodOpen = !state.wizardCustomPeriodOpen;
+      render();
+    });
+
+    document.getElementById('btn-wiz-days-minus')?.addEventListener('click', () => {
+      const inp = document.getElementById('wiz-days-input');
+      applyWizardPeriodDays((Number(inp?.value) || Number(state.profile.periodDays) || 7) - 1, true);
+    });
+
+    document.getElementById('btn-wiz-days-plus')?.addEventListener('click', () => {
+      const inp = document.getElementById('wiz-days-input');
+      applyWizardPeriodDays((Number(inp?.value) || Number(state.profile.periodDays) || 7) + 1, true);
+    });
+
+    document.getElementById('btn-wiz-days-apply')?.addEventListener('click', () => {
+      const inp = document.getElementById('wiz-days-input');
+      applyWizardPeriodDays(Number(inp?.value) || 7, true);
+    });
+
+    document.getElementById('wiz-days-input')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') applyWizardPeriodDays(Number(e.target.value) || 7, true);
+    });
+
+    document.querySelectorAll('[data-wiz-days-chip]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyWizardPeriodDays(Number(btn.dataset.wizDaysChip) || 7, true);
       });
     });
 
