@@ -1231,9 +1231,11 @@ img {
 .footer-actions {
   margin-top: 20px;
   padding-top: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   position: sticky;
   bottom: 0;
-  background: linear-gradient(to top, var(--bg) 78%, rgba(247, 250, 248, 0));
+  z-index: 20;
+  background: linear-gradient(to top, var(--bg) 82%, rgba(250, 248, 244, 0));
 }
 
 .btn-primary {
@@ -1381,12 +1383,12 @@ img {
   position: relative;
   z-index: 2;
   background: linear-gradient(105deg, rgba(16, 46, 33, 0.94) 0%, rgba(16, 46, 33, 0.76) 58%, rgba(22, 138, 86, 0.34) 100%);
-  padding: 20px 22px;
+  padding: 14px 18px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
 }
 
 .dash-hero .brand-mark {
@@ -2978,9 +2980,149 @@ img {
   padding: 2px;
 }
 
-/* ===== 5-Tab Bar, Dedicated Diary Checklist & Craving Preview Card ===== */
+/* ===== 5/6-Tab Bar, Settings Tab & Menu Action Bar ===== */
 .tab-bar-5 {
   grid-template-columns: repeat(5, 1fr) !important;
+}
+
+.tab-bar-6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  position: sticky;
+  top: 6px;
+  z-index: 25;
+  box-shadow: var(--shadow-sm);
+}
+
+.tab-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-count-badge {
+  position: absolute;
+  top: -6px;
+  right: -11px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.menu-day-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 4px;
+  flex-wrap: wrap;
+}
+
+.settings-action-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.settings-action-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.settings-action-card:hover {
+  border-color: var(--brand);
+  background: var(--surface);
+}
+
+.settings-action-card:active {
+  transform: scale(0.99);
+}
+
+.settings-action-title {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.settings-action-sub {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.custom-period-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.custom-period-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.custom-period-input {
+  width: 78px;
+  min-height: 40px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 8px;
+}
+
+.custom-period-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.custom-period-chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.custom-period-chip.active,
+.custom-period-chip:hover {
+  border-color: var(--brand);
+  color: var(--brand-hover);
+  background: var(--brand-soft);
 }
 
 @media (max-width: 600px) {
@@ -3182,35 +3324,47 @@ img {
     overflow-x: clip;
   }
 
-  .tab-bar-5 {
+  .tab-bar-5,
+  .tab-bar-6 {
     width: 100%;
     max-width: 100%;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 2px;
     padding: 4px;
   }
 
-  .tab-bar-5 .tab-btn {
+  .tab-bar-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+
+  .tab-bar-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+
+  .tab-bar-5 .tab-btn,
+  .tab-bar-6 .tab-btn {
     min-width: 0;
-    padding: 7px 2px;
-    font-size: 10.5px;
-    line-height: 1.2;
+    padding: 7px 1px;
+    font-size: 9.5px;
+    line-height: 1.15;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
-  .tab-bar-5 .tab-btn span:first-child {
+  .tab-bar-5 .tab-btn span:first-child,
+  .tab-bar-6 .tab-btn .tab-icon-wrap,
+  .tab-bar-6 .tab-btn > span:first-child {
     font-size: 15px;
     line-height: 1;
   }
 
-  .tab-bar-5 .tab-btn span:last-child {
+  .tab-bar-5 .tab-btn span:last-child,
+  .tab-bar-6 .tab-btn > span:last-child {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3348,7 +3502,7 @@ img {
 
   /* Отступ снизу у кнопки «Далее» в анкете, чтобы плашка Netlify её не перекрывала */
   .footer-actions {
-    padding-bottom: 56px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .form-grid-2 {

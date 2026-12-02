@@ -2,7 +2,7 @@
   const STORAGE_KEY = 'sytyi_plan_state_v3';
 
   const STEP_META = [
-    { name: 'Магазин и бюджет', title: 'Где, на кого и какой бюджет?', sub: 'Подстроим цены, упаковки и размер порций под твой магазин и семью.' },
+    { name: 'Магазин и бюджет', title: 'Выбери магазин и бюджет', sub: 'Подстроим размер порций и корзину под твой магазин' },
     { name: 'Цель и КБЖУ', title: 'Твоя цель и режим питания', sub: 'Рассчитаем точную норму КБЖУ и приёмы пищи на каждый день.' },
     { name: 'Вкусы и фильтры', title: 'Что ты любишь есть?', sub: 'Отметь направления — а аллергии и технику при желании раскрой ниже.' },
   ];
@@ -265,8 +265,8 @@
         <div class="wizard-brand-banner">
           <img class="wizard-brand-banner-bg" src="brand_banner.jpg" alt="" />
           <div class="wizard-brand-banner-body">
-            <h2 class="wizard-brand-banner-title">Собери сытный пакет за 30 секунд</h2>
-            <p class="wizard-brand-banner-sub">Реальные цены твоих магазинов, точное КБЖУ и ноль лишних покупок.</p>
+            <h2 class="wizard-brand-banner-title">Собери сытный бэг за минуту</h2>
+            <p class="wizard-brand-banner-sub">Цены твоего магазина, точное КБЖУ и простое меню.</p>
           </div>
         </div>
         ${renderLegacyBlock(1)}
@@ -351,7 +351,7 @@
           <img src="lunch_fish.jpg" alt="Рацион на неделю" />
           <div class="wizard-hero-overlay">
             <div style="font-size:12px; font-weight:700; opacity:0.88;">Без подписок и скрытых оплат</div>
-            <div style="font-size:17px; font-weight:700; letter-spacing:-0.02em;">Меню на 7 дней + чек по реальным упаковкам</div>
+            <div style="font-size:17px; font-weight:700; letter-spacing:-0.02em;">Подбор меню на нужный период и чек по реальным упаковкам</div>
           </div>
         </div>
 
@@ -1308,69 +1308,60 @@
                 <span>Сытый Бэг</span>
                 <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
               </div>
-              <div style="font-size:13.5px; color:rgba(255,255,255,0.88); margin-top:5px;">
-                Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
+              <div style="font-size:13px; color:rgba(255,255,255,0.88); margin-top:4px;">
+                ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''} ·
                 ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
                 Бюджет: ${window.RationEngine.formatRub(budget)}
               </div>
-              <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
-                ${window.RationEngine.PERIOD_OPTIONS.map(opt => `
-                  <button class="btn-glass" data-dash-period="${opt.days}" style="min-height:30px; padding:4px 10px; font-size:12px; ${summary.periodDays === opt.days ? 'background:var(--brand); border-color:var(--brand);' : ''}">
-                    ${opt.label}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="btn-open-craving" class="btn-accent">✨ Хочу блюдо</button>
-              <button id="btn-edit-quiz" class="btn-glass">✏️ Анкета</button>
-              <button id="btn-regen-week" class="btn-glass">🎲 Обновить</button>
             </div>
           </div>
         </div>
 
-        <div class="dash-summary-strip tabular">
-          <div class="kpi-card">
-            <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
-            <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.totalCost)}</div>
-            <div class="kpi-sub">съедим на ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Осталось на кассе</div>
-            <div class="kpi-value">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
-            <div class="kpi-sub">${summary.carryoverSavings > 0
-              ? `С прошлой недели: −${window.RationEngine.formatRub(summary.carryoverSavings)}`
-              : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Среднее КБЖУ / день</div>
-            <div class="kpi-value">${summary.avgDayKcal} ккал</div>
-            <div class="kpi-sub">Цель: ${plan.targets.kcal} ккал</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Баланс Б / Ж / У</div>
-            <div class="kpi-value" style="font-size:18px;">${summary.avgDayP} / ${summary.avgDayF} / ${summary.avgDayC} г</div>
-            <div class="kpi-sub">в среднем за день</div>
-          </div>
-        </div>
-
-        ${isOver ? `
-          <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
-            <div>
-              <strong>Чек выше бюджета на ${window.RationEngine.formatRub(-diff)}</strong><br/>
-              <span style="font-size:13.5px;">Заменим самые дорогие блюда на более выгодные или вычеркни то, что уже есть дома.</span>
-            </div>
-            <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
-          </div>
-        ` : ''}
-
-        <div class="tab-bar tab-bar-5">
+        <div class="tab-bar tab-bar-6">
           <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><span>📅</span><span>Меню</span></button>
           <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><span>🔥</span><span>Дневник</span></button>
-          <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span>🛒</span><span>Корзина${toBuyCount > 0 ? ` (${toBuyCount})` : ''}</span></button>
+          <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap">🛒${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
           <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><span>🧊</span><span>Остатки</span></button>
           <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><span>📊</span><span>Итоги</span></button>
+          <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><span>⚙️</span><span>Настроить</span></button>
         </div>
+
+        ${state.activeTab !== 'settings' ? `
+          <div class="dash-summary-strip tabular">
+            <div class="kpi-card">
+              <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
+              <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.totalCost)}</div>
+              <div class="kpi-sub">съедим на ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Осталось на кассе</div>
+              <div class="kpi-value">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
+              <div class="kpi-sub">${summary.carryoverSavings > 0
+                ? `С прошлой недели: −${window.RationEngine.formatRub(summary.carryoverSavings)}`
+                : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Среднее КБЖУ / день</div>
+              <div class="kpi-value">${summary.avgDayKcal} ккал</div>
+              <div class="kpi-sub">Цель: ${plan.targets.kcal} ккал</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Баланс Б / Ж / У</div>
+              <div class="kpi-value" style="font-size:18px;">${summary.avgDayP} / ${summary.avgDayF} / ${summary.avgDayC} г</div>
+              <div class="kpi-sub">в среднем за день</div>
+            </div>
+          </div>
+
+          ${isOver ? `
+            <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+              <div>
+                <strong>Чек выше бюджета на ${window.RationEngine.formatRub(-diff)}</strong><br/>
+                <span style="font-size:13.5px;">Заменим самые дорогие блюда на более выгодные или вычеркни то, что уже есть дома.</span>
+              </div>
+              <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
+            </div>
+          ` : ''}
+        ` : ''}
 
         <div>
           ${state.activeTab === 'menu' ? renderMenuTab(plan, summary) : ''}
@@ -1378,6 +1369,7 @@
           ${state.activeTab === 'shopping' ? renderShoppingTab(summary) : ''}
           ${state.activeTab === 'fridge' ? renderFridgeTab(summary) : ''}
           ${state.activeTab === 'analytics' ? renderAnalyticsTab(plan, summary) : ''}
+          ${state.activeTab === 'settings' ? renderSettingsTab(summary, budget) : ''}
         </div>
       </div>
     `;
@@ -1413,11 +1405,12 @@
         </div>
       ` : ''}
 
-      <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 10px; flex-wrap:wrap; gap:8px;">
+      <div class="menu-day-header-row">
         <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
-        <div style="font-size:13.5px; color:var(--ink-muted); font-weight:700;" class="tabular">
-          План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
-        </div>
+        <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
+      </div>
+      <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
+        План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
       </div>
 
       <div class="meals-grid">
@@ -1979,6 +1972,83 @@
     `;
   }
 
+  function renderSettingsTab(summary, budget) {
+    const p = state.profile;
+    const days = Number(summary.periodDays) || 7;
+    const isCustom = days !== 7 && days !== 30;
+    const showCustom = isCustom || !!state.customPeriodOpen;
+
+    return `
+      <div class="panel">
+        <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
+        <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
+          Выбери срок — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
+        </p>
+
+        <div class="pill-group">
+          <button class="pill-btn ${days === 7 && !state.customPeriodOpen ? 'active' : ''}" data-dash-period="7" style="flex:1; text-align:center;">
+            1 неделя (7 дн.)
+          </button>
+          <button class="pill-btn ${days === 30 && !state.customPeriodOpen ? 'active' : ''}" data-dash-period="30" style="flex:1; text-align:center;">
+            Месяц (30 дн.)
+          </button>
+          <button id="btn-custom-period-toggle" class="pill-btn ${showCustom ? 'active' : ''}" style="flex:1; text-align:center;">
+            Свой срок${isCustom ? ` (${days} дн.)` : ''}
+          </button>
+        </div>
+
+        ${showCustom ? `
+          <div class="custom-period-box">
+            <div style="font-size:12.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px;">
+              УКАЖИ СВОЁ КОЛИЧЕСТВО ДНЕЙ (ОТ 1 ДО 60)
+            </div>
+            <div class="custom-period-stepper">
+              <button id="btn-custom-period-minus" class="qty-btn" type="button" aria-label="Меньше дней">−</button>
+              <input id="custom-period-input" class="custom-period-input tabular" type="number" min="1" max="60" value="${days}" />
+              <span style="font-size:14px; font-weight:700; color:var(--ink-muted);">дн.</span>
+              <button id="btn-custom-period-plus" class="qty-btn" type="button" aria-label="Больше дней">+</button>
+              <button id="btn-custom-period-apply" class="btn-primary" type="button" style="width:auto; min-height:40px; padding:8px 16px; font-size:13.5px; margin-left:auto;">
+                Применить
+              </button>
+            </div>
+            <div class="custom-period-chips">
+              ${[3, 5, 10, 14, 21, 45].map(d => `
+                <button class="custom-period-chip ${days === d ? 'active' : ''}" data-custom-days-chip="${d}" type="button">${d} дн.</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">⚙️ Управление меню и данными</h3>
+        <p style="margin:0 0 8px; font-size:13.5px; color:var(--ink-muted);">
+          Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
+          ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
+          Цель: ${summary.avgDayKcal} ккал/день
+        </p>
+
+        <div class="settings-action-list">
+          <button id="btn-edit-quiz" class="settings-action-card" type="button">
+            <div>
+              <div class="settings-action-title">✏️ Заполнить данные</div>
+              <div class="settings-action-sub">Изменить магазин, город, состав семьи, бюджет, КБЖУ, диету и вкусы</div>
+            </div>
+            <span style="font-size:18px; color:var(--ink-muted);">›</span>
+          </button>
+
+          <button id="btn-regen-week" class="settings-action-card" type="button">
+            <div>
+              <div class="settings-action-title">🎲 Обновить блюда в меню</div>
+              <div class="settings-action-sub">Собрать новую подборку блюд на текущий срок (${summary.periodMeta.short}) под твои параметры</div>
+            </div>
+            <span style="font-size:18px; color:var(--ink-muted);">›</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   function bindDashboardEvents() {
     document.getElementById('btn-dismiss-shared')?.addEventListener('click', () => {
       state.isSharedView = false;
@@ -1986,17 +2056,58 @@
       render();
     });
 
+    function applyPeriodDays(rawDays, keepCustomOpen = false) {
+      const prevDays = Number(state.profile.periodDays) || 7;
+      const nextDays = Math.max(1, Math.min(60, Math.round(Number(rawDays) || 7)));
+      state.customPeriodOpen = keepCustomOpen;
+      if (prevDays !== nextDays) {
+        state.profile.weeklyBudget = Math.max(500, Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / 100) * 100);
+        state.profile.periodDays = nextDays;
+        render();
+        const meta = window.RationEngine.getPeriodMeta(nextDays);
+        showToast(`Закупка пересчитана на ${meta.genitive} (${meta.short}).`);
+      } else {
+        render();
+      }
+    }
+
     document.querySelectorAll('[data-dash-period]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const prevDays = Number(state.profile.periodDays) || 7;
-        const nextDays = Number(btn.dataset.dashPeriod) || 7;
-        if (prevDays !== nextDays) {
-          state.profile.weeklyBudget = Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / 100) * 100;
-          state.profile.periodDays = nextDays;
-          render();
-          const meta = window.RationEngine.getPeriodMeta(nextDays);
-          showToast(`Закупка пересчитана на ${meta.genitive} (${meta.short}).`);
-        }
+        applyPeriodDays(Number(btn.dataset.dashPeriod) || 7, false);
+      });
+    });
+
+    document.getElementById('btn-custom-period-toggle')?.addEventListener('click', () => {
+      state.customPeriodOpen = !state.customPeriodOpen;
+      render();
+    });
+
+    document.getElementById('btn-custom-period-minus')?.addEventListener('click', () => {
+      const inp = document.getElementById('custom-period-input');
+      const cur = Math.max(1, Math.min(60, (Number(inp?.value) || Number(state.profile.periodDays) || 7) - 1));
+      applyPeriodDays(cur, true);
+    });
+
+    document.getElementById('btn-custom-period-plus')?.addEventListener('click', () => {
+      const inp = document.getElementById('custom-period-input');
+      const cur = Math.max(1, Math.min(60, (Number(inp?.value) || Number(state.profile.periodDays) || 7) + 1));
+      applyPeriodDays(cur, true);
+    });
+
+    document.getElementById('btn-custom-period-apply')?.addEventListener('click', () => {
+      const inp = document.getElementById('custom-period-input');
+      applyPeriodDays(Number(inp?.value) || 7, true);
+    });
+
+    document.getElementById('custom-period-input')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        applyPeriodDays(Number(e.target.value) || 7, true);
+      }
+    });
+
+    document.querySelectorAll('[data-custom-days-chip]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyPeriodDays(Number(btn.dataset.customDaysChip) || 7, true);
       });
     });
 
@@ -2008,8 +2119,9 @@
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
       (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeTab = 'menu';
       render();
-      showToast(`Обновили меню на Неделю ${state.weekNumber}`);
+      showToast(`Обновили блюда в меню на цикл ${state.weekNumber}`);
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);

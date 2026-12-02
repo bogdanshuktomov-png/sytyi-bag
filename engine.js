@@ -11,12 +11,29 @@ window.RationEngine = (() => {
 
   const PERIOD_OPTIONS = [
     { days: 7, label: '1 неделя', short: '7 дн.', genitive: 'неделю' },
-    { days: 14, label: '2 недели', short: '14 дн.', genitive: '2 недели' },
     { days: 30, label: 'Месяц', short: '30 дн.', genitive: 'месяц' },
   ];
 
+  function pluralDays(n) {
+    const abs = Math.abs(Math.round(n)) % 100;
+    const last = abs % 10;
+    if (abs >= 11 && abs <= 19) return 'дней';
+    if (last === 1) return 'день';
+    if (last >= 2 && last <= 4) return 'дня';
+    return 'дней';
+  }
+
   function getPeriodMeta(days) {
-    return PERIOD_OPTIONS.find(p => p.days === Number(days)) || PERIOD_OPTIONS[0];
+    const d = Math.max(1, Math.min(90, Math.round(Number(days) || 7)));
+    const preset = PERIOD_OPTIONS.find(p => p.days === d);
+    if (preset) return preset;
+    return {
+      days: d,
+      label: `${d} ${pluralDays(d)}`,
+      short: `${d} дн.`,
+      genitive: `${d} ${pluralDays(d)}`,
+      isCustom: true,
+    };
   }
 
   let activeCountry = 'ru';
