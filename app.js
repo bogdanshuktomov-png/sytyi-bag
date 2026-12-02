@@ -1874,12 +1874,10 @@
           ${(() => {
             const lm = window.RationEngine.getLivePriceMeta();
             if (!lm || !lm.updatedAt) {
-              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Базовый прайс полки <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить курс/цены</button></div>`;
+              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Базовый прайс полки <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить цены</button></div>`;
             }
             const dt = new Date(lm.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-            const fxTxt = lm.fxRate ? ` · ЦБ РФ: 1 ₽ = ${lm.fxRate.toFixed(2)} RSD` : '';
-            const cntTxt = lm.updatedCount > 0 ? ` · ${lm.updatedCount} поз. по чекам` : ' · базовый прайс РФ/РС';
-            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">🔄 Обновлено в ${dt}${fxTxt}${cntTxt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
+            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">🔄 Цены обновлены в ${dt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
           })()}
         </div>
         <label class="switch">
