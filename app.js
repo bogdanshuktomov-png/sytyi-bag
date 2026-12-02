@@ -364,14 +364,15 @@
         </div>
 
         <div class="country-select-row">
-          <label for="country-select" class="country-select-label"><span class="country-flag-pill">${window.RationEngine.getCountryMeta(country).flag}</span> Страна</label>
-          <div class="country-select-wrap">
-            <select id="country-select" class="country-select-input" aria-label="Выбор страны">
+          <label for="country-select" class="country-select-label">Страна</label>
+          <div class="country-select-wrap country-flag-only">
+            <span class="country-flag-display" aria-hidden="true">${window.RationEngine.getCountryMeta(country).flag}</span>
+            <span class="country-select-chevron" aria-hidden="true">▾</span>
+            <select id="country-select" class="country-select-overlay" aria-label="Выбор страны">
               ${Object.values(window.COUNTRIES).map(c => `
                 <option value="${c.id}" ${country === c.id ? 'selected' : ''}>${c.flag} ${c.name} (${c.currency})</option>
               `).join('')}
             </select>
-            <span class="country-select-chevron" aria-hidden="true">▾</span>
           </div>
         </div>
 
