@@ -1326,8 +1326,8 @@
           <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><span>⚙️</span><span>Настроить</span></button>
         </div>
 
-        ${state.activeTab !== 'settings' ? `
-          <div class="dash-summary-strip tabular">
+        ${state.activeTab === 'shopping' ? `
+          <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
               <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
               <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.totalCost)}</div>
@@ -1340,16 +1340,6 @@
                 ? `С прошлой недели: −${window.RationEngine.formatRub(summary.carryoverSavings)}`
                 : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Среднее КБЖУ / день</div>
-              <div class="kpi-value">${summary.avgDayKcal} ккал</div>
-              <div class="kpi-sub">Цель: ${plan.targets.kcal} ккал</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Баланс Б / Ж / У</div>
-              <div class="kpi-value" style="font-size:18px;">${summary.avgDayP} / ${summary.avgDayF} / ${summary.avgDayC} г</div>
-              <div class="kpi-sub">в среднем за день</div>
-            </div>
           </div>
 
           ${isOver ? `
@@ -1361,6 +1351,19 @@
               <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
             </div>
           ` : ''}
+        ` : (state.activeTab === 'menu' || state.activeTab === 'diary' || state.activeTab === 'analytics') ? `
+          <div class="dash-summary-strip dash-summary-2 tabular">
+            <div class="kpi-card">
+              <div class="kpi-label">Среднее КБЖУ / день</div>
+              <div class="kpi-value">${summary.avgDayKcal} ккал</div>
+              <div class="kpi-sub">Цель: ${plan.targets.kcal} ккал</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Баланс Б / Ж / У</div>
+              <div class="kpi-value" style="font-size:18px;">${summary.avgDayP} / ${summary.avgDayF} / ${summary.avgDayC} г</div>
+              <div class="kpi-sub">в среднем за день</div>
+            </div>
+          </div>
         ` : ''}
 
         <div>
