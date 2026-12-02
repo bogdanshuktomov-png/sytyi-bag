@@ -363,10 +363,16 @@
           </div>
         </div>
 
-        <div class="pill-group" style="margin-bottom:10px;">
-          ${Object.values(window.COUNTRIES).map(c => `
-            <button class="pill-btn ${country === c.id ? 'active' : ''}" data-country="${c.id}" style="flex:1; text-align:center;">${c.flag} ${c.name} (${c.currency})</button>
-          `).join('')}
+        <div class="country-select-row">
+          <label for="country-select" class="country-select-label">🌍 Страна</label>
+          <div class="country-select-wrap">
+            <select id="country-select" class="country-select-input" aria-label="Выбор страны">
+              ${Object.values(window.COUNTRIES).map(c => `
+                <option value="${c.id}" ${country === c.id ? 'selected' : ''}>${c.flag} ${c.name} (${c.currency})</option>
+              `).join('')}
+            </select>
+            <span class="country-select-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
 
         <div class="geo-bar">
@@ -947,21 +953,26 @@
       saveState();
     });
 
+    const switchCountry = (nextCountry) => {
+      if (!nextCountry || state.profile.country === nextCountry) return;
+      const prevMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
+      const nextMeta = window.RationEngine.getCountryMeta(nextCountry);
+      const nextStep = nextMeta.budgetStep || 100;
+      state.profile.country = nextCountry;
+      state.profile.weeklyBudget = Math.max(nextStep * 4, Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / nextStep) * nextStep);
+      const firstStore = window.STORES_DATA.find(s => (s.country || 'ru') === nextCountry);
+      if (firstStore) state.profile.storeId = firstStore.id;
+      state.location = { city: '', source: '', availability: null };
+      state.cityCandidates = [];
+      render();
+    };
+
+    document.getElementById('country-select')?.addEventListener('change', e => {
+      switchCountry(e.target.value);
+    });
+
     document.querySelectorAll('[data-country]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const nextCountry = btn.dataset.country;
-        if (state.profile.country === nextCountry) return;
-        const prevMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
-        const nextMeta = window.RationEngine.getCountryMeta(nextCountry);
-        const nextStep = nextMeta.budgetStep || 100;
-        state.profile.country = nextCountry;
-        state.profile.weeklyBudget = Math.max(nextStep * 4, Math.round((state.profile.weeklyBudget * (nextMeta.priceScale / prevMeta.priceScale)) / nextStep) * nextStep);
-        const firstStore = window.STORES_DATA.find(s => (s.country || 'ru') === nextCountry);
-        if (firstStore) state.profile.storeId = firstStore.id;
-        state.location = { city: '', source: '', availability: null };
-        state.cityCandidates = [];
-        render();
-      });
+      btn.addEventListener('click', () => switchCountry(btn.dataset.country));
     });
 
     document.getElementById('btn-detect-geo')?.addEventListener('click', async () => {
