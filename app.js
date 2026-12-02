@@ -364,7 +364,7 @@
         </div>
 
         <div class="country-select-row">
-          <label for="country-select" class="country-select-label">🌍 Страна</label>
+          <label for="country-select" class="country-select-label"><span class="country-flag-pill">${window.RationEngine.getCountryMeta(country).flag}</span> Страна</label>
           <div class="country-select-wrap">
             <select id="country-select" class="country-select-input" aria-label="Выбор страны">
               ${Object.values(window.COUNTRIES).map(c => `
