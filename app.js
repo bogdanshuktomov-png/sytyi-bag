@@ -3113,13 +3113,18 @@
     document.getElementById('modal-title').textContent = 'Добавить продукт в дневник';
     document.getElementById('modal-subtitle').textContent = `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или добор Б/Ж/У`;
 
-    let mode = 'search'; // 'search' | 'off' | 'custom'
+    let mode = 'search'; // 'search' | 'off' | 'recipe' | 'custom'
     let query = '';
     let activeCat = 'all';
     let offQuery = '';
     let offResults = [];
     let offLoading = false;
     let offError = '';
+    let crName = '';
+    let crIngQuery = '';
+    let crItems = [];
+    let crCookedG = '';
+    let crEatenG = 250;
 
     const searchOpenFoodFacts = async (term) => {
       const clean = (term || '').trim();
@@ -3190,6 +3195,7 @@
       const catalog = getCatalog();
       const cats = [
         { id: 'all', label: 'Все' },
+        { id: 'Мои рецепты', label: '🍳 Мои рецепты' },
         { id: 'Сладости', label: '🍫 Сладости' },
         { id: 'Фитнес', label: '💪 Фитнес' },
         { id: 'Напитки', label: '☕ Напитки' },
@@ -3203,11 +3209,25 @@
         return true;
       }).slice(0, 35);
 
+      const crQ = crIngQuery.trim().toLowerCase();
+      const crCatalogMatches = crQ.length >= 1
+        ? catalog.filter(i => i.name.toLowerCase().includes(crQ)).slice(0, 8)
+        : catalog.filter(i => i.id.startsWith('ing_')).slice(0, 8);
+      const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
+      const crEatenNum = Math.max(1, Number(crEatenG) || 250);
+      const crPlate = {
+        kcal: Math.round(crCalc.per100.kcal * crEatenNum / 100),
+        p: Math.round(crCalc.per100.p * crEatenNum / 100),
+        f: Math.round(crCalc.per100.f * crEatenNum / 100),
+        c: Math.round(crCalc.per100.c * crEatenNum / 100),
+      };
+
       document.getElementById('modal-body').innerHTML = `
-        <div class="pill-group" style="margin-bottom:12px;">
-          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center;">🔍 Быстрая база</button>
-          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="flex:1; text-align:center;">🌐 Онлайн-поиск</button>
-          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center;">➕ Свой</button>
+        <div class="pill-group" style="margin-bottom:12px; gap:4px;">
+          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">🔍 База</button>
+          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">🌐 Онлайн</button>
+          <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">🍳 Рецепт</button>
+          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="flex:1; text-align:center; padding:8px 4px; font-size:12px;">➕ Продукт</button>
         </div>
 
         ${mode === 'search' ? `
@@ -3260,7 +3280,7 @@
               </div>
             `).join('')}
           </div>
-        ` : `
+        ` : mode === 'custom' ? `
           <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px;">
             Укажи название и КБЖУ на 100 г — продукт сохранится в твоей личной базе и добавится в дневник.
           </div>
@@ -3293,12 +3313,170 @@
             </div>
           </div>
           <button type="button" id="btn-save-custom-food" class="btn-primary">Сохранить и добавить в день</button>
-        `}
+        ` : ''}
+
+        ${mode === 'recipe' ? `
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px; line-height:1.4;">
+            Введи <strong>сырые/сухие</strong> продукты, а потом впиши <strong>вес готового блюда</strong> после готовки — пересчитаем точный КБЖУ на 100 г готового и сохраним в «Мои рецепты».
+          </div>
+
+          <div class="stat-field" style="margin-bottom:10px;">
+            <label for="cr-name">Название блюда</label>
+            <input id="cr-name" type="text" placeholder="Например: Моя паста с фаршем" value="${escapeHtml(crName)}" />
+          </div>
+
+          <div class="cr-builder-box">
+            <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">1. ДОБАВЬ СЫРЫЕ / СУХИЕ ПРОДУКТЫ</div>
+            <input id="cr-ing-search" class="text-input" style="width:100%; margin-bottom:8px;" type="text" placeholder="Поиск: макароны, фарш, сыр, курица, томаты..." value="${escapeHtml(crIngQuery)}" />
+            <div class="cr-search-results">
+              ${crCatalogMatches.map(item => `
+                <button type="button" class="cr-pick-chip" data-cr-add="${item.id}">
+                  <span>+ ${escapeHtml(item.name)}</span>
+                  <small class="tabular">${Math.round(item.kcal)} ккал</small>
+                </button>
+              `).join('')}
+            </div>
+
+            ${crItems.length > 0 ? `
+              <div class="cr-added-list">
+                ${crItems.map((it, idx) => `
+                  <div class="cr-added-row tabular">
+                    <span class="cr-added-name">${escapeHtml(it.name)}</span>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <input type="number" class="extra-qty-inp" style="width:66px;" min="1" max="5000" value="${it.qty}" data-cr-qty-idx="${idx}" />
+                      <span style="font-size:12px; color:var(--ink-muted);">${it.unit}</span>
+                      <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px;" data-cr-del-idx="${idx}" aria-label="Удалить">✕</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено — нажми на продукт выше.</div>`}
+          </div>
+
+          ${crItems.length > 0 ? `
+            <div class="cr-result-card tabular">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">2. ВЕС ГОТОВОГО БЛЮДА (УЖАРКА / РАЗВАРКА)</div>
+              <div class="cr-weights-info">
+                <span>Сырой вес: <strong>${crCalc.rawWeightG} г</strong></span>
+                <span>Авто-оценка готового: <strong>~${crCalc.estCookedG} г</strong> (×${crCalc.yieldRatio})</span>
+              </div>
+              <div class="grid-2" style="margin:8px 0 10px;">
+                <div class="stat-field">
+                  <label for="cr-cooked-g">Вес готового на весах (г)</label>
+                  <input id="cr-cooked-g" class="tabular" type="number" min="10" max="10000" placeholder="${crCalc.estCookedG}" value="${crCookedG}" />
+                </div>
+                <div class="stat-field">
+                  <label for="cr-eaten-g">Сколько съела (г)</label>
+                  <input id="cr-eaten-g" class="tabular" type="number" min="10" max="5000" value="${crEatenNum}" />
+                </div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                ${[2, 3, 4].map(parts => {
+                  const pg = Math.max(10, Math.round(crCalc.finalCookedG / parts));
+                  return `<button type="button" class="custom-period-chip ${crEatenNum === pg ? 'active' : ''}" data-cr-eaten-preset="${pg}">1/${parts} (${pg} г)</button>`;
+                }).join('')}
+                <button type="button" class="custom-period-chip ${crEatenNum === crCalc.finalCookedG ? 'active' : ''}" data-cr-eaten-preset="${crCalc.finalCookedG}">Всё (${crCalc.finalCookedG} г)</button>
+              </div>
+              <div class="cr-macro-summary">
+                <div>
+                  <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО</div>
+                  <div style="font-weight:800; font-size:14px;">${crCalc.per100.kcal} ккал · Б ${crCalc.per100.p} / Ж ${crCalc.per100.f} / У ${crCalc.per100.c}</div>
+                </div>
+                <div style="border-top:1px dashed var(--border-strong); padding-top:6px; margin-top:6px;">
+                  <div style="font-size:11px; font-weight:800; color:var(--brand-hover);">В ТВОЕЙ ТАРЕЛКЕ (${crEatenNum} Г)</div>
+                  <div style="font-weight:800; font-size:15px; color:var(--brand-hover);">${crPlate.kcal} ккал · Б ${crPlate.p} / Ж ${crPlate.f} / У ${crPlate.c}</div>
+                </div>
+              </div>
+            </div>
+            <button type="button" id="btn-save-custom-recipe" class="btn-primary">💾 Сохранить рецепт и добавить ${crEatenNum} г в дневник</button>
+          ` : ''}
+        ` : ''}
       `;
 
       document.getElementById('ex-tab-search')?.addEventListener('click', () => { mode = 'search'; renderModalBody(); });
       document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
+      document.getElementById('ex-tab-recipe')?.addEventListener('click', () => { mode = 'recipe'; renderModalBody(); });
       document.getElementById('ex-tab-custom')?.addEventListener('click', () => { mode = 'custom'; renderModalBody(); });
+
+      // События конструктора своего рецепта (сырое -> готовое)
+      document.getElementById('cr-name')?.addEventListener('input', e => { crName = e.target.value; });
+      const crSearchEl = document.getElementById('cr-ing-search');
+      if (crSearchEl) {
+        crSearchEl.addEventListener('input', e => {
+          crIngQuery = e.target.value;
+          renderModalBody();
+          const nxt = document.getElementById('cr-ing-search');
+          if (nxt) { nxt.focus(); nxt.setSelectionRange(nxt.value.length, nxt.value.length); }
+        });
+      }
+      document.querySelectorAll('[data-cr-add]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = catalog.find(x => x.id === btn.dataset.crAdd);
+          if (!item) return;
+          crItems.push({
+            id: item.id,
+            name: item.name,
+            unit: item.unit || 'г',
+            qty: item.defaultQty || (item.unit === 'шт' ? 2 : 100),
+            kcal: item.kcal || 0,
+            p: item.p || 0,
+            f: item.f || 0,
+            c: item.c || 0,
+          });
+          crIngQuery = '';
+          renderModalBody();
+        });
+      });
+      document.querySelectorAll('[data-cr-qty-idx]').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const idx = Number(inp.dataset.crQtyIdx);
+          if (crItems[idx]) {
+            crItems[idx].qty = Math.max(1, Number(e.target.value) || 1);
+            renderModalBody();
+          }
+        });
+      });
+      document.querySelectorAll('[data-cr-del-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          crItems.splice(Number(btn.dataset.crDelIdx), 1);
+          renderModalBody();
+        });
+      });
+      document.getElementById('cr-cooked-g')?.addEventListener('change', e => {
+        crCookedG = e.target.value;
+        renderModalBody();
+      });
+      document.getElementById('cr-eaten-g')?.addEventListener('change', e => {
+        crEatenG = Math.max(10, Number(e.target.value) || 250);
+        renderModalBody();
+      });
+      document.querySelectorAll('[data-cr-eaten-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          crEatenG = Math.max(10, Number(btn.dataset.crEatenPreset) || 250);
+          renderModalBody();
+        });
+      });
+      document.getElementById('btn-save-custom-recipe')?.addEventListener('click', () => {
+        const title = (document.getElementById('cr-name')?.value || crName || '').trim() || 'Мой рецепт';
+        const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
+        const eaten = Math.max(10, Number(document.getElementById('cr-eaten-g')?.value || crEatenG) || 250);
+        const savedRecipeFood = {
+          id: `ur_${Date.now()}`,
+          name: title,
+          emoji: '🍳',
+          cat: 'Мои рецепты',
+          unit: 'г',
+          defaultQty: eaten,
+          kcal: finalCalc.per100.kcal,
+          p: finalCalc.per100.p,
+          f: finalCalc.per100.f,
+          c: finalCalc.per100.c,
+        };
+        if (!Array.isArray(state.customFoods)) state.customFoods = [];
+        state.customFoods.unshift(savedRecipeFood);
+        document.getElementById('recipe-modal').classList.add('hidden');
+        addExtraToDay(dayIdx, savedRecipeFood, eaten);
+      });
 
       document.querySelectorAll('[data-extra-cat]').forEach(btn => {
         btn.addEventListener('click', () => {

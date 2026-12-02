@@ -2071,6 +2071,80 @@ window.RationEngine = (() => {
     return `${qty} ${unit}`;
   }
 
+  // ===== КОЭФФИЦИЕНТЫ УЖАРКИ / РАЗВАРКИ ДЛЯ СВОИХ РЕЦЕПТОВ (сырое -> готовое) =====
+  const COOK_YIELD_BY_ID = {
+    pasta: 2.5, oats: 3.0, buckwheat: 2.6, rice: 2.6, bulgur: 2.5, quinoa: 2.6,
+    lentils: 2.3, chickpeas: 2.2,
+    chicken_breast: 0.74, chicken_thigh: 0.72, turkey_fillet: 0.75,
+    beef_mince: 0.73, chicken_mince: 0.76, pork_loin: 0.72,
+    salmon: 0.80, pollock: 0.76, shrimp: 0.75, mackerel: 0.78,
+    potato: 0.88, sweet_potato: 0.85, carrot: 0.85, cabbage: 0.82,
+    zucchini: 0.80, broccoli: 0.88, tomato: 0.85, mushrooms: 0.65,
+    eggplant: 0.78, onion: 0.80, bell_pepper: 0.85,
+  };
+
+  function getIngredientYield(item) {
+    if (!item) return 0.95;
+    const rawId = String(item.id || '').replace(/^ing_/, '');
+    if (COOK_YIELD_BY_ID[rawId] != null) return COOK_YIELD_BY_ID[rawId];
+    const name = String(item.name || '').toLowerCase();
+    if (name.includes('макарон') || name.includes('лапш') || name.includes('спагетти')) return 2.5;
+    if (name.includes('гречк') || name.includes('рис') || name.includes('булгур') || name.includes('киноа') || name.includes('перлов') || name.includes('пшен')) return 2.6;
+    if (name.includes('овсян')) return 3.0;
+    if (name.includes('чечевиц') || name.includes('нут')) return 2.3;
+    if (name.includes('куриц') || name.includes('филе') || name.includes('индейк') || name.includes('фарш') || name.includes('говядин') || name.includes('свинин') || name.includes('рыб') || name.includes('лосос') || name.includes('кревет')) return 0.75;
+    if (name.includes('гриб') || name.includes('шампиньон')) return 0.65;
+    if (name.includes('кабач') || name.includes('морков') || name.includes('капуст') || name.includes('баклаж') || name.includes('броккол') || name.includes('картоф')) return 0.85;
+    if (item.unit === 'шт') return 0.92;
+    return 0.96;
+  }
+
+  function calcCustomRecipeMacros(items, cookedWeightOverrideG = 0) {
+    let rawWeightG = 0;
+    let estCookedG = 0;
+    let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
+
+    for (const it of (items || [])) {
+      const qty = Math.max(0, Number(it.qty) || 0);
+      if (qty <= 0) continue;
+      const isUnit = it.unit === 'шт';
+      const mult = isUnit ? qty : (qty / 100);
+      const itemRawG = isUnit ? qty * 55 : qty;
+      const yld = getIngredientYield(it);
+
+      rawWeightG += itemRawG;
+      estCookedG += itemRawG * yld;
+      totalKcal += (Number(it.kcal) || 0) * mult;
+      totalP += (Number(it.p) || 0) * mult;
+      totalF += (Number(it.f) || 0) * mult;
+      totalC += (Number(it.c) || 0) * mult;
+    }
+
+    rawWeightG = Math.round(rawWeightG);
+    estCookedG = Math.max(1, Math.round(estCookedG));
+    const finalCookedG = Number(cookedWeightOverrideG) > 0 ? Math.round(Number(cookedWeightOverrideG)) : estCookedG;
+    const per100Mult = finalCookedG > 0 ? (100 / finalCookedG) : 0;
+
+    return {
+      rawWeightG,
+      estCookedG,
+      finalCookedG,
+      yieldRatio: rawWeightG > 0 ? Number((finalCookedG / rawWeightG).toFixed(2)) : 1,
+      total: {
+        kcal: Math.round(totalKcal),
+        p: Number(totalP.toFixed(1)),
+        f: Number(totalF.toFixed(1)),
+        c: Number(totalC.toFixed(1)),
+      },
+      per100: {
+        kcal: Math.round(totalKcal * per100Mult),
+        p: Number((totalP * per100Mult).toFixed(1)),
+        f: Number((totalF * per100Mult).toFixed(1)),
+        c: Number((totalC * per100Mult).toFixed(1)),
+      },
+    };
+  }
+
   function formatRub(val) {
     return formatMoney(val, activeCountry);
   }
@@ -2090,6 +2164,7 @@ window.RationEngine = (() => {
     formatMoney,
     findRecipe,
     calcIngMacros,
+    calcCustomRecipeMacros,
     resolveRecipe,
     getSwapOptions,
     getStorePromos,
