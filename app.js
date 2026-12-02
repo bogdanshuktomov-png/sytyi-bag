@@ -1948,8 +1948,6 @@
           🛍️ Я в магазине
         </button>
         <button id="btn-share-family" class="btn-secondary" style="min-height:38px; padding:7px 11px; font-size:12.5px;">🔗 Поделиться</button>
-        <button id="btn-copy-tg" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">📋 TG</button>
-        <button id="btn-download-txt" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">⬇️ .txt</button>
         <button id="btn-mark-pantry" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">🧂 Специи дома</button>
       </div>
 
