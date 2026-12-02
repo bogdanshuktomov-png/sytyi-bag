@@ -3247,6 +3247,7 @@
     let offError = '';
     let crName = '';
     let crIngQuery = '';
+    let crIngCat = 'all';
     let crItems = [];
     let crCookedG = '';
     let crEatenG = 250;
@@ -3335,9 +3336,18 @@
       }).slice(0, 35);
 
       const crQ = crIngQuery.trim().toLowerCase();
-      const crCatalogMatches = crQ.length >= 1
-        ? catalog.filter(i => i.name.toLowerCase().includes(crQ)).slice(0, 8)
-        : catalog.filter(i => i.id.startsWith('ing_')).slice(0, 8);
+      const crCats = [
+        { id: 'all', label: 'Все' },
+        { id: 'Мясо и рыба', label: '🥩 Мясо/рыба' },
+        { id: 'Бакалея и крупы', label: '🌾 Крупы' },
+        { id: 'Молочка и яйца', label: '🥛 Молочка' },
+        { id: 'Овощи и фрукты', label: '🥦 Овощи' },
+        { id: 'Масла и соусы', label: '🫒 Соусы' },
+      ];
+      const crCatalogMatches = (crQ.length >= 1
+        ? catalog.filter(i => i.name.toLowerCase().includes(crQ))
+        : catalog.filter(i => i.id.startsWith('ing_') && (crIngCat === 'all' || i.cat === crIngCat))
+      ).slice(0, 12);
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
       const crEatenNum = Math.max(1, Number(crEatenG) || 250);
       const crPlate = {
@@ -3453,29 +3463,47 @@
           <div class="cr-builder-box">
             <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">1. ДОБАВЬ СЫРЫЕ / СУХИЕ ПРОДУКТЫ</div>
             <input id="cr-ing-search" class="text-input" style="width:100%; margin-bottom:8px;" type="text" placeholder="Поиск: макароны, фарш, сыр, курица, томаты..." value="${escapeHtml(crIngQuery)}" />
-            <div class="cr-search-results">
+            <div class="extras-suggest-chips" style="margin-bottom:8px;">
+              ${crCats.map(c => `
+                <button type="button" class="suggest-chip" data-cr-cat="${c.id}" style="${crIngCat === c.id && !crQ ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
+              `).join('')}
+            </div>
+            <div class="cr-search-list">
               ${crCatalogMatches.map(item => `
-                <button type="button" class="cr-pick-chip" data-cr-add="${item.id}">
-                  <span>+ ${escapeHtml(item.name)}</span>
-                  <small class="tabular">${Math.round(item.kcal)} ккал</small>
+                <button type="button" class="cr-pick-row" data-cr-add="${item.id}">
+                  <div class="cr-pick-info">
+                    <div class="cr-pick-name">${escapeHtml(item.name)}</div>
+                    <div class="cr-pick-macros tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: <strong>${Math.round(item.kcal)} ккал</strong> · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+                  </div>
+                  <span class="cr-pick-plus">+</span>
                 </button>
               `).join('')}
             </div>
 
             ${crItems.length > 0 ? `
               <div class="cr-added-list">
-                ${crItems.map((it, idx) => `
-                  <div class="cr-added-row tabular">
-                    <span class="cr-added-name">${escapeHtml(it.name)}</span>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <input type="number" class="extra-qty-inp" style="width:66px;" min="1" max="5000" value="${it.qty}" data-cr-qty-idx="${idx}" />
-                      <span style="font-size:12px; color:var(--ink-muted);">${it.unit}</span>
-                      <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px;" data-cr-del-idx="${idx}" aria-label="Удалить">✕</button>
+                ${crItems.map((it, idx) => {
+                  const m = it.unit === 'шт' ? it.qty : (it.qty / 100);
+                  const ik = Math.round((it.kcal || 0) * m);
+                  const ip = Math.round((it.p || 0) * m);
+                  const ifat = Math.round((it.f || 0) * m);
+                  const ic = Math.round((it.c || 0) * m);
+                  return `
+                    <div class="cr-added-row tabular">
+                      <div style="min-width:0; flex:1;">
+                        <div class="cr-added-name">${escapeHtml(it.name)}</div>
+                        <div class="cr-pick-macros">${ik} ккал · Б ${ip} / Ж ${ifat} / У ${ic}</div>
+                      </div>
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <input type="number" class="extra-qty-inp" style="width:66px;" min="1" max="5000" value="${it.qty}" data-cr-qty-idx="${idx}" />
+                        <span style="font-size:12px; color:var(--ink-muted);">${it.unit}</span>
+                        <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px;" data-cr-del-idx="${idx}" aria-label="Удалить">✕</button>
+                      </div>
                     </div>
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
-            ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено — нажми на продукт выше.</div>`}
+            ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено — нажми «+» у нужного продукта выше.</div>`}
           </div>
 
           ${crItems.length > 0 ? `
@@ -3534,6 +3562,13 @@
           if (nxt) { nxt.focus(); nxt.setSelectionRange(nxt.value.length, nxt.value.length); }
         });
       }
+      document.querySelectorAll('[data-cr-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          crIngCat = btn.dataset.crCat;
+          crIngQuery = '';
+          renderModalBody();
+        });
+      });
       document.querySelectorAll('[data-cr-add]').forEach(btn => {
         btn.addEventListener('click', () => {
           const item = catalog.find(x => x.id === btn.dataset.crAdd);
