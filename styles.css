@@ -3049,6 +3049,46 @@ img {
   transform: scale(0.97);
 }
 
+.cart-home-box {
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1.5px solid rgba(22, 138, 86, 0.28);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.cart-home-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--brand-soft) 0%, var(--surface) 100%);
+}
+
+.cart-home-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cart-home-arrow {
+  font-size: 16px;
+  color: var(--brand-hover);
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.cart-home-box[open] .cart-home-arrow {
+  transform: rotate(180deg);
+}
+
+.cart-home-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
 .soup-pot-badge {
   display: inline-flex;
   align-items: center;

@@ -1679,7 +1679,48 @@
       grouped[item.cat].push(item);
     });
 
+    const homeSelected = new Set(state.profile.fridgeIds || []);
+    const homeQuery = (state.cartFridgeSearch || '').trim().toLowerCase();
+    const homeListIds = homeQuery
+      ? Object.entries(window.INGREDIENTS_DB)
+          .filter(([, db]) => db.name.toLowerCase().includes(homeQuery))
+          .map(([id]) => id)
+          .slice(0, 24)
+      : POPULAR_FRIDGE_IDS;
+
     return `
+      <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
+        <summary class="cart-home-summary">
+          <div>
+            <div style="font-weight:800; font-size:14.5px; color:var(--ink);">
+              🏠 Добавить вручную, что уже лежит дома
+              ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
+            </div>
+            <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
+              Отметь продукты — пересоберём меню и корзину вокруг них, чтобы не покупать лишнее
+            </div>
+          </div>
+          <span class="cart-home-arrow">▾</span>
+        </summary>
+        <div class="cart-home-body">
+          <input id="cart-fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск продукта (курица, гречка, яйца, творог, кабачок)..." value="${escapeHtml(state.cartFridgeSearch || '')}" />
+          <div class="fridge-chips-grid" style="margin-top:10px;">
+            ${homeListIds.map(id => {
+              const db = window.INGREDIENTS_DB[id];
+              if (!db) return '';
+              const active = homeSelected.has(id);
+              return `<button type="button" class="fridge-chip ${active ? 'active' : ''}" data-cart-fridge-id="${id}">${active ? '✓ ' : '+ '}${db.name}</button>`;
+            }).join('')}
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
+            <button type="button" id="btn-cart-fridge-apply" class="btn-primary" style="width:auto; min-height:40px; padding:9px 16px; font-size:13.5px;">
+              ♻️ Пересобрать меню и корзину${homeSelected.size > 0 ? ` (${homeSelected.size})` : ''}
+            </button>
+            ${homeSelected.size > 0 ? `<button type="button" id="btn-cart-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
+          </div>
+        </div>
+      </details>
+
       <div class="promo-toggle-bar">
         <div>
           <div style="font-weight:800; font-size:14.5px;">🏷️ Акции недели в «${summary.store.name}»</div>
@@ -2343,6 +2384,46 @@
     document.getElementById('btn-download-txt')?.addEventListener('click', () => {
       downloadFile(`sytyi-bag-week${state.weekNumber}-${state.profile.storeId}.txt`, buildTelegramExportText(), 'text/plain;charset=utf-8');
       showToast('Файл .txt сохранён.');
+    });
+
+    // Блок «Уже лежит дома» прямо сверху Корзины
+    document.getElementById('cart-home-details')?.addEventListener('toggle', e => {
+      state.cartHomeOpen = e.target.open;
+    });
+    const cartFridgeSearchEl = document.getElementById('cart-fridge-search');
+    if (cartFridgeSearchEl) {
+      cartFridgeSearchEl.addEventListener('input', e => {
+        state.cartFridgeSearch = e.target.value;
+        state.cartHomeOpen = true;
+        render();
+        const nextEl = document.getElementById('cart-fridge-search');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+      });
+    }
+    document.querySelectorAll('[data-cart-fridge-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
+        toggleArr(state.profile.fridgeIds, btn.dataset.cartFridgeId);
+        state.cartHomeOpen = true;
+        render();
+      });
+    });
+    document.getElementById('btn-cart-fridge-clear')?.addEventListener('click', () => {
+      state.profile.fridgeIds = [];
+      state.cartFridgeSearch = '';
+      state.cartHomeOpen = true;
+      render();
+    });
+    document.getElementById('btn-cart-fridge-apply')?.addEventListener('click', () => {
+      const cnt = (state.profile.fridgeIds || []).length;
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.cartHomeOpen = false;
+      render();
+      showToast(cnt > 0
+        ? `Меню и корзина пересобраны с учётом ${cnt} продуктов дома!`
+        : 'Меню и корзина пересобраны.');
     });
 
     // Перенос остатков на следующую неделю!
