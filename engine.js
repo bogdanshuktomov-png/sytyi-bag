@@ -390,7 +390,7 @@ window.RationEngine = (() => {
     { id: 'classic', label: 'Домашняя классика', emoji: '🍖', photo: 'cutlets_puree.jpg' },
     { id: 'fish', label: 'Рыба и морепродукты', emoji: '🐟', photo: 'lunch_fish.jpg' },
     { id: 'bowls', label: 'Салаты и боулы', emoji: '🥗', photo: 'dinner_salad.jpg' },
-    { id: 'balkan', label: 'Балканская кухня', emoji: '🇷🇸', photo: 'burger_taco.jpg' },
+    { id: 'balkan', label: 'Балканская кухня', emoji: '🇷🇸', photo: 'ext_l_1.jpg' },
   ];
 
   function getRecipeTasteCategories(recipe) {
