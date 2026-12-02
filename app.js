@@ -538,14 +538,21 @@
       const perPersonWeek = Math.round((p.weeklyBudget / periodFactor) / eqPeople);
       const perDay = Math.round(p.weeklyBudget / periodDays);
 
-      let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = 'Хороший бюджет', calloutText = 'Хватит на птицу, рыбу, сезонные овощи и фрукты.';
-      if (perPersonWeek < 3200 * cMeta.priceScale) {
+      const recB = window.RationEngine.calcRecommendedBudget(p);
+      let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = `Рекомендуемый бюджет для «${recB.storeName}»`, calloutText = `Эконом: от ${fmtM(recB.min)} · Оптимально: ${fmtM(recB.recommended)} · Комфорт: ${fmtM(recB.comfort)}. Корзина сразу подстроится под твою сумму.`;
+      if (p.weeklyBudget < recB.min) {
+        tierTitle = 'Ниже минимума целых упаковок';
+        tierSub = `В «${recB.storeName}» минимум на ${periodMeta.genitive} — от ${fmtM(recB.min)}`;
+        calloutCls = 'warn';
+        calloutTitle = `Реалистичный минимум — от ${fmtM(recB.min)}`;
+        calloutText = `Целые упаковки на всю норму КБЖУ стоят минимум ~${fmtM(recB.min)}. Мы максимально сожмём чек, а если отметишь продукты, которые уже есть дома — уложимся точно!`;
+      } else if (p.weeklyBudget < recB.recommended * 0.92) {
         tierTitle = 'Экономный режим';
-        tierSub = 'Упор на крупы, курицу, яйца и сезонные овощи';
+        tierSub = 'Упор на крупы, курицу, яйца и общие упаковки без лишних трат';
         calloutCls = 'warm';
-        calloutTitle = 'Плотный бюджет';
-        calloutText = 'Соберём сытное и недорогое меню без дорогих деликатесов.';
-      } else if (perPersonWeek >= 5500 * cMeta.priceScale) {
+        calloutTitle = 'Плотный бюджет — включён режим экономии';
+        calloutText = `Подберём сытные блюда из общих продуктов, чтобы уложиться в ${fmtM(p.weeklyBudget)}. Комфортный ориентир — ${fmtM(recB.recommended)}.`;
+      } else if (p.weeklyBudget >= recB.comfort) {
         tierTitle = 'Свободно';
         tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
         calloutCls = 'good';
@@ -602,7 +609,12 @@
           <div id="budget-per-info" style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;" class="tabular">
             ≈ ${fmtM(perPersonWeek)} на чел. в неделю · ${fmtM(perDay)} в день
           </div>
-          <div id="budget-tier-title" style="margin-top:16px; font-weight:800; font-size:18px;">${tierTitle}</div>
+          <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="custom-period-chip" data-set-budget="${recB.min}">Эконом: ${fmtM(recB.min)}</button>
+            <button type="button" class="custom-period-chip active" data-set-budget="${recB.recommended}">💡 Рекомендуем: ${fmtM(recB.recommended)}</button>
+            <button type="button" class="custom-period-chip" data-set-budget="${recB.comfort}">Комфорт: ${fmtM(recB.comfort)}</button>
+          </div>
+          <div id="budget-tier-title" style="margin-top:14px; font-weight:800; font-size:18px;">${tierTitle}</div>
           <div id="budget-tier-sub" style="font-size:13.5px; color:var(--ink-muted);">${tierSub}</div>
         </div>
 
@@ -1149,6 +1161,13 @@
     document.querySelectorAll('[data-wiz-days-chip]').forEach(btn => {
       btn.addEventListener('click', () => {
         applyWizardPeriodDays(Number(btn.dataset.wizDaysChip) || 7, true);
+      });
+    });
+
+    document.querySelectorAll('[data-set-budget]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.profile.weeklyBudget = Number(btn.dataset.setBudget) || state.profile.weeklyBudget;
+        render();
       });
     });
 

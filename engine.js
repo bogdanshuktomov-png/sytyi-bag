@@ -440,8 +440,33 @@ window.RationEngine = (() => {
     return cats;
   }
 
+  const LUXURY_INGREDIENTS = new Set([
+    'salmon', 'shrimp', 'avocado', 'berries', 'nuts', 'quinoa', 'chia',
+    'feta', 'mozzarella', 'cream_cheese', 'beef_mince', 'peanut_butter', 'olive_oil',
+  ]);
+
+  function calcRecommendedBudget(profile) {
+    const store = getStore(profile.storeId);
+    const storeFactor = getStorePriceFactor(store);
+    const cMeta = getCountryMeta(store.country || profile.country || 'ru');
+    const bStep = cMeta.budgetStep || 100;
+    const periodDays = Number(profile.periodDays) || 7;
+    const periodFactor = periodDays / 7;
+    const eqPeople = (Number(profile.adults) || 1) + (profile.hasKids ? (Number(profile.kidsCount) || 0) * 0.6 : 0);
+    const targets = calcDailyTargets(profile);
+    const calMult = Math.max(0.82, Math.min(1.45, (targets.kcal || 2000) / 2000));
+    const baseScale = storeFactor * eqPeople * periodFactor * calMult;
+    const roundStep = v => Math.max(bStep * 4, Math.round(v / bStep) * bStep);
+    return {
+      min: roundStep(2700 * baseScale),
+      recommended: roundStep(4500 * baseScale),
+      comfort: roundStep(6500 * baseScale),
+      storeName: store.name,
+    };
+  }
+
   // Оценка рецепта с учётом умной вкусовой карты, дообучения, бюджета, акций и холодильника
-  function scoreRecipe(recipe, profile, storeMultiplier, targetMealCost, usedCounts, promos) {
+  function scoreRecipe(recipe, profile, storeMultiplier, targetMealCost, usedCounts, promos, budgetCtx = null) {
     let score = 50;
 
     // 1. Точечные лайки/дизлайки конкретных блюд (в т.ч. из меню)
@@ -498,16 +523,31 @@ window.RationEngine = (() => {
     }
 
     const cost = calcRecipeBaseCost(recipe, storeMultiplier, promos);
+    const isTight = Boolean(budgetCtx && budgetCtx.isTight);
+    const isUltraTight = Boolean(budgetCtx && budgetCtx.isUltraTight);
     if (cost <= targetMealCost) {
-      score += 18;
+      score += isTight ? 32 : 18;
     } else {
       const overRatio = (cost - targetMealCost) / Math.max(1, targetMealCost);
-      score -= Math.min(40, Math.round(overRatio * 35));
+      score -= isTight
+        ? Math.min(120, Math.round(overRatio * 95))
+        : Math.min(40, Math.round(overRatio * 35));
+    }
+
+    if (isTight && budgetCtx.usedIngs) {
+      let reused = 0;
+      let luxCount = 0;
+      for (const ing of recipe.ingredients) {
+        if (budgetCtx.usedIngs.has(ing.id)) reused++;
+        if (isUltraTight && LUXURY_INGREDIENTS.has(ing.id)) luxCount++;
+      }
+      score += reused * 11;
+      score -= luxCount * 38;
     }
 
     const count = usedCounts[recipe.id] || 0;
-    score -= count * 28;
-    score += Math.random() * 8;
+    score -= count * (isUltraTight ? 14 : 28);
+    score += Math.random() * (isTight ? 4 : 8);
     return score;
   }
 
@@ -611,8 +651,16 @@ window.RationEngine = (() => {
     }
 
     const usedCounts = {};
+    const usedIngs = new Set();
     const days = [];
     const macroWeight = profile.macroMode === 'custom' ? 2.6 : 1.0;
+    const recBudget = calcRecommendedBudget(profile);
+    const userBudget = Number(profile.weeklyBudget) || recBudget.recommended;
+    const budgetCtx = {
+      isTight: userBudget < recBudget.recommended * 0.95,
+      isUltraTight: userBudget <= recBudget.min * 1.15,
+      usedIngs,
+    };
     const soupPotEnabled = profile.soupPotMode !== false;
     let soupPotsUsed = 0;
     let lastSoupDay = -3;
@@ -670,7 +718,7 @@ window.RationEngine = (() => {
       for (const m of freeMeals) {
         topByMeal[m] = pools[m]
           .map(r => {
-            let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos);
+            let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos, budgetCtx);
             if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(r)) {
               if (soupPotsUsed >= 2 || (d - lastSoupDay <= 1)) {
                 baseScore -= 80; // не ставим 2 разных супа подряд и не более 2 кастрюль в неделю
@@ -681,7 +729,7 @@ window.RationEngine = (() => {
             return { recipe: r, baseScore };
           })
           .sort((a, b) => b.baseScore - a.baseScore)
-          .slice(0, 7);
+          .slice(0, budgetCtx.isUltraTight ? 5 : 7);
       }
 
       // Комбинаторный подбор лучшей связки дня под целевые Б/Ж/У и калории (с допуском ±10%)
@@ -742,6 +790,7 @@ window.RationEngine = (() => {
         const isRepeat = Boolean(fixedMeals[m]) && !isSoupRepeat;
         if (!isRepeat && !isSoupRepeat) {
           usedCounts[chosen.id] = (usedCounts[chosen.id] || 0) + 1;
+          (chosen.ingredients || []).forEach(ing => usedIngs.add(ing.id));
           if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(chosen)) {
             soupPotsUsed += 1;
             lastSoupDay = d;
@@ -767,13 +816,20 @@ window.RationEngine = (() => {
       });
     }
 
-    return {
+    const generatedPlan = {
       generatedAt: Date.now(),
       storeId: store.id,
       targets,
       calScale: baseCalScale,
       days,
     };
+
+    // Автоматически укладываем корзину в бюджет пользователя с первого раза
+    const initialSum = computePlanSummary(generatedPlan, profile, {}, { usePromos });
+    if (initialSum.totalCost > userBudget) {
+      optimizePlanForBudget(generatedPlan, profile, { usePromos });
+    }
+    return generatedPlan;
   }
 
   function swapMeal(plan, dayIndex, mealKey, profile) {
@@ -977,38 +1033,61 @@ window.RationEngine = (() => {
 
   function optimizePlanForBudget(plan, profile, { usePromos = true, customRecipes = [] } = {}) {
     const store = getStore(profile.storeId);
+    const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
     const budget = Number(profile.weeklyBudget) || 6000;
 
-    for (let iter = 0; iter < 14; iter++) {
+    for (let iter = 0; iter < 22; iter++) {
       const summary = computePlanSummary(plan, profile, {}, { usePromos, customRecipes });
       if (summary.totalCost <= budget) break;
 
+      // Считаем, какие продукты уже в корзине (повторное использование экономит целые упаковки!)
+      const cartIngs = new Set((summary.shoppingList || []).map(i => i.id));
       let bestSwap = null;
-      let maxSaving = 0;
+      let bestGain = 0;
 
       plan.days.forEach((day, dIdx) => {
         Object.entries(day.meals).forEach(([mealKey, entry]) => {
+          if (entry.skipped) return;
           const curRecipe = findRecipe(entry.recipeId, customRecipes);
           if (!curRecipe) return;
-          const curCost = calcRecipeBaseCost(curRecipe, store.multiplier, promos) * entry.portionFactor * entry.calScale;
+          const curCost = calcRecipeBaseCost(curRecipe, storeFactor, promos) * entry.portionFactor * entry.calScale;
+          const curLux = (curRecipe.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
           const pool = getCandidatePool(mealKey, profile);
 
           for (const cand of pool) {
             if (cand.id === curRecipe.id) continue;
-            const candCost = calcRecipeBaseCost(cand, store.multiplier, promos) * entry.portionFactor * entry.calScale;
-            const saving = curCost - candCost;
-            if (saving > maxSaving) {
-              maxSaving = saving;
+            const candCost = calcRecipeBaseCost(cand, storeFactor, promos) * entry.portionFactor * entry.calScale;
+            const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
+            const reusedIngs = (cand.ingredients || []).filter(i => cartIngs.has(i.id)).length;
+            const newIngs = Math.max(0, (cand.ingredients || []).length - reusedIngs);
+            const gain = (curCost - candCost) + (curLux - candLux) * (45 * storeFactor) + (reusedIngs - newIngs) * (18 * storeFactor);
+            if (gain > bestGain && candCost <= curCost * 1.02) {
+              bestGain = gain;
               bestSwap = { dIdx, mealKey, recipeId: cand.id };
             }
           }
         });
       });
 
-      if (!bestSwap || maxSaving < 15) break;
-      plan.days[bestSwap.dIdx].meals[bestSwap.mealKey].recipeId = bestSwap.recipeId;
-      plan.days[bestSwap.dIdx].meals[bestSwap.mealKey].isBatchRepeat = false;
+      if (!bestSwap) break;
+      const prev = plan.days[bestSwap.dIdx].meals[bestSwap.mealKey];
+      if (prev.isSoupPotCookDay && plan.days[bestSwap.dIdx + 1]?.meals?.[bestSwap.mealKey]?.isSoupPotRepeat) {
+        plan.days[bestSwap.dIdx + 1].meals[bestSwap.mealKey].isSoupPotRepeat = false;
+      }
+      if (prev.isSoupPotRepeat && plan.days[bestSwap.dIdx - 1]?.meals?.[bestSwap.mealKey]?.isSoupPotCookDay) {
+        plan.days[bestSwap.dIdx - 1].meals[bestSwap.mealKey].isSoupPotCookDay = false;
+        plan.days[bestSwap.dIdx - 1].meals[bestSwap.mealKey].soupPotDays = 1;
+      }
+      plan.days[bestSwap.dIdx].meals[bestSwap.mealKey] = {
+        ...prev,
+        recipeId: bestSwap.recipeId,
+        isBatchRepeat: false,
+        isBatchCookDay: false,
+        isSoupPotRepeat: false,
+        isSoupPotCookDay: false,
+        soupPotDays: 1,
+      };
     }
 
     return plan;
@@ -2016,6 +2095,7 @@ window.RationEngine = (() => {
     getStorePromos,
     calcPersonTargets,
     calcDailyTargets,
+    calcRecommendedBudget,
     calcRecipeBaseCost,
     getPortionFactor,
     countMatchingRecipes,
