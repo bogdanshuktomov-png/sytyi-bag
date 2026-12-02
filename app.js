@@ -1405,15 +1405,16 @@
         </div>
       ` : ''}
 
-      <div class="menu-day-header-row">
-        <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
-        <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
-      </div>
-      <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
-        План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
-      </div>
+      <div id="menu-swipe-area" class="menu-swipe-area">
+        <div class="menu-day-header-row">
+          <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
+          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
+        </div>
+        <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
+          План: ${daySum.dKcal} ккал · Б ${daySum.dP} / Ж ${daySum.dF} / У ${daySum.dC} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
+        </div>
 
-      <div class="meals-grid">
+        <div class="meals-grid">
         ${Object.entries(day.meals).map(([mealKey, entry]) => {
           const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
           if (!rawR) return '';
@@ -1466,7 +1467,7 @@
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
                   <div style="display:flex; gap:6px;">
-                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">⇄ Рецепт</button>
+                    <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">👨‍🍳 Рецепт</button>
                     <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>
                   </div>
                 </div>
@@ -1494,6 +1495,7 @@
           `).join('')}
         </div>
       ` : ''}
+      </div>
     `;
   }
 
@@ -2142,6 +2144,42 @@
     document.querySelectorAll('[data-day]').forEach(btn => {
       btn.addEventListener('click', () => { state.activeDay = Number(btn.dataset.day); render(); });
     });
+
+    // Свайп влево / вправо между днями недели в меню
+    const swipeArea = document.getElementById('menu-swipe-area');
+    if (swipeArea && state.plan?.days?.length > 1) {
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchTracking = false;
+
+      swipeArea.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchTracking = true;
+      }, { passive: true });
+
+      swipeArea.addEventListener('touchend', e => {
+        if (!touchTracking || !e.changedTouches.length) return;
+        touchTracking = false;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+
+        const totalDays = state.plan.days.length;
+        const nextDay = dx < 0
+          ? Math.min(totalDays - 1, state.activeDay + 1)
+          : Math.max(0, state.activeDay - 1);
+        if (nextDay !== state.activeDay) {
+          state.activeDay = nextDay;
+          try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+          render();
+          requestAnimationFrame(() => {
+            document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          });
+        }
+      }, { passive: true });
+    }
 
     document.querySelectorAll('[data-swap-meal]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2898,7 +2936,12 @@
       `;
     }).join('');
 
-    const stepsHtml = r.steps.map(s => `<li>${s}</li>`).join('');
+    const stepsHtml = r.steps.map((s, i) => `
+      <li class="recipe-step-item" data-step-toggle>
+        <span class="recipe-step-num">${i + 1}</span>
+        <span class="recipe-step-text">${s}</span>
+      </li>
+    `).join('');
     const plates = window.RationEngine.calcMemberPlateBreakdown(r, entry, state.profile);
     const platesHtml = plates ? `
       <div class="plates-breakdown">
@@ -2934,11 +2977,24 @@
       </div>
       <ul class="recipe-ing-list">${ingHtml}</ul>
       ${platesHtml}
-      <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:10px; letter-spacing:0.04em;">КАК ГОТОВИТЬ</div>
-      <ol class="recipe-steps">${stepsHtml}</ol>
+      <div class="recipe-cook-card">
+        <div class="recipe-cook-header">
+          <div class="recipe-cook-title">👨‍🍳 Как готовить</div>
+          <span class="recipe-cook-badge tabular">⏱️ ${r.time} мин · ${r.steps.length} шаг${r.steps.length === 1 ? '' : r.steps.length < 5 ? 'а' : 'ов'}</span>
+        </div>
+        <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное во время готовки</div>
+        <ol class="recipe-steps-cards">${stepsHtml}</ol>
+      </div>
     `;
 
     document.getElementById('recipe-modal').classList.remove('hidden');
+
+    document.querySelectorAll('[data-step-toggle]').forEach(el => {
+      el.addEventListener('click', () => {
+        el.classList.toggle('is-done');
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+      });
+    });
 
     // События внутри модалки рецепта
     document.querySelectorAll('[data-expand-swap]').forEach(btn => {
