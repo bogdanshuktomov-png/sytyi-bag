@@ -2015,9 +2015,10 @@ window.RationEngine = (() => {
   }
 
   // ===== 7. АКТУАЛЬНЫЕ ЦЕНЫ РФ ПО ЕЖЕНЕДЕЛЬНОМУ МОНИТОРИНГУ РОССТАТА (ROSCHART API + КЭШ) =====
-  const LIVE_PRICES_KEY = 'sytyi_live_prices_v2';
+  const LIVE_PRICES_KEY = 'sytyi_live_prices_v3';
   const LIVE_TTL_MS = 12 * 3600 * 1000;
-  const ROSCHART_DATASET_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o-2';
+  const ROSCHART_GROUP_URL = 'https://roschart.ru/api/catalog?group=d1c7734ab9f0a9c2&limit=1';
+  const ROSCHART_FALLBACK_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o';
   let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, updatedCount: 0, directCount: 0, source: '' };
 
   const ROSSTAT_RULES = [
@@ -2214,9 +2215,15 @@ window.RationEngine = (() => {
       }
     }
 
-    // 2) Прямой запрос в открытый API Росстата (roschart.ru, CORS: *) при принудительном обновлении или если кэш устарел
+    // 2) Прямой запрос в открытый API roschart.ru по group_key (всегда самый свежий выпуск!)
     if (!payload) {
-      const rawRoschart = await fetchJson(ROSCHART_DATASET_URL, 8000);
+      let dsUrl = ROSCHART_FALLBACK_URL;
+      const catJson = await fetchJson(ROSCHART_GROUP_URL, 5500);
+      const latestDsId = catJson && Array.isArray(catJson.items) && catJson.items[0] && catJson.items[0].ds_id;
+      if (latestDsId) {
+        dsUrl = `https://roschart.ru/api/dataset/${encodeURIComponent(latestDsId)}`;
+      }
+      const rawRoschart = await fetchJson(dsUrl, 8000);
       payload = parseRoschartPayload(rawRoschart);
     }
 

@@ -9,7 +9,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-ROSCHART_URL = "https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o-2"
+ROSCHART_GROUP_KEY = "d1c7734ab9f0a9c2"
+ROSCHART_CATALOG_URL = f"https://roschart.ru/api/catalog?group={ROSCHART_GROUP_KEY}&limit=1"
+ROSCHART_FALLBACK_DS = "nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o"
 
 # (ingredient_id, rosstat_label_substring, divisor, cut_multiplier, base_ref_price, category)
 # divisor: 10 for kg->100g or l->100ml or 10pcs->1pc
@@ -68,7 +70,20 @@ ROSSTAT_RULES = [
 
 
 def fetch_rosstat():
-    req = urllib.request.Request(ROSCHART_URL, headers={"User-Agent": "SytyiBagPriceSync/1.0"})
+    headers = {"User-Agent": "SytyiBagPriceSync/1.1"}
+    ds_id = ROSCHART_FALLBACK_DS
+    try:
+        cat_req = urllib.request.Request(ROSCHART_CATALOG_URL, headers=headers)
+        with urllib.request.urlopen(cat_req, timeout=15) as c_resp:
+            cat_data = json.loads(c_resp.read().decode("utf-8"))
+        items = cat_data.get("items") or []
+        if items and items[0].get("ds_id"):
+            ds_id = items[0]["ds_id"]
+    except Exception:
+        pass
+
+    ds_url = f"https://roschart.ru/api/dataset/{ds_id}"
+    req = urllib.request.Request(ds_url, headers=headers)
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     ds = data.get("dataset") or {}
