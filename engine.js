@@ -1578,7 +1578,7 @@ window.RationEngine = (() => {
               (e.isBatchRepeat ? 16 : 0);
             const g = Math.max(0, Number(e.extraGuests) || 0);
             if (flags || g) {
-              tok += `_${b36(flags)}${g ? `g${b36(g)}` : ''}`;
+              tok += `_${b36(flags)}${g ? `z${b36(g)}` : ''}`;
             }
             return tok;
           }).join('.');
@@ -1683,7 +1683,8 @@ window.RationEngine = (() => {
             const rIdx = parseInt(mainPart.slice(1), 36);
             const rec = window.RECIPES_DB[rIdx];
             if (!rec) return;
-            const [fStr, gStr] = flagPart.split('g');
+            const sep = flagPart.includes('z') ? 'z' : (flagPart.length > 1 && flagPart.includes('g') ? 'g' : null);
+            const [fStr, gStr] = sep ? flagPart.split(sep) : [flagPart, ''];
             const flags = fStr ? (parseInt(fStr, 36) || 0) : 0;
             const extraGuests = gStr ? (parseInt(gStr, 36) || 0) : 0;
             meals[mk] = {
