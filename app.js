@@ -1588,7 +1588,7 @@
                   <span class="meal-type-glass">${window.RationEngine.MEAL_LABELS[mealKey]}</span>
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
                 </div>
-                ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || usesFridge || usesCarry || r.trend2026 || r.isEdited) ? `
+                ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || r.trend2026 || r.isEdited) ? `
                   <div class="meal-photo-bottom-tags">
                     ${entry.isSoupPotCookDay ? `<span class="soup-pot-badge">🍲 Кастрюля (${entry.soupPotDays || 2} дн.)</span>` : ''}
                     ${entry.isSoupPotRepeat ? '<span class="soup-repeat-badge">♻️ Из кастрюли</span>' : ''}
@@ -1596,7 +1596,6 @@
                     ${r.trend2026 ? '<span class="meal-type-glass" style="background:rgba(5,150,105,0.92);">2026</span>' : ''}
                     ${entry.isBatchCookDay ? '<span class="batch-badge">На 2 дня</span>' : ''}
                     ${entry.isBatchRepeat ? '<span class="batch-badge">Из заготовки</span>' : ''}
-                    ${usesCarry ? '<span class="fridge-pill">Из остатков нед. ' + (state.weekNumber - 1) + '</span>' : (usesFridge ? '<span class="fridge-pill">Из холодильника</span>' : '')}
                   </div>
                 ` : ''}
               </div>
@@ -3748,9 +3747,14 @@
     const totalF = Math.round(r.f * scale);
     const totalC = Math.round(r.c * scale);
 
+    const fridgeSet = new Set(state.profile.fridgeIds || []);
+    const carrySet = new Set(Object.keys(state.profile.carryoverStock || {}).filter(k => state.profile.carryoverStock[k] > 0));
+
     const ingHtml = r.ingredients.map((ing, idx) => {
       const db = window.INGREDIENTS_DB[ing.id];
       if (!db) return '';
+      const isFromFridge = fridgeSet.has(ing.id);
+      const isFromCarry = carrySet.has(ing.id);
       const displayQty = ing.qty <= 0
         ? 0
         : (db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * cookMult)) : Math.round((ing.qty * cookMult) / 5) * 5);
@@ -3772,7 +3776,7 @@
           <div class="recipe-ing-main">
             <div class="recipe-ing-left-col">
               <div class="recipe-ing-name-wrap">
-                <span class="recipe-ing-name">${db.name}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}</span>
+                <span class="recipe-ing-name">${db.name}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}${isFromCarry ? ' <span class="fridge-pill-soft">🧊 Из остатков</span>' : (isFromFridge ? ' <span class="fridge-pill-soft">🧊 Из холодильника</span>' : '')}</span>
                 ${swaps.length > 0 ? `<button type="button" class="ing-swap-trigger ${isExpanded ? 'active' : ''}" data-expand-swap="${idx}" title="Заменить продукт">⇄ Заменить</button>` : ''}
               </div>
               <div class="recipe-ing-macros tabular">
