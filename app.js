@@ -1395,7 +1395,8 @@
       recipeEdits: state.recipeEdits,
     });
     const budget = Number(p.weeklyBudget) || 6000;
-    const diff = budget - summary.totalCost;
+    const ownedSavings = Math.max(0, summary.totalCost - summary.remainingToBuyTotal);
+    const diff = budget - summary.remainingToBuyTotal;
     const isOver = diff < 0;
     const toBuyCount = summary.shoppingList.filter(i => !i.owned).length;
     const leftoversCount = summary.nextWeekLeftovers.length;
@@ -1450,15 +1451,15 @@
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
               <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
-              <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.totalCost)}</div>
-              <div class="kpi-sub">съедим на ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</div>
+              <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
+              <div class="kpi-sub">${ownedSavings > 0
+                ? `уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
+                : (summary.promoSavings > 0 ? `скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Осталось на кассе</div>
-              <div class="kpi-value">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
-              <div class="kpi-sub">${summary.carryoverSavings > 0
-                ? `С прошлой недели: −${window.RationEngine.formatRub(summary.carryoverSavings)}`
-                : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
+              <div class="kpi-label">Весь набор продуктов</div>
+              <div class="kpi-value">${window.RationEngine.formatRub(summary.totalCost)}</div>
+              <div class="kpi-sub">съедим на ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</div>
             </div>
           </div>
 
@@ -2781,10 +2782,27 @@
     });
 
     document.getElementById('btn-mark-pantry')?.addEventListener('click', () => {
-      const pantryIds = ['olive_oil', 'spices', 'soy_sauce', 'flour', 'sesame', 'honey'];
-      pantryIds.forEach(id => { state.ownedIngredients[id] = true; });
+      const beforeSum = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
+      const extraPantry = new Set(['olive_oil', 'spices', 'soy_sauce', 'flour', 'rice_flour', 'sesame', 'honey', 'cocoa']);
+      Object.entries(window.INGREDIENTS_DB).forEach(([id, db]) => {
+        if (db.cat === 'Масла и соусы' || extraPantry.has(id)) {
+          state.ownedIngredients[id] = true;
+        }
+      });
+      const afterSum = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
+      const saved = Math.max(0, beforeSum.remainingToBuyTotal - afterSum.remainingToBuyTotal);
       render();
-      showToast('Масло, соусы и специи вычеркнуты — чек пересчитан.');
+      showToast(saved > 0
+        ? `Масло, соусы и специи вычеркнуты: −${window.RationEngine.formatRub(saved)} из чека!`
+        : 'Все масла, соусы и специи уже вычеркнуты из чека.');
     });
 
     document.getElementById('btn-share-family')?.addEventListener('click', () => {
