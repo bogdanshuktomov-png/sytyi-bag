@@ -3277,10 +3277,16 @@
     let mode = 'search'; // 'search' | 'off' | 'recipe' | 'custom'
     let query = '';
     let activeCat = 'all';
+    const PEREK_PROXY_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
     let offQuery = '';
     let offResults = [];
     let offLoading = false;
     let offError = '';
+    let aiParseText = '';
+    let aiParseLoading = false;
+    let aiParseStage = '';
+    let aiParseError = '';
+    let aiParseResult = null;
     let crName = '';
     let crIngQuery = '';
     let crIngCat = 'all';
@@ -3288,48 +3294,193 @@
     let crCookedG = '';
     let crEatenG = 250;
 
+    const mapPerekFood = (f, idx = 0) => {
+      const p100 = f.per100 || {};
+      const brandName = f.brand && f.brand.name ? ` (${f.brand.name})` : '';
+      const srv = Array.isArray(f.servings) && f.servings[0] && Number(f.servings[0].grams) > 0
+        ? Math.round(Number(f.servings[0].grams))
+        : 100;
+      const emoji = f.type === 'chain' ? '🍔' : (f.type === 'branded' ? '🏷️' : '🥗');
+      return {
+        id: `pk_${f.id || idx}`,
+        perekId: f.id || null,
+        name: `${String(f.name || '').trim()}${brandName}`,
+        emoji,
+        photo: '',
+        cat: 'perek.us',
+        unit: f.unit === 'мл' ? 'мл' : 'г',
+        defaultQty: srv,
+        servingLabel: f.servings?.[0]?.label || '',
+        kcal: Math.round(Number(p100.kcal) || 0),
+        p: Number((Number(p100.protein) || 0).toFixed(1)),
+        f: Number((Number(p100.fat) || 0).toFixed(1)),
+        c: Number((Number(p100.carbs) || 0).toFixed(1)),
+        sourceUrl: f.url || 'https://perek.us/food',
+        isPerek: true,
+      };
+    };
+
+    const searchOpenFoodFactsFallback = async (clean) => {
+      const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(clean)}&page_size=14&fields=code,product_name,brands,nutriments,image_front_small_url`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 8000);
+      const resp = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      const items = data.hits || data.products || [];
+      return items
+        .filter(pr => pr.product_name && pr.nutriments && (pr.nutriments['energy-kcal_100g'] != null || pr.nutriments.proteins_100g != null || pr.nutriments.carbohydrates_100g != null))
+        .map((pr, i) => {
+          const n = pr.nutriments || {};
+          const p = Number((Number(n.proteins_100g) || 0).toFixed(1));
+          const f = Number((Number(n.fat_100g) || 0).toFixed(1));
+          const c = Number((Number(n.carbohydrates_100g) || 0).toFixed(1));
+          const kcal = Math.round(n['energy-kcal_100g'] != null ? Number(n['energy-kcal_100g']) : (p * 4 + f * 9 + c * 4));
+          const rawBrand = Array.isArray(pr.brands) ? pr.brands[0] : (pr.brands ? String(pr.brands).split(',')[0] : '');
+          const brand = rawBrand && rawBrand.trim() ? ` (${rawBrand.trim()})` : '';
+          return {
+            id: `off_${pr.code || i}`,
+            name: `${String(pr.product_name).trim()}${brand}`,
+            emoji: '🌐',
+            photo: pr.image_front_small_url || '',
+            cat: 'Open Food Facts',
+            unit: 'г',
+            defaultQty: 100,
+            kcal, p, f, c,
+          };
+        });
+    };
+
     const searchOpenFoodFacts = async (term) => {
       const clean = (term || '').trim();
-      if (clean.length < 2) { showToast('Введи хотя бы 2 буквы (например: мармелад или сырок).'); return; }
+      if (clean.length < 2) { showToast('Введи название продукта или штрихкод (например: воппер, сырок, 4606068171360).'); return; }
       offQuery = clean;
       offLoading = true;
       offError = '';
       renderModalBody();
       try {
-        const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(clean)}&page_size=18&fields=code,product_name,brands,nutriments,image_front_small_url`;
+        const digitsOnly = clean.replace(/\s+/g, '');
+        const isBarcode = /^\d{8,14}$/.test(digitsOnly);
+        const endpoint = isBarcode
+          ? `${PEREK_PROXY_URL}/v1/barcode/${digitsOnly}`
+          : `${PEREK_PROXY_URL}/v1/search?q=${encodeURIComponent(clean)}&limit=15`;
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 8000);
-        const resp = await fetch(url, { signal: ctrl.signal });
+        const t = setTimeout(() => ctrl.abort(), 9000);
+        const resp = await fetch(endpoint, { signal: ctrl.signal });
         clearTimeout(t);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const data = await resp.json();
-        const items = data.hits || data.products || [];
-        offResults = items
-          .filter(pr => pr.product_name && pr.nutriments && (pr.nutriments['energy-kcal_100g'] != null || pr.nutriments.proteins_100g != null || pr.nutriments.carbohydrates_100g != null))
-          .map((pr, i) => {
-            const n = pr.nutriments || {};
-            const p = Number((Number(n.proteins_100g) || 0).toFixed(1));
-            const f = Number((Number(n.fat_100g) || 0).toFixed(1));
-            const c = Number((Number(n.carbohydrates_100g) || 0).toFixed(1));
-            const kcal = Math.round(n['energy-kcal_100g'] != null ? Number(n['energy-kcal_100g']) : (p * 4 + f * 9 + c * 4));
-            const rawBrand = Array.isArray(pr.brands) ? pr.brands[0] : (pr.brands ? String(pr.brands).split(',')[0] : '');
-            const brand = rawBrand && rawBrand.trim() ? ` (${rawBrand.trim()})` : '';
-            return {
-              id: `off_${pr.code || i}`,
-              name: `${String(pr.product_name).trim()}${brand}`,
-              emoji: '🌐',
-              photo: pr.image_front_small_url || '',
-              cat: 'Open Food Facts',
-              unit: 'г',
-              defaultQty: 50,
-              kcal, p, f, c,
-            };
-          });
-        if (offResults.length === 0) offError = 'Ничего не нашлось — попробуй более простое слово (например: «мармелад», «зефир», «творог») или добавь продукт вручную.';
+
+        if (resp.status === 429) {
+          const waitSec = resp.headers.get('Retry-After');
+          offResults = await searchOpenFoodFactsFallback(clean);
+          if (offResults.length === 0) offError = `Лимит онлайн-поиска временно исчерпан${waitSec ? ` (попробуй через ${waitSec} с)` : ''}.`;
+        } else if (resp.status === 404 && isBarcode) {
+          const errData = await resp.json().catch(() => ({}));
+          if (errData.product && errData.product.name) {
+            offError = `По штрихкоду найден «${errData.product.name}», но без КБЖУ — попробуй найти его по названию.`;
+          } else {
+            offError = 'Товар с таким штрихкодом не найден — попробуй поиск по названию или добавь вручную.';
+          }
+          offResults = [];
+        } else if (!resp.ok) {
+          offResults = await searchOpenFoodFactsFallback(clean);
+        } else {
+          const data = await resp.json();
+          const list = isBarcode ? (data.food ? [data.food] : []) : (Array.isArray(data.foods) ? data.foods : []);
+          offResults = list.map((f, i) => mapPerekFood(f, i));
+          if (offResults.length === 0) {
+            offResults = await searchOpenFoodFactsFallback(clean).catch(() => []);
+          }
+          if (offResults.length === 0) {
+            offError = 'Ничего не нашлось — попробуй другое название или ИИ-разбор ниже.';
+          }
+        }
       } catch (_) {
-        offError = 'Не удалось связаться с Open Food Facts. Проверь интернет или используй «Быструю базу» / «Свой».';
+        try {
+          offResults = await searchOpenFoodFactsFallback(clean);
+          if (offResults.length === 0) offError = 'Ничего не нашлось — попробуй «База» или «➕ Своё».';
+        } catch (__) {
+          offError = 'Нет связи с онлайн-базой. Проверь интернет или используй «База» / «➕ Своё».';
+        }
       } finally {
         offLoading = false;
+        renderModalBody();
+      }
+    };
+
+    const compressImageToDataUrl = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read_failed'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('img_failed'));
+        img.onload = () => {
+          const maxSide = 1024;
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+            else { w = Math.round(w * maxSide / h); h = maxSide; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const runPerekAiParse = async ({ text = '', imageDataUrl = '' } = {}) => {
+      const cleanText = (text || '').trim();
+      if (!cleanText && !imageDataUrl) {
+        showToast('Напиши, что ты съел, или выбери фото тарелки.');
+        return;
+      }
+      aiParseLoading = true;
+      aiParseError = '';
+      aiParseResult = null;
+      aiParseStage = imageDataUrl ? 'Распознаю фото тарелки...' : 'Считаю КБЖУ...';
+      renderModalBody();
+      try {
+        const body = {};
+        if (cleanText) body.text = cleanText;
+        if (imageDataUrl) body.image = imageDataUrl;
+        let resp = await fetch(`${PEREK_PROXY_URL}/v1/parse`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (resp.status === 429) {
+          throw new Error('Лимит ИИ-разборов на сегодня/месяц исчерпан — воспользуйся обычным поиском выше.');
+        }
+        let data = await resp.json().catch(() => ({}));
+        let polls = 0;
+        while (resp.status === 202 && data.id && polls < 8) {
+          polls++;
+          const stMap = { recognizing: 'Распознаю блюда...', researching: 'Уточняю граммовки и КБЖУ...', composition: 'Финализирую состав...' };
+          aiParseStage = stMap[data.stage] || 'Обрабатываю...';
+          renderModalBody();
+          resp = await fetch(`${PEREK_PROXY_URL}/v1/parse/${encodeURIComponent(data.id)}?wait=15`);
+          data = await resp.json().catch(() => ({}));
+        }
+        if (!resp.ok && resp.status !== 200) {
+          throw new Error(data.message || data.error || 'Не удалось разобрать блюдо.');
+        }
+        if (data.no_food) {
+          aiParseError = 'На фото или в тексте не удалось распознать еду — попробуй уточнить.';
+        } else if (data.question && (!data.items || data.items.length === 0)) {
+          aiParseError = `Уточнение: ${data.question}`;
+        } else if (Array.isArray(data.items) && data.items.length > 0) {
+          aiParseResult = data;
+        } else {
+          aiParseError = 'Не удалось определить состав — попробуй описать подробнее (например: «200 г гречки и 2 яйца»).';
+        }
+      } catch (err) {
+        aiParseError = err?.message || 'Ошибка ИИ-разбора. Попробуй обычный поиск выше.';
+      } finally {
+        aiParseLoading = false;
+        aiParseStage = '';
         renderModalBody();
       }
     };
@@ -3425,31 +3576,75 @@
           </div>
         ` : mode === 'off' ? `
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">
-            Живой поиск по открытой базе <strong>Open Food Facts</strong> (${state.profile.country === 'rs' ? 'Сербия' : 'Россия'}): конкретные бренды мармелада, йогуртов, батончиков и т.д.
+            Живой поиск по <strong>77 800+ товарам</strong>, штрихкодам EAN и меню сетей (Вкусно и точка, Додо, Бургер Кинг, Теремок, Кофемания и др.).
           </div>
           <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <input id="off-search-inp" class="text-input" style="flex:1;" type="text" placeholder="Например: мармелад Бон Пари, сырок Б.Ю. Александров, Plazma..." value="${escapeHtml(offQuery)}" />
+            <input id="off-search-inp" class="text-input" style="flex:1;" type="text" placeholder="Название, бренд или штрихкод (напр: воппер, сырок, 4606...)" value="${escapeHtml(offQuery)}" />
             <button type="button" id="btn-off-search" class="btn-primary" style="width:auto; min-height:42px; padding:8px 14px;" ${offLoading ? 'disabled' : ''}>${offLoading ? '...' : 'Найти'}</button>
           </div>
           ${offLoading ? `<div class="geo-progress-bar" style="margin-bottom:10px;"><div class="geo-progress-fill"></div></div>` : ''}
           ${offError ? `<div style="padding:10px; font-size:13px; color:var(--ink-muted); text-align:center;">${offError}</div>` : ''}
-          <div class="extra-picker-list">
-            ${offResults.map(item => `
-              <div class="extra-picker-row">
-                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
-                  ${item.photo ? `<img class="off-thumb" src="${item.photo}" alt="" loading="lazy" />` : `<span style="font-size:20px; width:36px; text-align:center; flex-shrink:0;">🌐</span>`}
-                  <div class="extra-picker-info" style="min-width:0;">
-                    <div class="extra-picker-name">${escapeHtml(item.name)}</div>
-                    <div class="extra-picker-meta tabular">на 100 г: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+          ${offResults.length > 0 ? `
+            <div class="extra-picker-list" style="margin-bottom:12px;">
+              ${offResults.map(item => `
+                <div class="extra-picker-row">
+                  <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                    ${item.photo ? `<img class="off-thumb" src="${item.photo}" alt="" loading="lazy" />` : `<span style="font-size:20px; width:34px; text-align:center; flex-shrink:0;">${item.emoji || '🌐'}</span>`}
+                    <div class="extra-picker-info" style="min-width:0;">
+                      <div class="extra-picker-name">${escapeHtml(item.name)}</div>
+                      <div class="extra-picker-meta tabular">
+                        на 100 ${item.unit || 'г'}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}
+                        ${item.isPerek ? ` · <a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand-hover); text-decoration:underline;">Данные: perek.us</a>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="extra-picker-actions">
+                    <input type="number" class="extra-qty-inp tabular" data-off-qty="${item.id}" min="1" max="2000" value="${item.defaultQty}" />
+                    <span class="extra-unit-lbl">${item.unit || 'г'}</span>
+                    <button type="button" class="btn-primary extra-add-btn" data-add-off-id="${item.id}">+</button>
                   </div>
                 </div>
-                <div class="extra-picker-actions">
-                  <input type="number" class="extra-qty-inp tabular" data-off-qty="${item.id}" min="1" max="2000" value="${item.defaultQty}" />
-                  <span class="extra-unit-lbl">г</span>
-                  <button type="button" class="btn-primary extra-add-btn" data-add-off-id="${item.id}">+</button>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:14px; padding:12px; margin-top:6px;">
+            <div style="font-weight:800; font-size:13.5px; margin-bottom:4px;">✨ ИИ-разбор по тексту или фото тарелки</div>
+            <div style="font-size:12px; color:var(--ink-muted); margin-bottom:8px;">
+              Опиши приём пищи словами или сфоткай тарелку — КБЖУ посчитается автоматически.
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+              <input id="ai-parse-inp" class="text-input" style="flex:1; min-width:0;" type="text" placeholder="Напр: 200 г гречки и 2 яйца" value="${escapeHtml(aiParseText)}" ${aiParseLoading ? 'disabled' : ''} />
+              <label for="ai-parse-photo" class="btn-secondary" style="width:auto; min-height:42px; padding:8px 11px; margin:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;" title="Сфотографировать тарелку">📷</label>
+              <input id="ai-parse-photo" type="file" accept="image/*" capture="environment" style="display:none;" ${aiParseLoading ? 'disabled' : ''} />
+              <button type="button" id="btn-ai-parse" class="btn-primary" style="width:auto; min-height:42px; padding:8px 12px; flex-shrink:0;" ${aiParseLoading ? 'disabled' : ''}>${aiParseLoading ? '...' : '✨'}</button>
+            </div>
+            ${aiParseLoading ? `
+              <div style="font-size:12.5px; color:var(--brand-hover); font-weight:700; margin-bottom:6px;">⏳ ${escapeHtml(aiParseStage || 'Считаю КБЖУ...')}</div>
+              <div class="geo-progress-bar"><div class="geo-progress-fill"></div></div>
+            ` : ''}
+            ${aiParseError ? `<div style="font-size:12.5px; color:#b45309; padding:6px 0;">${escapeHtml(aiParseError)}</div>` : ''}
+            ${aiParseResult && Array.isArray(aiParseResult.items) ? `
+              <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                ${aiParseResult.items.map(it => {
+                  const n = it.nutrients || {};
+                  const g = Math.round(Number(it.grams) || Number(it.amount) || 100);
+                  const u = it.unit === 'мл' ? 'мл' : 'г';
+                  return `
+                    <div style="display:flex; justify-content:space-between; gap:8px; font-size:12.5px; padding:4px 0;">
+                      <span style="font-weight:700;">🍽️ ${escapeHtml(it.name || 'Блюдо')} <span style="color:var(--ink-muted); font-weight:500;">(${g} ${u})</span></span>
+                      <span class="tabular" style="color:var(--ink-muted); white-space:nowrap;">${Math.round(n.kcal || 0)} ккал · Б ${Math.round(n.protein || 0)} / Ж ${Math.round(n.fat || 0)} / У ${Math.round(n.carbs || 0)}</span>
+                    </div>
+                  `;
+                }).join('')}
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                  <div style="font-size:12px; color:var(--ink-muted);" class="tabular">
+                    Итого: <strong>${Math.round(aiParseResult.total?.kcal || 0)} ккал</strong> · <a href="https://perek.us" target="_blank" rel="noopener noreferrer" style="color:var(--brand-hover); text-decoration:underline;">Данные: perek.us</a>
+                  </div>
+                  <button type="button" id="btn-ai-parse-add-all" class="btn-primary" style="width:auto; min-height:36px; padding:6px 14px; font-size:13px;">✅ Добавить в дневник</button>
                 </div>
               </div>
-            `).join('')}
+            ` : ''}
           </div>
         ` : mode === 'custom' ? `
           <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px;">
@@ -3699,6 +3894,54 @@
           const qty = Number(qtyInp?.value) || item.defaultQty;
           document.getElementById('recipe-modal').classList.add('hidden');
           addExtraToDay(dayIdx, item, qty);
+        });
+      });
+
+      const aiInp = document.getElementById('ai-parse-inp');
+      if (aiInp) {
+        aiInp.addEventListener('input', e => { aiParseText = e.target.value; });
+        aiInp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') runPerekAiParse({ text: aiInp.value });
+        });
+      }
+      document.getElementById('btn-ai-parse')?.addEventListener('click', () => {
+        runPerekAiParse({ text: document.getElementById('ai-parse-inp')?.value || aiParseText });
+      });
+      document.getElementById('ai-parse-photo')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageToDataUrl(file);
+          runPerekAiParse({
+            text: document.getElementById('ai-parse-inp')?.value || aiParseText,
+            imageDataUrl: dataUrl,
+          });
+        } catch (_) {
+          showToast('Не удалось прочитать фото — попробуй другой снимок.');
+        }
+      });
+      document.getElementById('btn-ai-parse-add-all')?.addEventListener('click', () => {
+        if (!aiParseResult || !Array.isArray(aiParseResult.items)) return;
+        const itemsToAdd = aiParseResult.items;
+        document.getElementById('recipe-modal').classList.add('hidden');
+        itemsToAdd.forEach((it, idx) => {
+          const grams = Math.max(1, Math.round(Number(it.grams) || Number(it.amount) || 100));
+          const p100 = it.per100 || {};
+          const n = it.nutrients || {};
+          const kcal100 = p100.kcal != null ? Number(p100.kcal) : (grams > 0 ? (Number(n.kcal) || 0) * 100 / grams : 0);
+          const pVal = p100.protein != null ? Number(p100.protein) : (grams > 0 ? (Number(n.protein) || 0) * 100 / grams : 0);
+          const fVal = p100.fat != null ? Number(p100.fat) : (grams > 0 ? (Number(n.fat) || 0) * 100 / grams : 0);
+          const cVal = p100.carbs != null ? Number(p100.carbs) : (grams > 0 ? (Number(n.carbs) || 0) * 100 / grams : 0);
+          addExtraToDay(dayIdx, {
+            id: `pk_ai_${Date.now()}_${idx}`,
+            name: `${it.name || 'Блюдо'}${it.brand ? ` (${it.brand})` : ''}`,
+            emoji: '✨',
+            unit: it.unit === 'мл' ? 'мл' : 'г',
+            kcal: Math.round(kcal100),
+            p: Number(pVal.toFixed(1)),
+            f: Number(fVal.toFixed(1)),
+            c: Number(cVal.toFixed(1)),
+          }, grams);
         });
       });
 
