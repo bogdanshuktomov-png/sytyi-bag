@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   const STORAGE_KEY = 'sytyi_plan_state_v3';
 
   const STEP_META = [
@@ -1993,11 +1993,15 @@
           </div>
           ${(() => {
             const lm = window.RationEngine.getLivePriceMeta();
-            if (!lm || !lm.updatedAt) {
-              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Базовый прайс полки <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить цены</button></div>`;
+            const isRu = (summary.store.country || 'ru') === 'ru';
+            if (!isRu) {
+              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Локальный прайс полки (${summary.store.name})</div>`;
             }
-            const dt = new Date(lm.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">🔄 Цены обновлены в ${dt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
+            if (!lm || !lm.updatedAt) {
+              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Базовый прайс полки <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Загрузить Росстат</button></div>`;
+            }
+            const periodTxt = lm.periodLabel ? ` (${lm.periodLabel})` : '';
+            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">📊 Цены РФ: Росстат${periodTxt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
           })()}
         </div>
         <label class="switch">
@@ -2788,10 +2792,15 @@
     });
 
     document.getElementById('btn-sync-live-prices')?.addEventListener('click', async () => {
-      showToast('Обновляю курс и свежие цены...');
+      showToast('Загружаю свежие цены Росстата...');
       const meta = await window.RationEngine.syncLivePrices({ force: true });
       render();
-      showToast(meta?.updatedAt ? `Цены и курс обновлены (${meta.updatedCount} поз.).` : 'Оставлены базовые цены.');
+      if (meta?.updatedAt) {
+        const pTxt = meta.periodLabel ? ` ${meta.periodLabel}` : '';
+        showToast(`Цены РФ обновлены по Росстату${pTxt} (${meta.updatedCount} поз.).`);
+      } else {
+        showToast('Не удалось связаться с API — оставлены базовые цены.');
+      }
     });
 
     document.querySelectorAll('[data-toggle-owned]').forEach(el => {

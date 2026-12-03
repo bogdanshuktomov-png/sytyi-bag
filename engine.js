@@ -1,4 +1,4 @@
-// Движок расчёта рациона, КБЖУ, акций, холодильника, кастомных блюд и экспорта
+﻿// Движок расчёта рациона, КБЖУ, акций, холодильника, кастомных блюд и экспорта
 window.RationEngine = (() => {
   const DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
   const DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -1925,55 +1925,148 @@ window.RationEngine = (() => {
     return boosters;
   }
 
-  // ===== 7. ФОНОВОЕ ОБНОВЛЕНИЕ КУРСА (RUB->RSD) И КАЛИБРОВКА ЦЕН (OPEN PRICES API) =====
-  const LIVE_PRICES_KEY = 'sytyi_live_prices_v1';
+  // ===== 7. АКТУАЛЬНЫЕ ЦЕНЫ РФ ПО ЕЖЕНЕДЕЛЬНОМУ МОНИТОРИНГУ РОССТАТА (ROSCHART API + КЭШ) =====
+  const LIVE_PRICES_KEY = 'sytyi_live_prices_v2';
   const LIVE_TTL_MS = 12 * 3600 * 1000;
-  let livePriceMeta = { updatedAt: null, fxRate: null, updatedCount: 0, source: '' };
+  const ROSCHART_DATASET_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o-2';
+  let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, updatedCount: 0, directCount: 0, source: '' };
 
-  const OPEN_PRICES_MATCHERS = [
-    { id: 'eggs', kws: ['яйца', 'яйцо'], isUnitPack: true },
-    { id: 'milk', kws: ['молоко 2', 'молоко 3', 'молоко пастер'], packDiv: 9 },
-    { id: 'kefir', kws: ['кефир'], packDiv: 9 },
-    { id: 'sour_cream', kws: ['сметана'], packDiv: 3 },
-    { id: 'cottage_cheese', kws: ['творог'], packDiv: 2 },
-    { id: 'cheese', kws: ['сыр российск', 'сыр голланд', 'сыр твёрд', 'сыр тверд', 'сыр ламбер'], packDiv: 2 },
-    { id: 'butter', kws: ['масло сливоч'], packDiv: 1.8 },
-    { id: 'bread', kws: ['хлеб '], packDiv: 3.5 },
-    { id: 'oats', kws: ['овсян', 'геркулес'], packDiv: 5 },
-    { id: 'buckwheat', kws: ['гречк', 'крупа гречнев'], packDiv: 8 },
-    { id: 'rice', kws: ['рис ', 'крупа рисов'], packDiv: 8 },
-    { id: 'pasta', kws: ['макарон', 'спагетт'], packDiv: 4.5 },
-    { id: 'chicken_breast', kws: ['филе курин', 'грудка курин'], packDiv: 7 },
-    { id: 'banana', kws: ['банан'], isKg: true },
-    { id: 'apple', kws: ['яблок'], isKg: true },
-    { id: 'potato', kws: ['картофел'], isKg: true },
-    { id: 'carrot', kws: ['морков'], isKg: true },
-    { id: 'tomato', kws: ['томат', 'помидор'], isKg: true },
-    { id: 'cucumber', kws: ['огурц', 'огурец'], isKg: true },
-    { id: 'olive_oil', kws: ['масло подсолн', 'масло оливк'], packDiv: 5 },
+  const ROSSTAT_RULES = [
+    ['chicken_breast', 'куры охлажденные и мороженые', 10, 1.48, 'meat'],
+    ['chicken_thigh', 'куры охлажденные и мороженые', 10, 1.27, 'meat'],
+    ['chicken_mince', 'куры охлажденные и мороженые', 10, 1.38, 'meat'],
+    ['beef_mince', 'говядина (кроме бескостного мяса)', 10, 0.90, 'meat'],
+    ['pork_loin', 'свинина (кроме бескостного мяса)', 10, 1.18, 'meat'],
+    ['mackerel', 'рыба мороженая неразделанная', 10, 0.96, 'meat'],
+    ['pollock', 'рыба мороженая неразделанная', 10, 0.88, 'meat'],
+    ['eggs', 'яйца куриные, 10 шт', 10, 1.00, 'dairy'],
+    ['cottage_cheese', 'творог, кг', 10, 1.00, 'dairy'],
+    ['cottage_cheese_05', 'творог, кг', 10, 0.94, 'dairy'],
+    ['cottage_cheese_9', 'творог, кг', 10, 1.10, 'dairy'],
+    ['milk', 'молоко питьевое цельное пастеризованное 2,5-3,2%', 10, 1.00, 'dairy'],
+    ['milk_05', 'молоко питьевое цельное пастеризованное 2,5-3,2%', 10, 0.95, 'dairy'],
+    ['kefir', 'кефир, кг', 10, 1.00, 'dairy'],
+    ['sour_cream', 'сметана, кг', 10, 1.00, 'dairy'],
+    ['sour_cream_10', 'сметана, кг', 10, 0.90, 'dairy'],
+    ['cheese', 'сыры твердые, полутвердые и мягкие', 10, 1.00, 'dairy'],
+    ['cheese_light', 'сыры твердые, полутвердые и мягкие', 10, 1.08, 'dairy'],
+    ['feta', 'сыры твердые, полутвердые и мягкие', 10, 0.84, 'dairy'],
+    ['mozzarella', 'сыры твердые, полутвердые и мягкие', 10, 0.92, 'dairy'],
+    ['butter', 'масло сливочное, кг', 10, 1.00, 'dairy'],
+    ['buckwheat', 'крупа гречневая-ядрица', 10, 1.00, 'grocery'],
+    ['rice', 'рис шлифованный', 10, 1.00, 'grocery'],
+    ['pasta', 'макаронные изделия из пшеничной муки', 10, 1.25, 'grocery'],
+    ['flour', 'мука пшеничная, кг', 10, 1.00, 'grocery'],
+    ['bread', 'хлеб и булочные изделия из пшеничной муки', 10, 1.45, 'grocery'],
+    ['potato', 'картофель, кг', 10, 1.00, 'produce'],
+    ['carrot', 'морковь, кг', 10, 1.00, 'produce'],
+    ['onion', 'лук репчатый, кг', 10, 1.00, 'produce'],
+    ['cabbage', 'капуста белокочанная свежая', 10, 1.00, 'produce'],
+    ['beet', 'свёкла столовая, кг', 10, 1.00, 'produce'],
+    ['tomato', 'помидоры свежие, кг', 10, 1.00, 'produce'],
+    ['cucumber', 'огурцы свежие, кг', 10, 1.00, 'produce'],
+    ['banana', 'бананы, кг', 10, 1.00, 'produce'],
+    ['apple', 'яблоки, кг', 10, 1.00, 'produce'],
+    ['olive_oil', 'масло подсолнечное, л', 10, 2.60, 'oil'],
   ];
+
+  const CAT_TO_ROSSTAT_GROUP = {
+    'Мясо и рыба': 'meat',
+    'Молочка и яйца': 'dairy',
+    'Бакалея и крупы': 'grocery',
+    'Хлеб и выпечка': 'grocery',
+    'Овощи и фрукты': 'produce',
+    'Масла и соусы': 'oil',
+  };
+
+  function parseRoschartPayload(rawJson) {
+    const ds = rawJson && rawJson.dataset;
+    if (!ds || !Array.isArray(ds.series)) return null;
+    const periods = Array.isArray(ds.periods) ? ds.periods : [];
+    const periodLabel = periods.length ? String(periods[periods.length - 1]) : '';
+    const latestByLabel = {};
+    for (const s of ds.series) {
+      const lbl = String(s.label || '').trim().toLowerCase();
+      if (!lbl || !Array.isArray(s.values)) continue;
+      for (let i = s.values.length - 1; i >= 0; i--) {
+        if (s.values[i] != null && Number(s.values[i]) > 0) {
+          latestByLabel[lbl] = Number(s.values[i]);
+          break;
+        }
+      }
+    }
+    const overrides = {};
+    const catRatios = {};
+    const labels = Object.keys(latestByLabel);
+    for (const [ingId, needle, div, cutMult, group] of ROSSTAT_RULES) {
+      const db = window.INGREDIENTS_DB[ingId];
+      if (!db) continue;
+      const baseRef = db._origPricePerUnit != null ? db._origPricePerUnit
+        : (db._origPricePer100 != null ? db._origPricePer100
+          : (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100));
+      const matchedLbl = labels.find(l => l.includes(needle));
+      if (!matchedLbl) continue;
+      const est = Number(((latestByLabel[matchedLbl] / div) * cutMult).toFixed(1));
+      if (est >= baseRef * 0.45 && est <= baseRef * 2.2) {
+        overrides[ingId] = est;
+        if (!catRatios[group]) catRatios[group] = [];
+        catRatios[group].push(est / baseRef);
+      }
+    }
+    const categoryIndex = {};
+    for (const [grp, arr] of Object.entries(catRatios)) {
+      const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+      categoryIndex[grp] = Number(Math.max(0.75, Math.min(1.45, avg)).toFixed(3));
+    }
+    if (Object.keys(overrides).length < 10) return null;
+    return {
+      source: 'Росстат (еженедельный мониторинг)',
+      periodLabel,
+      updatedAt: Date.now(),
+      directCount: Object.keys(overrides).length,
+      categoryIndex,
+      overrides,
+    };
+  }
 
   function applyLivePricePayload(payload) {
     if (!payload) return;
     const overrides = payload.overrides || {};
-    let applied = 0;
-    for (const [id, newVal] of Object.entries(overrides)) {
-      const db = window.INGREDIENTS_DB[id];
-      if (!db || !newVal || newVal <= 0) continue;
+    const categoryIndex = payload.categoryIndex || {};
+    let directApplied = 0;
+    let totalApplied = 0;
+
+    for (const [id, db] of Object.entries(window.INGREDIENTS_DB)) {
+      if (!db) continue;
       if (db.pricePerUnit != null) {
         if (db._origPricePerUnit == null) db._origPricePerUnit = db.pricePerUnit;
-        db.pricePerUnit = Number(newVal);
       } else {
         if (db._origPricePer100 == null) db._origPricePer100 = db.pricePer100;
-        db.pricePer100 = Number(newVal);
       }
-      applied++;
+
+      if (overrides[id] != null && Number(overrides[id]) > 0) {
+        if (db.pricePerUnit != null) db.pricePerUnit = Number(overrides[id]);
+        else db.pricePer100 = Number(overrides[id]);
+        directApplied++;
+        totalApplied++;
+      } else {
+        const grp = CAT_TO_ROSSTAT_GROUP[db.cat];
+        const idx = grp && categoryIndex[grp] ? Number(categoryIndex[grp]) : 1.0;
+        if (idx && Math.abs(idx - 1.0) >= 0.01) {
+          if (db.pricePerUnit != null) db.pricePerUnit = Number((db._origPricePerUnit * idx).toFixed(1));
+          else db.pricePer100 = Number((db._origPricePer100 * idx).toFixed(1));
+          totalApplied++;
+        }
+      }
     }
+
     livePriceMeta = {
       updatedAt: payload.updatedAt || Date.now(),
+      periodLabel: payload.periodLabel || '',
       fxRate: null,
-      updatedCount: applied,
-      source: payload.source || 'Локальный прайс',
+      directCount: directApplied,
+      updatedCount: totalApplied,
+      source: payload.source || 'Росстат',
     };
   }
 
@@ -1987,7 +2080,7 @@ window.RationEngine = (() => {
         const raw = localStorage.getItem(LIVE_PRICES_KEY);
         if (raw) {
           const cached = JSON.parse(raw);
-          if (cached && cached.updatedAt && (Date.now() - cached.updatedAt) < LIVE_TTL_MS) {
+          if (cached && cached.updatedAt && (Date.now() - cached.updatedAt) < LIVE_TTL_MS && cached.overrides) {
             applyLivePricePayload(cached);
             return livePriceMeta;
           }
@@ -1995,11 +2088,11 @@ window.RationEngine = (() => {
       }
     } catch (_) {}
 
-    const fetchJson = async (url, timeoutMs = 5500) => {
+    const fetchJson = async (url, timeoutMs = 6500) => {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const r = await fetch(url, { signal: ctrl.signal });
+        const r = await fetch(url, { signal: ctrl.signal, cache: force ? 'no-cache' : 'default' });
         if (!r.ok) return null;
         return await r.json();
       } catch (_) {
@@ -2009,57 +2102,32 @@ window.RationEngine = (() => {
       }
     };
 
-    const ruData = await fetchJson('https://prices.openfoodfacts.org/api/v1/prices?currency=RUB&size=35&order_by=-date', 5500);
-    const fxRate = null;
-    const buckets = {};
+    let payload = null;
 
-    if (ruData && Array.isArray(ruData.items)) {
-      for (const item of ruData.items) {
-        const price = Number(item.price);
-        if (!price || price <= 0) continue;
-        const name = String(item.product_name || item.product?.product_name || '').toLowerCase();
-        if (!name) continue;
-
-        for (const m of OPEN_PRICES_MATCHERS) {
-          if (!m.kws.some(kw => name.includes(kw))) continue;
-          const db = window.INGREDIENTS_DB[m.id];
-          if (!db) continue;
-          const base = db._origPricePerUnit != null ? db._origPricePerUnit : (db._origPricePer100 != null ? db._origPricePer100 : (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100));
-          let est = 0;
-          if (m.isUnitPack) {
-            est = price > 30 ? (price / 10) : price;
-          } else if (m.isKg || item.price_per === 'KILOGRAM') {
-            est = price / 10;
-          } else {
-            est = price / (m.packDiv || 5);
-          }
-          // Защита от выбросов: принимаем только адекватные чеки в диапазоне 0.55x..1.65x от базовой цены
-          if (est >= base * 0.55 && est <= base * 1.65) {
-            if (!buckets[m.id]) buckets[m.id] = [];
-            buckets[m.id].push(est);
-          }
-          break;
+    // 1) При обычной загрузке сначала берём быстрый еженедельный кэш из репозитория (0 лимитов API)
+    if (!force) {
+      const cachedRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
+      if (cachedRepo && cachedRepo.overrides && Object.keys(cachedRepo.overrides).length >= 10) {
+        const ageDays = cachedRepo.updatedAt ? (Date.now() - cachedRepo.updatedAt) / (86400 * 1000) : 999;
+        if (ageDays <= 10) {
+          payload = cachedRepo;
         }
       }
     }
 
-    const overrides = {};
-    for (const [id, vals] of Object.entries(buckets)) {
-      const db = window.INGREDIENTS_DB[id];
-      const base = db._origPricePerUnit != null ? db._origPricePerUnit : (db._origPricePer100 != null ? db._origPricePer100 : (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100));
-      const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
-      // Мягкая калибровка 50/50 с базовой полкой
-      const blended = Number(((base + avg) / 2).toFixed(1));
-      overrides[id] = blended;
+    // 2) Прямой запрос в открытый API Росстата (roschart.ru, CORS: *) при принудительном обновлении или если кэш устарел
+    if (!payload) {
+      const rawRoschart = await fetchJson(ROSCHART_DATASET_URL, 8000);
+      payload = parseRoschartPayload(rawRoschart);
     }
 
-    if (fxRate || Object.keys(overrides).length > 0) {
-      const payload = {
-        updatedAt: Date.now(),
-        fxRate,
-        overrides,
-        source: 'Open Prices + курс FX',
-      };
+    // 3) Фолбэк на локальный JSON из репозитория, если roschart временно недоступен
+    if (!payload) {
+      const fallbackRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
+      if (fallbackRepo && fallbackRepo.overrides) payload = fallbackRepo;
+    }
+
+    if (payload) {
       applyLivePricePayload(payload);
       try {
         if (typeof localStorage !== 'undefined') {
