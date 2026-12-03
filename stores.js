@@ -1,7 +1,8 @@
-// База магазинов РФ, Сербии и США (реалистичные локальные цены и валюты)
+// База магазинов РФ, Сербии, Черногории и США (реалистичные локальные цены и валюты)
 window.COUNTRIES = {
   ru: { id: 'ru', name: 'Россия', flag: '🇷🇺', currency: '₽', prefix: false, priceScale: 1.0, defaultWeeklyBudget: 6000, budgetStep: 100 },
   rs: { id: 'rs', name: 'Сербия', flag: '🇷🇸', currency: 'RSD', prefix: false, priceScale: 1.38, defaultWeeklyBudget: 8500, budgetStep: 100 },
+  me: { id: 'me', name: 'Черногория', flag: '🇲🇪', currency: '€', prefix: false, priceScale: 0.0135, defaultWeeklyBudget: 75, budgetStep: 5 },
   us: { id: 'us', name: 'США', flag: '🇺🇸', currency: '$', prefix: true, priceScale: 0.0235, defaultWeeklyBudget: 120, budgetStep: 5 },
 };
 
@@ -41,6 +42,20 @@ window.STORES_DATA = [
   { id: 'sunce_rs', country: 'rs', name: 'Sunce', short: 'SN', color: '#F59E0B', bg: '#FEF3C7', multiplier: 0.99, tier: 'Супермаркет / у дома', delivery: false },
   { id: 'wolt_rs', country: 'rs', name: 'Wolt Market', short: 'W', color: '#009DE0', bg: '#E5F6FD', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
   { id: 'glovo_rs', country: 'rs', name: 'Glovo Market', short: 'GL', color: '#FFC244', bg: '#FFF7E0', multiplier: 1.25, tier: 'Экспресс-доставка', delivery: true },
+
+  // ===== ЧЕРНОГОРИЯ =====
+  { id: 'voli_me', country: 'me', name: 'Voli', short: 'VL', color: '#E30613', bg: '#FCEAEB', multiplier: 1.00, tier: 'Крупнейшая сеть / супермаркет', delivery: true },
+  { id: 'hdl_me', country: 'me', name: 'HDL Laković', short: 'HDL', color: '#D91E2A', bg: '#FCEAEB', multiplier: 0.86, tier: 'Жёсткий дискаунтер / опт', delivery: false },
+  { id: 'nasdiskont_me', country: 'me', name: 'Naš Diskont', short: 'ND', color: '#C8102E', bg: '#FCEAEB', multiplier: 0.89, tier: 'Гипермаркет-дискаунтер', delivery: false },
+  { id: 'conto_me', country: 'me', name: 'Conto', short: 'CN', color: '#FF6B00', bg: '#FEF1E8', multiplier: 0.93, tier: 'Дискаунтер у дома', delivery: false },
+  { id: 'franca_me', country: 'me', name: 'Franca', short: 'FR', color: '#D32F2F', bg: '#FDECEC', multiplier: 0.97, tier: 'Супермаркет / свежее мясо', delivery: false },
+  { id: 'megapromet_me', country: 'me', name: 'Mega Promet', short: 'MP', color: '#0056A6', bg: '#E7F0FA', multiplier: 0.98, tier: 'Супермаркет (Приморье)', delivery: false },
+  { id: 'idea_me', country: 'me', name: 'Idea', short: 'ID', color: '#D81E28', bg: '#FCEAEB', multiplier: 1.03, tier: 'Супермаркет', delivery: false },
+  { id: 'citymarket_me', country: 'me', name: 'City Market', short: 'CM', color: '#2B8A3E', bg: '#EAF6EC', multiplier: 1.06, tier: 'Магазин у дома', delivery: false },
+  { id: 'aroma_me', country: 'me', name: 'Aroma', short: 'AR', color: '#1E7E34', bg: '#EAF6EC', multiplier: 1.08, tier: 'Супермаркет у дома', delivery: false },
+  { id: 'mixmarkt_me', country: 'me', name: 'Mix Markt', short: 'MM', color: '#004B93', bg: '#E6EEF7', multiplier: 1.15, tier: 'Привычные продукты (творог, гречка)', delivery: false },
+  { id: 'cogimar_me', country: 'me', name: 'Cogimar', short: 'CG', color: '#003B73', bg: '#E6EEF7', multiplier: 1.18, tier: 'Морепродукты и гастромаркет', delivery: false },
+  { id: 'glovo_me', country: 'me', name: 'Glovo Market', short: 'GL', color: '#FFC244', bg: '#FFF7E0', multiplier: 1.24, tier: 'Экспресс-доставка', delivery: true },
 
   // ===== США =====
   { id: 'walmart_us', country: 'us', name: 'Walmart', short: 'W', color: '#0071DC', bg: '#E6F1FC', multiplier: 0.95, tier: 'Гипермаркет', delivery: true },

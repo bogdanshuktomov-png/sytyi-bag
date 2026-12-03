@@ -35,6 +35,19 @@ window.GeoStores = (() => {
     sunce_rs: ['sunce', 'сунце'],
     wolt_rs: ['wolt'],
     glovo_rs: ['glovo'],
+    // Черногория
+    voli_me: ['voli', 'воли'],
+    hdl_me: ['hdl', 'lakovic', 'laković', 'лакович'],
+    nasdiskont_me: ['nas diskont', 'naš diskont', 'наш дисконт'],
+    conto_me: ['conto', 'конто'],
+    franca_me: ['franca', 'франца'],
+    megapromet_me: ['mega promet', 'megapromet', 'мега промет'],
+    idea_me: ['idea', 'идеа'],
+    citymarket_me: ['city market'],
+    aroma_me: ['aroma', 'арома'],
+    mixmarkt_me: ['mix markt', 'mixmarkt', 'микс маркт'],
+    cogimar_me: ['cogimar', 'когимар'],
+    glovo_me: ['glovo'],
     // США
     walmart_us: ['walmart'],
     winco_us: ['winco'],
@@ -199,10 +212,55 @@ window.GeoStores = (() => {
     'San Diego', 'Philadelphia', 'Phoenix', 'Las Vegas', 'Portland', 'Washington', 'Orlando', 'Brooklyn', 'Roseville', 'Davis'
   ];
 
+  const MONTENEGRO_CITIES = [
+    'Подгорица', 'Будва', 'Котор', 'Тиват', 'Бар', 'Херцег-Нови',
+    'Никшич', 'Улцинь', 'Цетине', 'Бечичи', 'Петровац', 'Сутоморе',
+    'Игало', 'Жабляк', 'Колашин', 'Беране', 'Биело-Поле', 'Даниловград'
+  ];
+
+  const MONTENEGRO_COAST_CITIES = [
+    'будва', 'budva', 'бечичи', 'becici', 'bečići', 'рафаиловичи', 'петровaц', 'петровац', 'petrovac',
+    'котор', 'kotor', 'тиват', 'tivat', 'бар', 'bar', 'сутоморе', 'sutomore',
+    'херцег-нови', 'херцег нови', 'herceg novi', 'игало', 'igalo', 'улцинь', 'улцињ', 'ulcinj'
+  ];
+
+  const MONTENEGRO_GLOVO_CITIES = [
+    ...MONTENEGRO_COAST_CITIES,
+    'подгорица', 'podgorica', 'никшич', 'никшић', 'niksic', 'nikšić', 'цетине', 'цетиње', 'cetinje'
+  ];
+
   function getAvailabilityByCity(cityName, regionName = '', country = 'ru') {
     const norm = normalizeCity(cityName);
     const reg = normalizeCity(regionName);
     const result = {};
+
+    const isME = country === 'me' ||
+      reg.includes('черногор') || reg.includes('crna gora') || reg.includes('montenegro') ||
+      cityMatchesList(norm, MONTENEGRO_GLOVO_CITIES) ||
+      MONTENEGRO_CITIES.some(c => normalizeCity(c) === norm);
+
+    if (isME) {
+      ['voli_me', 'hdl_me', 'idea_me', 'aroma_me', 'conto_me', 'franca_me', 'citymarket_me'].forEach(id => {
+        result[id] = { available: true, reason: id === 'voli_me' ? 'магазин / доставка' : 'в городе', distance: null };
+      });
+      const isPodgorica = norm.includes('подгориц') || norm.includes('podgorica') || !norm;
+      const isCoast = cityMatchesList(norm, MONTENEGRO_COAST_CITIES) || !norm;
+      const hasGlovo = cityMatchesList(norm, MONTENEGRO_GLOVO_CITIES) || !norm;
+      if (isPodgorica || norm.includes('котор') || norm.includes('kotor') || norm.includes('радaновичи')) {
+        result.nasdiskont_me = { available: true, reason: 'гипермаркет', distance: null };
+      }
+      if (isCoast) {
+        result.megapromet_me = { available: true, reason: 'в городе', distance: null };
+      }
+      if (isCoast || isPodgorica) {
+        result.mixmarkt_me = { available: true, reason: 'в городе', distance: null };
+        result.cogimar_me = { available: true, reason: 'в городе', distance: null };
+      }
+      if (hasGlovo) {
+        result.glovo_me = { available: true, reason: 'доставка 25–45 мин', distance: null };
+      }
+      return result;
+    }
 
     const isUS = country === 'us' ||
       reg.includes('united states') || reg.includes('сша') || reg.includes('california') || reg.includes('калифорни') ||
@@ -369,6 +427,8 @@ window.GeoStores = (() => {
         city = addr.city || addr.town || addr.village || addr.state || '';
         region = addr.state || addr.region || '';
         if (addr.country_code === 'rs') country = 'rs';
+        else if (addr.country_code === 'me') country = 'me';
+        else if (addr.country_code === 'us') country = 'us';
       }
     } catch (_) {}
 
@@ -417,7 +477,7 @@ window.GeoStores = (() => {
     if (!cleanCity) return [];
 
     try {
-      const codes = preferredCountry === 'us' ? 'us' : (preferredCountry === 'rs' ? 'rs,ru' : 'ru,rs');
+      const codes = preferredCountry === 'us' ? 'us' : (preferredCountry === 'me' ? 'me' : (preferredCountry === 'rs' ? 'rs,ru' : 'ru,rs,me'));
       const lang = preferredCountry === 'us' ? 'en,ru' : 'ru';
       const nomResp = await fetchWithTimeout(
         `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${codes}&limit=8&addressdetails=1&accept-language=${lang}&q=${encodeURIComponent(cleanCity)}`,
@@ -433,12 +493,12 @@ window.GeoStores = (() => {
         const addr = item.address || {};
         const name = addr.city || addr.town || addr.village || addr.hamlet || (item.display_name || '').split(',')[0].trim();
         const region = addr.state || addr.region || addr.county || '';
-        const cc = addr.country_code === 'us' ? 'us' : (addr.country_code === 'rs' ? 'rs' : 'ru');
+        const cc = addr.country_code === 'us' ? 'us' : (addr.country_code === 'me' ? 'me' : (addr.country_code === 'rs' ? 'rs' : 'ru'));
         if (!name) continue;
         const key = `${cc}|${normalizeCity(name)}|${normalizeCity(region)}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        const countryTag = cc === 'us' ? 'США' : (cc === 'rs' ? 'Сербия' : '');
+        const countryTag = cc === 'us' ? 'США' : (cc === 'me' ? 'Черногория' : (cc === 'rs' ? 'Сербия' : ''));
         const suffix = [region && normalizeCity(region) !== normalizeCity(name) ? region : '', countryTag].filter(Boolean).join(', ');
         candidates.push({
           name,
@@ -505,8 +565,9 @@ window.GeoStores = (() => {
       return detectForCandidate(candidates[0]);
     }
     const isUs = preferredCountry === 'us' || US_CITIES.some(c => normalizeCity(c) === normalizeCity(cleanCity));
+    const isMe = preferredCountry === 'me' || MONTENEGRO_CITIES.some(c => normalizeCity(c) === normalizeCity(cleanCity));
     const isRs = preferredCountry === 'rs' || SERBIAN_CITIES.some(c => normalizeCity(c) === normalizeCity(cleanCity));
-    const country = isUs ? 'us' : (isRs ? 'rs' : 'ru');
+    const country = isUs ? 'us' : (isMe ? 'me' : (isRs ? 'rs' : 'ru'));
     return {
       city: cleanCity,
       country,
@@ -519,6 +580,7 @@ window.GeoStores = (() => {
   return {
     POPULAR_CITIES,
     SERBIAN_CITIES,
+    MONTENEGRO_CITIES,
     US_CITIES,
     formatDistance,
     getAvailabilityByCity,

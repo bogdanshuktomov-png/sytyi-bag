@@ -53,12 +53,30 @@ window.RationEngine = (() => {
     return (store?.multiplier || 1.0) * cMeta.priceScale;
   }
 
-  // Региональные ценовые поправки для Сербии (мясо/птица и гречка там дороже относительно РФ)
+  // Региональные ценовые поправки для Сербии и Черногории
   function getIngredientCountryFactor(ingId, country = 'ru') {
-    if (country !== 'rs') return 1.0;
-    if (['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(ingId)) return 1.42;
-    if (ingId === 'buckwheat') return 2.3;
+    if (country === 'rs') {
+      if (['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(ingId)) return 1.42;
+      if (ingId === 'buckwheat') return 2.3;
+      return 1.0;
+    }
+    if (country === 'me') {
+      if (['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(ingId)) return 1.25;
+      if (ingId === 'eggs') return 1.65;
+      if (ingId === 'buckwheat') return 2.6;
+      if (['cheese', 'cheese_light', 'feta', 'mozzarella'].includes(ingId)) return 0.78;
+      if (['potato', 'carrot', 'onion', 'cabbage', 'beet'].includes(ingId)) return 1.35;
+      return 1.0;
+    }
     return 1.0;
+  }
+
+  function roundMoneyVal(val, countryId = 'ru') {
+    const meta = getCountryMeta(countryId);
+    if (meta.priceScale < 0.1) {
+      return Math.round((Number(val) || 0) * 10) / 10;
+    }
+    return Math.round(Number(val) || 0);
   }
 
   function getMainProtein(recipe) {
@@ -76,14 +94,15 @@ window.RationEngine = (() => {
       : (countryOrStore?.country || 'ru');
     const meta = getCountryMeta(cid);
     const num = Number(val) || 0;
+    const abs = Math.abs(num);
+    const useDecimals = meta.priceScale < 0.1 && abs < 25 && Math.abs(abs - Math.round(abs)) >= 0.05;
+    const formatted = useDecimals
+      ? abs.toFixed(2)
+      : Math.round(abs).toLocaleString(meta.prefix ? 'en-US' : 'ru-RU');
     if (meta.prefix) {
-      const abs = Math.abs(num);
-      const formatted = abs < 20 && Math.abs(abs - Math.round(abs)) >= 0.05
-        ? abs.toFixed(2)
-        : Math.round(abs).toLocaleString('en-US');
       return `${num < 0 ? '−' : ''}${meta.currency}${formatted}`;
     }
-    return `${Math.round(num).toLocaleString('ru-RU')} ${meta.currency}`;
+    return `${num < 0 ? '−' : ''}${formatted} ${meta.currency}`;
   }
 
   function findRecipe(recipeId, customRecipes = []) {
@@ -1307,12 +1326,13 @@ window.RationEngine = (() => {
         }
       }
 
-      const cFactor = getIngredientCountryFactor(item.id, store.country || 'ru');
+      const cid = store.country || 'ru';
+      const cFactor = getIngredientCountryFactor(item.id, cid);
       if (usedFromCarry > 0 && db) {
         const carryBase = (db.pricePerUnit != null
           ? usedFromCarry * db.pricePerUnit
           : (usedFromCarry / 100) * db.pricePer100) * cFactor;
-        carryoverSavings += Math.round(carryBase * storeFactor);
+        carryoverSavings = roundMoneyVal(carryoverSavings + carryBase * storeFactor, cid);
       }
 
       const unitBaseCost = boughtQty > 0
@@ -1320,30 +1340,30 @@ window.RationEngine = (() => {
         : 0;
       baseCheckoutSum += unitBaseCost;
 
-      const regularCheckoutPrice = Math.round(unitBaseCost * storeFactor);
-      const regularEatenPrice = Math.round(item.basePriceRegular * cFactor * periodFactor * storeFactor);
+      const regularCheckoutPrice = roundMoneyVal(unitBaseCost * storeFactor, cid);
+      const regularEatenPrice = roundMoneyVal(item.basePriceRegular * cFactor * periodFactor * storeFactor, cid);
 
       const discountPct = (boughtQty > 0 && promos && promos[item.id]) ? promos[item.id] : 0;
       const finalPrice = discountPct > 0
-        ? Math.round(regularCheckoutPrice * (1 - discountPct / 100))
+        ? roundMoneyVal(regularCheckoutPrice * (1 - discountPct / 100), cid)
         : regularCheckoutPrice;
       const finalEatenPrice = discountPct > 0
-        ? Math.round(regularEatenPrice * (1 - discountPct / 100))
+        ? roundMoneyVal(regularEatenPrice * (1 - discountPct / 100), cid)
         : regularEatenPrice;
 
-      if (discountPct > 0) promoSavings += (regularCheckoutPrice - finalPrice);
-      eatenTotalCost += finalEatenPrice;
+      if (discountPct > 0) promoSavings = roundMoneyVal(promoSavings + (regularCheckoutPrice - finalPrice), cid);
+      eatenTotalCost = roundMoneyVal(eatenTotalCost + finalEatenPrice, cid);
 
       const isFresh = freshCats.has(item.cat) && item.id !== 'berries' && item.id !== 'broccoli' && item.id !== 'green_beans' && item.id !== 'tuna_can';
-      if (isFresh) freshTotal += finalPrice;
-      else pantryTotal += finalPrice;
+      if (isFresh) freshTotal = roundMoneyVal(freshTotal + finalPrice, cid);
+      else pantryTotal = roundMoneyVal(pantryTotal + finalPrice, cid);
 
       const isFromFridge = fridgeSet.has(item.id);
       const isOwned = coveredByCarryover || Boolean(ownedIds[item.id]);
-      if (isFromFridge) fridgeSavings += finalPrice;
+      if (isFromFridge) fridgeSavings = roundMoneyVal(fridgeSavings + finalPrice, cid);
 
       const leftoverEstValue = leftoverQty > 0 && db
-        ? Math.round((db.pricePerUnit != null ? leftoverQty * db.pricePerUnit : (leftoverQty / 100) * db.pricePer100) * storeFactor)
+        ? roundMoneyVal((db.pricePerUnit != null ? leftoverQty * db.pricePerUnit : (leftoverQty / 100) * db.pricePer100) * cFactor * storeFactor, cid)
         : 0;
 
       return {
@@ -1399,17 +1419,20 @@ window.RationEngine = (() => {
     const nextWeekLeftovers = Object.values(nextWeekLeftoversMap).sort((a, b) => b.value - a.value);
     const nextWeekLeftoversTotal = nextWeekLeftovers.reduce((s, i) => s + i.value, 0);
 
-    const exactCartTotal = shoppingList.reduce((sum, i) => sum + i.price, 0);
-    const remainingToBuyTotal = shoppingList
+    const storeCid = store.country || 'ru';
+    const exactCartTotal = roundMoneyVal(shoppingList.reduce((sum, i) => sum + i.price, 0), storeCid);
+    const remainingToBuyTotal = roundMoneyVal(shoppingList
       .filter(i => !i.owned)
-      .reduce((sum, i) => sum + i.price, 0);
-    const leftoverValue = nextWeekLeftoversTotal;
+      .reduce((sum, i) => sum + i.price, 0), storeCid);
+    const leftoverValue = roundMoneyVal(nextWeekLeftoversTotal, storeCid);
 
     const compareIds = store.country === 'us'
       ? ['aldi_us', 'costco_us', 'walmart_us', 'traderjoes_us', 'kroger_us', 'wholefoods_us']
-      : (store.country === 'rs'
-        ? ['svetofor_rs', 'lidl_rs', 'dis_rs', 'univerexport_rs', 'maxi_rs', 'wolt_rs']
-        : ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill']);
+      : (store.country === 'me'
+        ? ['hdl_me', 'nasdiskont_me', 'conto_me', 'franca_me', 'voli_me', 'aroma_me', 'glovo_me']
+        : (store.country === 'rs'
+          ? ['svetofor_rs', 'lidl_rs', 'dis_rs', 'univerexport_rs', 'maxi_rs', 'wolt_rs']
+          : ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill']));
 
     const storeComparison = compareIds
       .map(id => {
@@ -1417,29 +1440,33 @@ window.RationEngine = (() => {
         const isCurrent = st.id === store.id;
         let price = exactCartTotal;
         if (!isCurrent) {
+          const stCid = st.country || 'ru';
           const stFactor = getStorePriceFactor(st);
           const stPromos = usePromos ? getStorePromos(st.id) : null;
-          price = shoppingList.reduce((acc, it) => {
+          price = roundMoneyVal(shoppingList.reduce((acc, it) => {
             if (!it.boughtQty) return acc;
             const db = window.INGREDIENTS_DB[it.id];
             if (!db) return acc;
-            const cf = getIngredientCountryFactor(it.id, st.country || 'ru');
+            const cf = getIngredientCountryFactor(it.id, stCid);
             const uBase = (db.pricePerUnit != null ? it.boughtQty * db.pricePerUnit : (it.boughtQty / 100) * db.pricePer100) * cf;
-            const reg = Math.round(uBase * stFactor);
+            const reg = roundMoneyVal(uBase * stFactor, stCid);
             const disc = (stPromos && stPromos[it.id]) ? stPromos[it.id] : 0;
-            return acc + (disc > 0 ? Math.round(reg * (1 - disc / 100)) : reg);
-          }, 0);
+            return acc + (disc > 0 ? roundMoneyVal(reg * (1 - disc / 100), stCid) : reg);
+          }, 0), stCid);
         }
         return {
           ...st,
           price,
-          diff: price - exactCartTotal,
+          diff: roundMoneyVal(price - exactCartTotal, storeCid),
           isCurrent,
         };
       })
       .sort((a, b) => a.price - b.price);
 
     const prepTips = [];
+    if (store.country === 'me') {
+      prepTips.push('🇲🇪 В Черногории супермаркеты закрыты по воскресеньям — планируй основную закупку в пятницу или субботу.');
+    }
     const soupPots = [];
     const batchDishes = [];
     plan.days.forEach(d => {
@@ -1516,11 +1543,13 @@ window.RationEngine = (() => {
         const t = state.plan.targets || { kcal: 2000, p: 130, f: 65, c: 220 };
         const b36 = n => Math.max(0, Math.round(Number(n) || 0)).toString(36);
 
+        const stObj = window.STORES_DATA[storeIdx] || window.STORES_DATA[0];
+        const bStep = getCountryMeta(stObj?.country || p.country || 'ru').budgetStep || 100;
         const header = [
           b36(storeIdx),
           b36(p.adults || 1),
           b36(p.hasKids ? (p.kidsCount || 1) : 0),
-          b36(Math.round((Number(p.weeklyBudget) || 6000) / 100)),
+          b36(Math.round((Number(p.weeklyBudget) || 6000) / bStep)),
           b36(Number(p.periodDays) || 7),
           b36(dietIdx),
           state.usePromos !== false ? '1' : '0',
@@ -1599,38 +1628,19 @@ window.RationEngine = (() => {
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
-  // Telegram startapp допускает только [A-Za-z0-9_-] (до 512 символов)
-  const TG_START_ENC = { '.': 'A', '~': 'B', ',': 'C', '-': 'D', '_': 'E' };
-  const TG_START_DEC = { A: '.', B: '~', C: ',', D: '-', E: '_' };
-
-  function encodeStartAppParam(state) {
-    const raw = encodeShareState(state);
-    if (!raw) return '';
-    if (raw.startsWith('v2.')) {
-      const safe = 't2_' + raw.slice(3).replace(/[.~,\-_]/g, ch => TG_START_ENC[ch] || ch);
-      return safe.length <= 512 ? safe : '';
-    }
-    const b64Safe = 'b64_' + raw;
-    return b64Safe.length <= 512 ? b64Safe : '';
-  }
-
   function decodeShareState(encoded) {
     try {
-      if (!encoded) return null;
-      if (encoded.startsWith('t2_')) {
-        encoded = 'v2.' + encoded.slice(3).replace(/[ABCDE]/g, ch => TG_START_DEC[ch] || ch);
-      } else if (encoded.startsWith('b64_')) {
-        encoded = encoded.slice(4);
-      }
       if (encoded && encoded.startsWith('v2.')) {
         const body = encoded.slice(3);
         const [headerStr, daysStr, ownedStr = '', fridgeStr = ''] = body.split('~');
         const h = headerStr.split('.').map(x => parseInt(x, 36) || 0);
         const store = window.STORES_DATA[h[0]] || window.STORES_DATA[0];
+        const sCountry = store?.country || 'ru';
+        const bStep = getCountryMeta(sCountry).budgetStep || 100;
         const adults = Math.max(1, h[1] || 1);
         const kidsCount = Math.max(0, h[2] || 0);
         const hasKids = kidsCount > 0;
-        const weeklyBudget = (h[3] || 60) * 100;
+        const weeklyBudget = (h[3] || Math.round(getCountryMeta(sCountry).defaultWeeklyBudget / bStep)) * bStep;
         const periodDays = Math.max(1, h[4] || 7);
         const diet = DIET_ORDER[h[5]] || 'omnivore';
         const usePromos = h[6] !== 0;
@@ -1640,7 +1650,7 @@ window.RationEngine = (() => {
         const fridgeIds = fridgeStr ? fridgeStr.split('.').map(x => ingKeys[parseInt(x, 36)]).filter(Boolean) : [];
         const ow = ownedStr ? ownedStr.split('.').map(x => ingKeys[parseInt(x, 36)]).filter(Boolean) : [];
 
-        const profilePartial = { storeId: store.id, adults, hasKids, kidsCount, weeklyBudget, periodDays, diet, fridgeIds };
+        const profilePartial = { country: sCountry, storeId: store.id, adults, hasKids, kidsCount, weeklyBudget, periodDays, diet, fridgeIds };
         const dayChunks = (daysStr || '').split('-');
         const days = dayChunks.map((chunk, dIdx) => {
           const [scaleStr, mealsStr = ''] = chunk.split(',');
@@ -2284,7 +2294,6 @@ window.RationEngine = (() => {
     syncLivePrices,
     getLivePriceMeta,
     encodeShareState,
-    encodeStartAppParam,
     decodeShareState,
     buildIcsCalendar,
     formatQty,
