@@ -1628,8 +1628,29 @@ window.RationEngine = (() => {
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
+  // Telegram startapp допускает только [A-Za-z0-9_-] (до 512 символов)
+  const TG_START_ENC = { '.': 'A', '~': 'B', ',': 'C', '-': 'D', '_': 'E' };
+  const TG_START_DEC = { A: '.', B: '~', C: ',', D: '-', E: '_' };
+
+  function encodeStartAppParam(state) {
+    const raw = encodeShareState(state);
+    if (!raw) return '';
+    if (raw.startsWith('v2.')) {
+      const safe = 't2_' + raw.slice(3).replace(/[.~,\-_]/g, ch => TG_START_ENC[ch] || ch);
+      return safe.length <= 512 ? safe : '';
+    }
+    const b64Safe = 'b64_' + raw;
+    return b64Safe.length <= 512 ? b64Safe : '';
+  }
+
   function decodeShareState(encoded) {
     try {
+      if (!encoded) return null;
+      if (encoded.startsWith('t2_')) {
+        encoded = 'v2.' + encoded.slice(3).replace(/[ABCDE]/g, ch => TG_START_DEC[ch] || ch);
+      } else if (encoded.startsWith('b64_')) {
+        encoded = encoded.slice(4);
+      }
       if (encoded && encoded.startsWith('v2.')) {
         const body = encoded.slice(3);
         const [headerStr, daysStr, ownedStr = '', fridgeStr = ''] = body.split('~');
@@ -2294,6 +2315,7 @@ window.RationEngine = (() => {
     syncLivePrices,
     getLivePriceMeta,
     encodeShareState,
+    encodeStartAppParam,
     decodeShareState,
     buildIcsCalendar,
     formatQty,
