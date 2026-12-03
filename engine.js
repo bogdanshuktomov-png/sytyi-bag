@@ -712,10 +712,13 @@ window.RationEngine = (() => {
         freeMeals.push(m);
       }
 
-      // Для каждого свободного приёма берём топ-7 лучших кандидатов по вкусам/бюджету/холодильнику
+      // Для каждого свободного приёма берём топ-7 лучших кандидатов (без повторов на неделе, если allowRepeats !== true)
+      const allowRepeats = Boolean(profile.allowRepeats);
       const topByMeal = {};
       for (const m of freeMeals) {
-        topByMeal[m] = pools[m]
+        const freshPool = !allowRepeats ? pools[m].filter(r => !usedCounts[r.id]) : pools[m];
+        const effectivePool = freshPool.length > 0 ? freshPool : pools[m];
+        topByMeal[m] = effectivePool
           .map(r => {
             let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos, budgetCtx);
             if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(r)) {
@@ -1042,6 +1045,9 @@ window.RationEngine = (() => {
 
       // Считаем, какие продукты уже в корзине (повторное использование экономит целые упаковки!)
       const cartIngs = new Set((summary.shoppingList || []).map(i => i.id));
+      const allowRepeats = Boolean(profile.allowRepeats);
+      const usedWeekIds = new Set();
+      plan.days.forEach(d => Object.values(d.meals || {}).forEach(e => { if (e && e.recipeId) usedWeekIds.add(e.recipeId); }));
       let bestSwap = null;
       let bestGain = 0;
 
@@ -1056,6 +1062,7 @@ window.RationEngine = (() => {
 
           for (const cand of pool) {
             if (cand.id === curRecipe.id) continue;
+            if (!allowRepeats && usedWeekIds.has(cand.id)) continue;
             const candCost = calcRecipeBaseCost(cand, storeFactor, promos) * entry.portionFactor * entry.calScale;
             const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
             const reusedIngs = (cand.ingredients || []).filter(i => cartIngs.has(i.id)).length;

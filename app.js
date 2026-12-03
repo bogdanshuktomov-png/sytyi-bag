@@ -2369,6 +2369,17 @@
             <span class="slider-pill"></span>
           </label>
         </div>
+
+        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div>
+            <div style="font-weight:800; font-size:14.5px;">🔁 Разрешить повторы блюд на неделе</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Выкл — каждый день разные блюда (кроме супа на 2 дня). Вкл — можно повторять удачные блюда для экономии</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="allow-repeats-toggle" ${p.allowRepeats ? 'checked' : ''} />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
       </div>
     `;
   }
@@ -2458,6 +2469,17 @@
       showToast(e.target.checked
         ? '🍲 Супы теперь планируются кастрюлей на 2 дня.'
         : 'Режим кастрюли супа отключён — супы по 1 дню.');
+    });
+
+    document.getElementById('allow-repeats-toggle')?.addEventListener('change', e => {
+      state.profile.allowRepeats = e.target.checked;
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      render();
+      showToast(e.target.checked
+        ? '🔁 Повторы блюд разрешены — меню может повторять выгодные блюда.'
+        : '✨ Все блюда на неделе теперь уникальные (без повторов).');
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
