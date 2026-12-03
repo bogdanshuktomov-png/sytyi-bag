@@ -1,5 +1,7 @@
 ﻿(() => {
   const STORAGE_KEY = 'sytyi_plan_state_v3';
+  const TG_BOT_USERNAME = 'sytyibag_bot'; // Бот в @BotFather
+  const TG_APP_SHORT_NAME = 'app'; // Короткое имя Mini App из /newapp
 
   const STEP_META = [
     { name: 'Магазин', title: 'Выбери свой магазин', sub: 'Подстроим цены и упаковки под твой магазин' },
@@ -78,27 +80,205 @@
     customFoods: [], // сохранённые пользователем продукты для добора
   };
 
+  const tg = window.Telegram?.WebApp || null;
+  const isTelegramEnv = Boolean(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
+
   let state = loadState();
   checkIncomingShareLink();
 
-  const tg = window.Telegram?.WebApp;
-  if (tg) {
+  function isModalOpen() {
+    const modal = document.getElementById('recipe-modal');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function closeRecipeModal() {
+    const modal = document.getElementById('recipe-modal');
+    if (modal && !modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+      syncTgBackButton();
+      return true;
+    }
+    return false;
+  }
+
+  function syncTgBackButton() {
+    if (!isTelegramEnv || !tg?.BackButton) return;
     try {
+      const shouldShow =
+        isModalOpen() ||
+        Boolean(state.storeMode) ||
+        (state.view === 'wizard' && state.step > 1);
+      if (shouldShow) tg.BackButton.show();
+      else tg.BackButton.hide();
+    } catch (_) {}
+  }
+
+  function syncTgSafeAreas() {
+    if (!isTelegramEnv || !tg) return;
+    try {
+      const rootStyle = document.documentElement.style;
+      if (tg.viewportStableHeight) {
+        rootStyle.setProperty('--tg-viewport-stable-height', `${tg.viewportStableHeight}px`);
+      }
+      const sa = tg.safeAreaInset || {};
+      const csa = tg.contentSafeAreaInset || {};
+      rootStyle.setProperty('--tg-safe-area-inset-top', `${sa.top || 0}px`);
+      rootStyle.setProperty('--tg-safe-area-inset-bottom', `${sa.bottom || 0}px`);
+      rootStyle.setProperty('--tg-content-safe-area-inset-top', `${csa.top || 0}px`);
+      rootStyle.setProperty('--tg-content-safe-area-inset-bottom', `${csa.bottom || 0}px`);
+    } catch (_) {}
+  }
+
+  if (isTelegramEnv && tg) {
+    try {
+      document.documentElement.classList.add('is-tg-app');
+      document.body.classList.add('is-tg-app');
       tg.ready();
       tg.expand();
+      tg.setHeaderColor?.('#FAF8F4');
+      tg.setBackgroundColor?.('#FAF8F4');
+      tg.setBottomBarColor?.('#FAF8F4');
+      tg.disableVerticalSwipes?.();
+      syncTgSafeAreas();
+
+      tg.onEvent?.('viewportChanged', syncTgSafeAreas);
+      tg.onEvent?.('safeAreaChanged', syncTgSafeAreas);
+      tg.onEvent?.('contentSafeAreaChanged', syncTgSafeAreas);
+
       if (tg.BackButton) {
         tg.BackButton.onClick(() => {
+          if (closeRecipeModal()) {
+            haptic('light');
+            return;
+          }
+          if (state.storeMode) {
+            state.storeMode = false;
+            state.storeSubOpenId = null;
+            haptic('light');
+            render();
+            return;
+          }
           if (state.view === 'wizard' && state.step > 1) {
             state.step -= 1;
+            haptic('light');
             render();
           }
+        });
+      }
+
+      // Автоматически отслеживаем открытие/закрытие модалки рецептов для tg.BackButton
+      const modalEl = document.getElementById('recipe-modal');
+      if (modalEl && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(() => syncTgBackButton()).observe(modalEl, {
+          attributes: true,
+          attributeFilter: ['class'],
         });
       }
     } catch (_) {}
   }
 
   function haptic(style = 'light') {
-    try { tg?.HapticFeedback?.impactOccurred?.(style); } catch (_) {}
+    try {
+      if (!tg?.HapticFeedback) return;
+      if (style === 'selection') {
+        tg.HapticFeedback.selectionChanged?.();
+      } else if (style === 'success' || style === 'warning' || style === 'error') {
+        tg.HapticFeedback.notificationOccurred?.(style);
+      } else {
+        tg.HapticFeedback.impactOccurred?.(style);
+      }
+    } catch (_) {}
+  }
+
+  // ===== Telegram CloudStorage синхронизация (с чанкингом по 3500 символов) =====
+  const TG_CLOUD_PREFIX = 'sb_v3_';
+  const TG_CLOUD_CHUNK_SIZE = 3500;
+  let cloudSaveTimer = null;
+  let cloudHydrated = false;
+
+  function canUseTgCloud() {
+    return Boolean(isTelegramEnv && tg?.CloudStorage && (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9')));
+  }
+
+  function buildCloudPayload() {
+    return {
+      updatedAt: state._updatedAt || Date.now(),
+      view: state.view,
+      activeTab: state.activeTab,
+      weekNumber: state.weekNumber,
+      usePromos: state.usePromos,
+      reminderHour: state.reminderHour,
+      profile: state.profile,
+      plan: state.plan,
+      customRecipes: state.customRecipes || [],
+      ownedIngredients: state.ownedIngredients || {},
+      recipeEdits: state.recipeEdits || {},
+      dayLogs: state.dayLogs || {},
+      dayExtras: state.dayExtras || {},
+      customFoods: state.customFoods || [],
+    };
+  }
+
+  function scheduleCloudSync() {
+    if (!canUseTgCloud() || state.isSharedView) return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+      try {
+        const json = JSON.stringify(buildCloudPayload());
+        const chunks = [];
+        for (let i = 0; i < json.length; i += TG_CLOUD_CHUNK_SIZE) {
+          chunks.push(json.slice(i, i + TG_CLOUD_CHUNK_SIZE));
+        }
+        if (chunks.length > 25) return; // защита от переполнения
+        const meta = JSON.stringify({ n: chunks.length, ts: state._updatedAt || Date.now() });
+        tg.CloudStorage.setItem(`${TG_CLOUD_PREFIX}meta`, meta, () => {});
+        chunks.forEach((chunk, idx) => {
+          tg.CloudStorage.setItem(`${TG_CLOUD_PREFIX}c_${idx}`, chunk, () => {});
+        });
+      } catch (_) {}
+    }, 1200);
+  }
+
+  function hydrateFromTgCloud() {
+    if (!canUseTgCloud() || state.isSharedView || cloudHydrated) return;
+    cloudHydrated = true;
+    try {
+      tg.CloudStorage.getItem(`${TG_CLOUD_PREFIX}meta`, (err, metaStr) => {
+        if (err || !metaStr) return;
+        let meta = null;
+        try { meta = JSON.parse(metaStr); } catch (_) { return; }
+        if (!meta || !meta.n || meta.n < 1 || meta.n > 25) return;
+
+        const localTs = Number(state._updatedAt) || 0;
+        const cloudTs = Number(meta.ts) || 0;
+        // Подгружаем из облака, если локально ещё нет плана или облако свежее
+        if (state.plan && localTs >= cloudTs) return;
+
+        const keys = Array.from({ length: meta.n }, (_, i) => `${TG_CLOUD_PREFIX}c_${i}`);
+        tg.CloudStorage.getItems(keys, (err2, items) => {
+          if (err2 || !items) return;
+          let full = '';
+          for (const k of keys) {
+            if (typeof items[k] !== 'string') return;
+            full += items[k];
+          }
+          try {
+            const parsed = JSON.parse(full);
+            if (!parsed || !parsed.profile) return;
+            state = {
+              ...structuredClone(defaultState),
+              ...state,
+              ...parsed,
+              profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
+              _updatedAt: cloudTs || Date.now(),
+            };
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            render();
+            if (state.plan) showToast('☁️ План синхронизирован из Telegram');
+          } catch (_) {}
+        });
+      });
+    } catch (_) {}
   }
 
   function loadState() {
@@ -118,9 +298,16 @@
 
   function checkIncomingShareLink() {
     let encoded = '';
-    if (location.hash.startsWith('#s=')) encoded = location.hash.slice('#s='.length);
+    const startParam = tg?.initDataUnsafe?.start_param || '';
+    const qs = new URLSearchParams(location.search);
+    const qsStart = qs.get('tgWebAppStartParam') || qs.get('startapp') || '';
+
+    if (startParam) encoded = startParam;
+    else if (qsStart) encoded = qsStart;
+    else if (location.hash.startsWith('#s=')) encoded = location.hash.slice('#s='.length);
     else if (location.hash.startsWith('#share=')) encoded = location.hash.slice('#share='.length);
     else return;
+
     const decoded = window.RationEngine.decodeShareState(encoded);
     if (decoded && decoded.pl && decoded.p) {
       state.profile = { ...state.profile, ...decoded.p };
@@ -136,7 +323,9 @@
   }
 
   function saveState() {
+    state._updatedAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    scheduleCloudSync();
   }
 
   function ensureMembers() {
@@ -144,8 +333,9 @@
     const count = Math.max(1, Number(p.adults) || 1);
     if (!Array.isArray(p.members)) p.members = [];
     if (p.members.length === 0) {
+      const tgFirstName = isTelegramEnv ? (tg?.initDataUnsafe?.user?.first_name || '').trim() : '';
       p.members.push({
-        name: 'Человек 1',
+        name: tgFirstName || 'Человек 1',
         gender: p.gender || 'male',
         goal: p.goal || 'maintain',
         age: p.age || 28,
@@ -198,12 +388,7 @@
 
   function render() {
     saveState();
-    try {
-      if (tg?.BackButton) {
-        if (state.view === 'wizard' && state.step > 1) tg.BackButton.show();
-        else tg.BackButton.hide();
-      }
-    } catch (_) {}
+    syncTgBackButton();
     const root = document.getElementById('app');
     if (state.view === 'dashboard' && state.plan) {
       root.innerHTML = renderDashboard();
@@ -2838,8 +3023,22 @@
 
     document.getElementById('btn-share-family')?.addEventListener('click', () => {
       const encoded = window.RationEngine.encodeShareState(state);
-      const url = `${location.origin}${location.pathname}#s=${encoded}`;
-      copyText(url, 'Короткая ссылка на совместную корзину скопирована.');
+      const startParam = window.RationEngine.encodeStartAppParam ? window.RationEngine.encodeStartAppParam(state) : '';
+      const webUrl = `${location.origin}${location.pathname}#s=${encoded}`;
+      const shareUrl = (TG_BOT_USERNAME && startParam)
+        ? `https://t.me/${TG_BOT_USERNAME}/${TG_APP_SHORT_NAME}?startapp=${startParam}`
+        : webUrl;
+      const shareText = `🛒 Совместная корзина и меню «Сытый Бэг» (Неделя ${state.weekNumber})`;
+
+      haptic('medium');
+      if (isTelegramEnv && tg?.openTelegramLink) {
+        const tgShareHref = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
+        try {
+          tg.openTelegramLink(tgShareHref);
+          return;
+        } catch (_) {}
+      }
+      copyText(shareUrl, 'Короткая ссылка на совместную корзину скопирована.');
     });
 
     document.getElementById('btn-copy-tg')?.addEventListener('click', () => {
@@ -4272,13 +4471,13 @@
   }
 
   document.getElementById('modal-close')?.addEventListener('click', () => {
-    document.getElementById('recipe-modal').classList.add('hidden');
+    closeRecipeModal();
   });
   document.getElementById('modal-close-hero')?.addEventListener('click', () => {
-    document.getElementById('recipe-modal').classList.add('hidden');
+    closeRecipeModal();
   });
   document.getElementById('recipe-modal')?.addEventListener('click', e => {
-    if (e.target.id === 'recipe-modal') document.getElementById('recipe-modal').classList.add('hidden');
+    if (e.target.id === 'recipe-modal') closeRecipeModal();
   });
 
   function buildTelegramExportText() {
@@ -4380,6 +4579,7 @@
   }
 
   render();
+  hydrateFromTgCloud();
 
   // Фоновое обновление курса RUB->RSD и калибровка цен по Open Prices при запуске (кэш 12ч)
   if (window.RationEngine?.syncLivePrices) {
