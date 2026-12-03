@@ -1995,13 +1995,13 @@
             const lm = window.RationEngine.getLivePriceMeta();
             const isRu = (summary.store.country || 'ru') === 'ru';
             if (!isRu) {
-              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Локальный прайс полки (${summary.store.name})</div>`;
+              return '';
             }
             if (!lm || !lm.updatedAt) {
-              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">📊 Базовый прайс полки <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Загрузить Росстат</button></div>`;
+              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">🔄 Актуальные цены <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
             }
             const periodTxt = lm.periodLabel ? ` (${lm.periodLabel})` : '';
-            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">📊 Цены РФ: Росстат${periodTxt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
+            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">🔄 Актуальные цены${periodTxt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
           })()}
         </div>
         <label class="switch">
@@ -2792,14 +2792,14 @@
     });
 
     document.getElementById('btn-sync-live-prices')?.addEventListener('click', async () => {
-      showToast('Загружаю свежие цены Росстата...');
+      showToast('Обновляю актуальные цены...');
       const meta = await window.RationEngine.syncLivePrices({ force: true });
       render();
       if (meta?.updatedAt) {
-        const pTxt = meta.periodLabel ? ` ${meta.periodLabel}` : '';
-        showToast(`Цены РФ обновлены по Росстату${pTxt} (${meta.updatedCount} поз.).`);
+        const pTxt = meta.periodLabel ? ` (${meta.periodLabel})` : '';
+        showToast(`Цены обновлены${pTxt}.`);
       } else {
-        showToast('Не удалось связаться с API — оставлены базовые цены.');
+        showToast('Не удалось обновить цены — оставлены сохранённые.');
       }
     });
 
