@@ -83,6 +83,7 @@
   const tg = window.Telegram?.WebApp || null;
   const isTelegramEnv = Boolean(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
 
+  let pendingShareToast = '';
   let state = loadState();
   checkIncomingShareLink();
 
@@ -296,17 +297,41 @@
     }
   }
 
-  function checkIncomingShareLink() {
-    let encoded = '';
-    const startParam = tg?.initDataUnsafe?.start_param || '';
-    const qs = new URLSearchParams(location.search);
-    const qsStart = qs.get('tgWebAppStartParam') || qs.get('startapp') || '';
+  function extractIncomingShareParam() {
+    const fromUnsafe = tg?.initDataUnsafe?.start_param || '';
+    if (fromUnsafe) return fromUnsafe;
 
-    if (startParam) encoded = startParam;
-    else if (qsStart) encoded = qsStart;
-    else if (location.hash.startsWith('#s=')) encoded = location.hash.slice('#s='.length);
-    else if (location.hash.startsWith('#share=')) encoded = location.hash.slice('#share='.length);
-    else return;
+    try {
+      const fromInitData = new URLSearchParams(tg?.initData || '').get('start_param') || '';
+      if (fromInitData) return fromInitData;
+    } catch (_) {}
+
+    try {
+      const qs = new URLSearchParams(location.search);
+      const qsStart = qs.get('tgWebAppStartParam') || qs.get('startapp') || qs.get('s') || '';
+      if (qsStart) return qsStart;
+    } catch (_) {}
+
+    try {
+      const rawHash = (location.hash || '').replace(/^#/, '');
+      if (rawHash) {
+        const hs = new URLSearchParams(rawHash);
+        const hStart = hs.get('tgWebAppStartParam') || hs.get('startapp') || hs.get('s') || hs.get('share') || '';
+        if (hStart) return hStart;
+        const hData = hs.get('tgWebAppData') || '';
+        if (hData) {
+          const nested = new URLSearchParams(hData).get('start_param') || '';
+          if (nested) return nested;
+        }
+      }
+    } catch (_) {}
+
+    return '';
+  }
+
+  function checkIncomingShareLink() {
+    const encoded = extractIncomingShareParam().trim();
+    if (!encoded) return false;
 
     const decoded = window.RationEngine.decodeShareState(encoded);
     if (decoded && decoded.pl && decoded.p) {
@@ -316,10 +341,18 @@
       state.usePromos = decoded.up !== false;
       state.ownedIngredients = {};
       (decoded.ow || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.recipeEdits = {};
+      state.storeMode = false;
+      state.storeSubOpenId = null;
+      state.storeSubNotes = {};
       state.view = 'dashboard';
       state.activeTab = 'shopping';
       state.isSharedView = true;
+      pendingShareToast = '👥 Открыта совместная корзина семьи';
+      return true;
     }
+    pendingShareToast = '⚠️ Не удалось прочитать ссылку на корзину';
+    return false;
   }
 
   function saveState() {
@@ -4581,7 +4614,21 @@
   }
 
   render();
+  if (pendingShareToast) {
+    showToast(pendingShareToast);
+    pendingShareToast = '';
+  }
   hydrateFromTgCloud();
+
+  window.addEventListener('hashchange', () => {
+    if (checkIncomingShareLink()) {
+      render();
+      if (pendingShareToast) {
+        showToast(pendingShareToast);
+        pendingShareToast = '';
+      }
+    }
+  });
 
   // Фоновое обновление курса RUB->RSD и калибровка цен по Open Prices при запуске (кэш 12ч)
   if (window.RationEngine?.syncLivePrices) {
