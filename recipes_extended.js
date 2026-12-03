@@ -24,9 +24,9 @@
 
   function detectMeta(ings) {
     const ids = ings.map(([id]) => id);
-    const hasMeat = ids.some(i => ['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(i));
-    const hasFish = ids.some(i => ['salmon', 'pollock', 'tuna_can', 'shrimp', 'mackerel'].includes(i));
-    const hasDairy = ids.some(i => i.startsWith('cottage_cheese') || i.startsWith('milk') || i.startsWith('greek_yogurt') || i.startsWith('sour_cream') || i.startsWith('cheese') || ['kefir', 'feta', 'mozzarella', 'butter', 'cream', 'cream_cheese'].includes(i));
+    const hasMeat = ids.some(i => ['chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver', 'turkey_fillet', 'beef', 'beef_mince', 'pork_mince', 'chicken_mince', 'pork_loin', 'pork_neck', 'ham', 'sausages'].includes(i));
+    const hasFish = ids.some(i => ['salmon', 'pollock', 'cod', 'herring', 'tuna_can', 'shrimp', 'mackerel'].includes(i));
+    const hasDairy = ids.some(i => i.startsWith('cottage_cheese') || i.startsWith('milk') || i.startsWith('greek_yogurt') || i.startsWith('sour_cream') || i.startsWith('cheese') || ['kefir', 'ryazhenka', 'feta', 'mozzarella', 'parmesan', 'butter', 'cream', 'cream_cheese'].includes(i));
     const hasEggs = ids.includes('eggs');
     const hasHoney = ids.includes('honey');
 
@@ -40,7 +40,7 @@
     if (hasEggs) allergens.push('eggs');
     if (ids.includes('nuts')) allergens.push('nuts');
     if (ids.includes('peanut_butter')) allergens.push('peanut');
-    if (ids.some(i => ['pasta', 'bread', 'lavash', 'flour', 'bulgur', 'crispbread'].includes(i))) allergens.push('gluten');
+    if (ids.some(i => ['pasta', 'bread', 'rye_bread', 'lavash', 'tortilla', 'flour', 'bulgur', 'couscous', 'pearl_barley', 'crispbread'].includes(i))) allergens.push('gluten');
     if (ids.includes('shrimp')) allergens.push('seafood');
     if (hasFish && !ids.includes('shrimp')) allergens.push('fish');
     if (hasHoney) allergens.push('honey');
@@ -54,8 +54,8 @@
     if (ids.includes('garlic')) dislikes.push('garlic');
     if (ids.includes('olives')) dislikes.push('olives');
     if (ids.includes('eggplant')) dislikes.push('eggplant');
-    if (ids.includes('pork_loin')) dislikes.push('pork');
-    if (ids.includes('beef_mince')) dislikes.push('red_meat');
+    if (ids.some(i => ['pork_loin', 'pork_neck', 'pork_mince'].includes(i))) dislikes.push('pork');
+    if (ids.some(i => ['beef', 'beef_mince', 'pork_mince'].includes(i))) dislikes.push('red_meat');
     if (ids.includes('tofu')) dislikes.push('tofu');
 
     return { diets, allergens, dislikes };
@@ -78,17 +78,17 @@
     const hasPrefix = pref => ids.some(i => i.startsWith(pref));
     const appSet = new Set(apps || []);
 
-    const meats = ids.filter(i => ['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(i));
-    const fishes = ids.filter(i => ['salmon', 'pollock', 'shrimp', 'mackerel'].includes(i));
-    const grains = ids.filter(i => ['rice', 'buckwheat', 'bulgur', 'quinoa'].includes(i));
+    const meats = ids.filter(i => ['chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver', 'turkey_fillet', 'beef', 'beef_mince', 'pork_mince', 'chicken_mince', 'pork_loin', 'pork_neck', 'ham', 'sausages'].includes(i));
+    const fishes = ids.filter(i => ['salmon', 'pollock', 'cod', 'herring', 'shrimp', 'mackerel'].includes(i));
+    const grains = ids.filter(i => ['rice', 'buckwheat', 'bulgur', 'couscous', 'pearl_barley', 'millet', 'quinoa'].includes(i));
     const pastas = ids.filter(i => ['pasta', 'gf_pasta'].includes(i));
-    const potatoes = ids.filter(i => ['potato', 'sweet_potato'].includes(i));
-    const cookVeg = ids.filter(i => ['onion', 'carrot', 'bell_pepper', 'broccoli', 'zucchini', 'eggplant', 'mushrooms', 'cabbage', 'green_beans', 'beet', 'spinach'].includes(i));
-    const freshVeg = ids.filter(i => ['tomato', 'cucumber', 'avocado', 'greens'].includes(i));
-    const cheeses = ids.filter(i => i.startsWith('cheese') || ['feta', 'mozzarella', 'cream_cheese'].includes(i));
+    const potatoes = ids.filter(i => ['potato', 'sweet_potato', 'pumpkin'].includes(i));
+    const cookVeg = ids.filter(i => ['onion', 'carrot', 'bell_pepper', 'broccoli', 'cauliflower', 'zucchini', 'eggplant', 'mushrooms', 'cabbage', 'chinese_cabbage', 'green_beans', 'beet', 'spinach', 'celery'].includes(i));
+    const freshVeg = ids.filter(i => ['tomato', 'cucumber', 'radish', 'avocado', 'greens'].includes(i));
+    const cheeses = ids.filter(i => i.startsWith('cheese') || ['feta', 'mozzarella', 'parmesan', 'cream_cheese'].includes(i));
     const dairySauces = ids.filter(i => i.startsWith('greek_yogurt') || i.startsWith('sour_cream') || i === 'cream');
-    const canned = ids.filter(i => ['beans', 'chickpeas', 'corn_can', 'olives', 'tuna_can'].includes(i));
-    const fruits = ids.filter(i => ['banana', 'apple', 'berries', 'orange'].includes(i));
+    const canned = ids.filter(i => ['beans', 'chickpeas', 'corn_can', 'green_peas', 'olives', 'tuna_can'].includes(i));
+    const fruits = ids.filter(i => ['banana', 'apple', 'pear', 'kiwi', 'berries', 'orange'].includes(i));
     const toppers = ids.filter(i => ['nuts', 'seeds', 'sesame', 'honey', 'peanut_butter', 'dark_choc', 'chia'].includes(i));
 
     const steps = [];
@@ -354,7 +354,7 @@
     ['Греческий йогурт с яблоком, орехами и овсянкой', 4, 'Быстрые до 5 мин', ['none'], [['greek_yogurt', 180], ['apple', 110], ['oats', 30], ['nuts', 15], ['honey', 10]]],
     ['Скрэмбл с креветками и шпинатом на хлебцах', 10, 'Премиум-завтраки', ['stove'], [['eggs', 2], ['shrimp', 80], ['spinach', 40], ['crispbread', 25], ['olive_oil', 5]]],
     ['Творожный крем-боул с апельсином и семечками', 5, 'Быстрые до 5 мин', ['none'], [['cottage_cheese_05', 180], ['orange', 120], ['seeds', 15], ['honey', 10]]],
-    ['Пшённо-рисовая / рисовая молочная каша с тыквенными семечками', 15, 'Каши и боулы', ['stove'], [['rice', 55], ['milk', 220], ['butter', 8], ['seeds', 15], ['honey', 10]]],
+    ['Пшённо-рисовая молочная каша с тыквенными семечками', 15, 'Каши и боулы', ['stove'], [['millet', 35], ['rice', 25], ['milk', 220], ['butter', 8], ['seeds', 15], ['honey', 10]]],
     ['Омлет по-балкански с брынзой и печёным перцем', 12, 'Балканская кухня', ['stove'], [['eggs', 3], ['feta', 40], ['bell_pepper', 90], ['tomato', 70], ['bread', 45]]],
   ];
 
@@ -399,7 +399,7 @@
     ['Шаурма домашняя с индейкой и йогуртовым соусом', 15, 'Стритфуд ПП', ['stove', 'grill_pan'], [['lavash', 75], ['turkey_fillet', 140], ['cabbage', 70], ['tomato', 70], ['cucumber', 60], ['greek_yogurt_2', 45]]],
     ['Кесадилья с курицей, фасолью и лёгким сыром', 15, 'Стритфуд ПП', ['stove', 'grill_pan'], [['lavash', 70], ['chicken_breast', 130], ['beans', 70], ['cheese_light', 40], ['bell_pepper', 60]]],
     ['Пицца-ролл на лаваше с курицей, грибами и моцареллой', 15, 'Стритфуд ПП', ['oven', 'airfryer'], [['lavash', 70], ['chicken_breast', 120], ['mushrooms', 70], ['mozzarella', 45], ['tomato_paste', 40]]],
-    ['Говядина тушёная с фасолью и гречкой', 30, 'Масснабор', ['stove', 'multicooker'], [['beef_mince', 150], ['beans', 100], ['buckwheat', 80], ['tomato_paste', 70], ['onion', 40]]],
+    ['Говядина тушёная с фасолью и гречкой', 30, 'Масснабор', ['stove', 'multicooker'], [['beef', 150], ['beans', 100], ['buckwheat', 80], ['tomato_paste', 70], ['onion', 40]]],
     ['Паста с говяжьим фаршем, шпинатом и моцареллой', 22, 'Масснабор', ['stove'], [['pasta', 85], ['beef_mince', 140], ['spinach', 40], ['mozzarella', 35], ['tomato_paste', 80]]],
     ['Куриное филе в горчично-медовом соусе с рисом', 20, 'Сытные обеды', ['stove', 'oven'], [['chicken_breast', 160], ['rice', 75], ['mustard', 12], ['honey', 8], ['green_beans', 100], ['olive_oil', 5]]],
     ['Рагу овощное с картофелем, кабачком и индейкой', 28, 'Домашняя классика', ['stove', 'multicooker'], [['turkey_fillet', 150], ['potato', 140], ['zucchini', 110], ['carrot', 60], ['tomato', 80], ['olive_oil', 5]]],
@@ -414,7 +414,7 @@
     ['Нут тушёный со шпинатом, томатами и рисом', 20, 'Веган и фитнес', ['stove'], [['chickpeas', 150], ['rice', 65], ['tomato_paste', 90], ['spinach', 50], ['onion', 40], ['olive_oil', 5]]],
     ['Курица с апельсином и киноа на сковороде', 22, 'Боулы и тренды', ['stove'], [['chicken_breast', 155], ['quinoa', 65], ['orange', 80], ['soy_sauce', 15], ['broccoli', 90], ['olive_oil', 5]]],
     ['Паста с грибами, чесноком и сыром фета', 18, 'Вегетарианские', ['stove'], [['pasta', 75], ['mushrooms', 120], ['feta', 45], ['spinach', 40], ['garlic', 5], ['olive_oil', 5]]],
-    ['Гречка с печенью/говядиной и салатом из капусты', 25, 'Эконом и сытно', ['stove'], [['buckwheat', 75], ['beef_mince', 135], ['cabbage', 110], ['carrot', 45], ['olive_oil', 6]]],
+    ['Гречка с куриной печенью и салатом из капусты', 25, 'Эконом и сытно', ['stove'], [['buckwheat', 75], ['chicken_liver', 145], ['cabbage', 110], ['carrot', 45], ['olive_oil', 6]]],
   ];
 
   // ===== УЖИНЫ (+50) =====
@@ -428,7 +428,7 @@
     ['Куриное филе запечённое под шапкой из томата и моцареллы', 25, 'Духовка и аэрогриль', ['oven', 'airfryer'], [['chicken_breast', 165], ['tomato', 90], ['mozzarella', 40], ['cucumber', 90]]],
     ['Куриные рубленые котлеты с тушёной капустой', 25, 'Эконом и сытно', ['stove'], [['chicken_breast', 155], ['eggs', 1], ['cabbage', 200], ['carrot', 50], ['tomato_paste', 40], ['olive_oil', 5]]],
     ['Тёплый салат с индейкой, шампиньонами и стручковой фасолью', 18, 'Лёгкие ужины', ['stove'], [['turkey_fillet', 150], ['mushrooms', 100], ['green_beans', 110], ['spinach', 40], ['olive_oil', 6]]],
-    ['Тёплый салат с говядиной, перцем и огурцом', 18, 'Высокобелковые', ['stove'], [['beef_mince', 135], ['bell_pepper', 90], ['cucumber', 90], ['tomato', 80], ['soy_sauce', 15], ['sesame', 5]]],
+    ['Тёплый салат с говядиной, перцем и огурцом', 18, 'Высокобелковые', ['stove'], [['beef', 140], ['bell_pepper', 90], ['cucumber', 90], ['tomato', 80], ['soy_sauce', 15], ['sesame', 5]]],
     ['Запеканка из брокколи, курицы и яиц с сыром', 28, 'Духовка и аэрогриль', ['oven'], [['chicken_breast', 150], ['broccoli', 150], ['eggs', 2], ['milk_05', 60], ['cheese_light', 30]]],
     ['Запеканка из кабачка с творогом 0.5% и зеленью', 28, 'Вегетарианские', ['oven'], [['zucchini', 200], ['cottage_cheese_05', 150], ['eggs', 2], ['cheese_light', 25], ['greens', 15]]],
     ['Скумбрия в духовке с салатом из свёклы и грецких орехов', 28, 'Рыба и морепродукты', ['oven'], [['mackerel', 150], ['beet', 140], ['nuts', 15], ['greek_yogurt_2', 30]]],

@@ -56,19 +56,55 @@ window.RationEngine = (() => {
   // Региональные ценовые поправки для Сербии и Черногории
   function getIngredientCountryFactor(ingId, country = 'ru') {
     if (country === 'rs') {
-      if (['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(ingId)) return 1.42;
-      if (ingId === 'buckwheat') return 2.3;
+      if (['chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver', 'turkey_fillet', 'beef', 'beef_mince', 'pork_mince', 'chicken_mince', 'pork_loin', 'pork_neck', 'ham', 'sausages'].includes(ingId)) return 1.42;
+      if (['buckwheat', 'pearl_barley', 'millet'].includes(ingId)) return 2.3;
       return 1.0;
     }
     if (country === 'me') {
-      if (['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin'].includes(ingId)) return 1.25;
+      if (['chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver', 'turkey_fillet', 'beef', 'beef_mince', 'pork_mince', 'chicken_mince', 'pork_loin', 'pork_neck', 'ham', 'sausages'].includes(ingId)) return 1.25;
       if (ingId === 'eggs') return 1.65;
-      if (ingId === 'buckwheat') return 2.6;
-      if (['cheese', 'cheese_light', 'feta', 'mozzarella'].includes(ingId)) return 0.78;
-      if (['potato', 'carrot', 'onion', 'cabbage', 'beet'].includes(ingId)) return 1.35;
+      if (['buckwheat', 'pearl_barley', 'millet'].includes(ingId)) return 2.6;
+      if (['cheese', 'cheese_light', 'feta', 'mozzarella', 'parmesan'].includes(ingId)) return 0.78;
+      if (['potato', 'carrot', 'onion', 'cabbage', 'beet', 'pumpkin'].includes(ingId)) return 1.35;
       return 1.0;
     }
     return 1.0;
+  }
+
+  // Кулинарные эквиваленты домашних продуктов (если дома лежит аналог — рецепты с парой тоже приоритизируются и засчитываются в корзине)
+  const FRIDGE_EQUIVALENTS = {
+    sunflower_oil: ['olive_oil'],
+    tomato_paste_conc: ['tomato_paste'],
+    pork_neck: ['pork_loin'],
+    pork_mince: ['beef_mince', 'chicken_mince'],
+    chicken_drumstick: ['chicken_thigh'],
+    cod: ['pollock'],
+    herring: ['mackerel'],
+    ham: ['turkey_fillet'],
+    sausages: ['ham'],
+    cauliflower: ['broccoli'],
+    chinese_cabbage: ['cabbage'],
+    pumpkin: ['sweet_potato'],
+    radish: ['cucumber'],
+    pear: ['apple'],
+    kiwi: ['orange'],
+    ryazhenka: ['kefir'],
+    parmesan: ['cheese'],
+    couscous: ['bulgur'],
+    pearl_barley: ['bulgur', 'buckwheat'],
+    dry_peas: ['lentils'],
+    green_peas: ['corn_can'],
+    rye_bread: ['bread'],
+    tortilla: ['lavash'],
+  };
+
+  function expandFridgeIds(ids = []) {
+    const out = new Set(ids || []);
+    for (const id of (ids || [])) {
+      const eqs = FRIDGE_EQUIVALENTS[id];
+      if (eqs) eqs.forEach(e => out.add(e));
+    }
+    return out;
   }
 
   function roundMoneyVal(val, countryId = 'ru') {
@@ -81,7 +117,7 @@ window.RationEngine = (() => {
 
   function getMainProtein(recipe) {
     if (!recipe || !recipe.ingredients) return null;
-    const proteinIds = ['tuna_can', 'salmon', 'pollock', 'mackerel', 'shrimp', 'chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin', 'tofu', 'cottage_cheese', 'cottage_cheese_05', 'cottage_cheese_9'];
+    const proteinIds = ['tuna_can', 'salmon', 'pollock', 'cod', 'herring', 'mackerel', 'shrimp', 'chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver', 'turkey_fillet', 'beef', 'beef_mince', 'pork_mince', 'chicken_mince', 'pork_loin', 'pork_neck', 'ham', 'sausages', 'tofu', 'cottage_cheese', 'cottage_cheese_05', 'cottage_cheese_9'];
     for (const pid of proteinIds) {
       if (recipe.ingredients.some(i => i.id === pid)) return pid;
     }
@@ -519,7 +555,7 @@ window.RationEngine = (() => {
     if (profile.hasKids && recipe.kidFriendly) score += 12;
 
     // Бонус за продукты из холодильника и остатки с прошлой недели
-    const fridgeSet = new Set([
+    const fridgeSet = expandFridgeIds([
       ...(profile.fridgeIds || []),
       ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
     ]);
@@ -528,7 +564,7 @@ window.RationEngine = (() => {
       for (const ing of recipe.ingredients) {
         if (fridgeSet.has(ing.id)) matches++;
       }
-      score += matches * 26;
+      score += matches * 28;
     }
 
     // Бонус за акционные товары недели
@@ -1222,7 +1258,7 @@ window.RationEngine = (() => {
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
-    const fridgeSet = new Set(profile.fridgeIds || []);
+    const fridgeSet = expandFridgeIds(profile.fridgeIds || []);
     const ingredientsMap = {};
 
     let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
@@ -1987,11 +2023,18 @@ window.RationEngine = (() => {
   const ROSSTAT_RULES = [
     ['chicken_breast', 'куры охлажденные и мороженые', 10, 1.48, 'meat'],
     ['chicken_thigh', 'куры охлажденные и мороженые', 10, 1.27, 'meat'],
+    ['chicken_drumstick', 'куры охлажденные и мороженые', 10, 1.02, 'meat'],
+    ['chicken_liver', 'куры охлажденные и мороженые', 10, 1.12, 'meat'],
     ['chicken_mince', 'куры охлажденные и мороженые', 10, 1.38, 'meat'],
+    ['beef', 'говядина (кроме бескостного мяса)', 10, 1.05, 'meat'],
     ['beef_mince', 'говядина (кроме бескостного мяса)', 10, 0.90, 'meat'],
+    ['pork_mince', 'свинина (кроме бескостного мяса)', 10, 1.25, 'meat'],
     ['pork_loin', 'свинина (кроме бескостного мяса)', 10, 1.18, 'meat'],
+    ['pork_neck', 'свинина (кроме бескостного мяса)', 10, 1.08, 'meat'],
+    ['sausages', 'сосиски, сардельки', 10, 1.00, 'meat'],
     ['mackerel', 'рыба мороженая неразделанная', 10, 0.96, 'meat'],
     ['pollock', 'рыба мороженая неразделанная', 10, 0.88, 'meat'],
+    ['cod', 'рыба мороженая неразделанная', 10, 1.38, 'meat'],
     ['eggs', 'яйца куриные, 10 шт', 10, 1.00, 'dairy'],
     ['cottage_cheese', 'творог, кг', 10, 1.00, 'dairy'],
     ['cottage_cheese_05', 'творог, кг', 10, 0.94, 'dairy'],
@@ -2007,10 +2050,12 @@ window.RationEngine = (() => {
     ['mozzarella', 'сыры твердые, полутвердые и мягкие', 10, 0.92, 'dairy'],
     ['butter', 'масло сливочное, кг', 10, 1.00, 'dairy'],
     ['buckwheat', 'крупа гречневая-ядрица', 10, 1.00, 'grocery'],
+    ['millet', 'пшено, кг', 10, 1.00, 'grocery'],
     ['rice', 'рис шлифованный', 10, 1.00, 'grocery'],
     ['pasta', 'макаронные изделия из пшеничной муки', 10, 1.25, 'grocery'],
     ['flour', 'мука пшеничная, кг', 10, 1.00, 'grocery'],
     ['bread', 'хлеб и булочные изделия из пшеничной муки', 10, 1.45, 'grocery'],
+    ['rye_bread', 'хлеб из ржаной муки', 10, 1.45, 'grocery'],
     ['potato', 'картофель, кг', 10, 1.00, 'produce'],
     ['carrot', 'морковь, кг', 10, 1.00, 'produce'],
     ['onion', 'лук репчатый, кг', 10, 1.00, 'produce'],
@@ -2020,6 +2065,7 @@ window.RationEngine = (() => {
     ['cucumber', 'огурцы свежие, кг', 10, 1.00, 'produce'],
     ['banana', 'бананы, кг', 10, 1.00, 'produce'],
     ['apple', 'яблоки, кг', 10, 1.00, 'produce'],
+    ['sunflower_oil', 'масло подсолнечное, л', 10, 1.00, 'oil'],
     ['olive_oil', 'масло подсолнечное, л', 10, 2.60, 'oil'],
   ];
 
@@ -2200,13 +2246,13 @@ window.RationEngine = (() => {
 
   // ===== КОЭФФИЦИЕНТЫ УЖАРКИ / РАЗВАРКИ ДЛЯ СВОИХ РЕЦЕПТОВ (сырое -> готовое) =====
   const COOK_YIELD_BY_ID = {
-    pasta: 2.5, oats: 3.0, buckwheat: 2.6, rice: 2.6, bulgur: 2.5, quinoa: 2.6,
-    lentils: 2.3, chickpeas: 2.2,
-    chicken_breast: 0.74, chicken_thigh: 0.72, turkey_fillet: 0.75,
-    beef_mince: 0.73, chicken_mince: 0.76, pork_loin: 0.72,
-    salmon: 0.80, pollock: 0.76, shrimp: 0.75, mackerel: 0.78,
-    potato: 0.88, sweet_potato: 0.85, carrot: 0.85, cabbage: 0.82,
-    zucchini: 0.80, broccoli: 0.88, tomato: 0.85, mushrooms: 0.65,
+    pasta: 2.5, oats: 3.0, buckwheat: 2.6, rice: 2.6, bulgur: 2.5, couscous: 2.4, pearl_barley: 2.8, millet: 2.9, quinoa: 2.6,
+    lentils: 2.3, dry_peas: 2.4, chickpeas: 2.2,
+    chicken_breast: 0.74, chicken_thigh: 0.72, chicken_drumstick: 0.68, chicken_liver: 0.76, turkey_fillet: 0.75,
+    beef: 0.70, beef_mince: 0.73, pork_mince: 0.73, chicken_mince: 0.76, pork_loin: 0.72, pork_neck: 0.70,
+    salmon: 0.80, pollock: 0.76, cod: 0.77, shrimp: 0.75, mackerel: 0.78,
+    potato: 0.88, sweet_potato: 0.85, pumpkin: 0.84, carrot: 0.85, cabbage: 0.82, chinese_cabbage: 0.85,
+    zucchini: 0.80, broccoli: 0.88, cauliflower: 0.88, tomato: 0.85, mushrooms: 0.65,
     eggplant: 0.78, onion: 0.80, bell_pepper: 0.85,
   };
 
@@ -2288,6 +2334,7 @@ window.RationEngine = (() => {
     getStore,
     getCountryMeta,
     getStorePriceFactor,
+    expandFridgeIds,
     formatMoney,
     findRecipe,
     calcIngMacros,

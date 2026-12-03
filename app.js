@@ -11,10 +11,127 @@
   ];
 
   const POPULAR_FRIDGE_IDS = [
-    'chicken_breast', 'eggs', 'cottage_cheese', 'milk', 'cheese',
-    'potato', 'carrot', 'cabbage', 'zucchini', 'tomato', 'cucumber',
-    'buckwheat', 'rice', 'pasta', 'oats', 'banana', 'apple', 'mushrooms', 'pollock', 'beef_mince'
+    'chicken_breast', 'beef', 'beef_mince', 'turkey_fillet', 'pork_loin', 'pollock',
+    'eggs', 'cottage_cheese', 'milk', 'cheese', 'sour_cream',
+    'potato', 'carrot', 'onion', 'cabbage', 'zucchini', 'tomato', 'cucumber',
+    'buckwheat', 'rice', 'pasta', 'oats', 'bread', 'banana', 'apple', 'mushrooms'
   ];
+
+  const FRIDGE_CAT_TABS = [
+    { id: 'popular', label: '🔥 Частое' },
+    { id: 'Мясо и рыба', label: '🥩 Мясо/рыба' },
+    { id: 'Молочка и яйца', label: '🥛 Молочка' },
+    { id: ' крупы_хлеб', label: '🌾 Крупы/хлеб' },
+    { id: 'Овощи и фрукты', label: '🥦 Овощи/фрукты' },
+    { id: 'прочее', label: '🧂 Соусы/орехи' },
+  ];
+
+  const INGREDIENT_SEARCH_ALIASES = {
+    chicken_breast: 'курица грудка филе курицы птица',
+    chicken_thigh: 'курица бедро бедрышки окорочка птица',
+    chicken_drumstick: 'курица голень ножки окорочка крылья птица',
+    chicken_liver: 'курица печенка субпродукты',
+    chicken_mince: 'курица фарш птица',
+    turkey_fillet: 'индейка грудка птица',
+    beef: 'говядина телятина мясо стейк гуляш вырезка',
+    beef_mince: 'говядина фарш мясо котлеты',
+    pork_loin: 'свинина мясо карбонад корейка',
+    pork_neck: 'свинина шейка окорок лопатка мясо',
+    pork_mince: 'свинина говядина домашний фарш мясо',
+    salmon: 'рыба лосось семга форель красная',
+    pollock: 'рыба минтай белая',
+    cod: 'рыба треска хек пикша судак тилапия пангасиус белая',
+    mackerel: 'рыба скумбрия',
+    herring: 'рыба селедка сельдь',
+    tuna_can: 'рыба тунец консервы',
+    shrimp: 'креветки морепродукты кальмар',
+    ham: 'ветчина колбаса карбонад буженина нарезка',
+    sausages: 'сосиски сардельки шпикачки колбаса',
+    eggs: 'яйцо яйца десяток',
+    cottage_cheese: 'творог пачка',
+    cottage_cheese_05: 'творог обезжиренный',
+    cottage_cheese_9: 'творог жирный',
+    milk: 'молоко',
+    plant_milk: 'растительное миндальное кокосовое соевое молоко',
+    greek_yogurt: 'йогурт натуральный теос',
+    kefir: 'кефир простокваша биолакт',
+    ryazhenka: 'ряженка варенец простокваша',
+    sour_cream: 'сметана',
+    cheese: 'сыр российский голландский гауда ламбер',
+    parmesan: 'сыр пармезан твердый',
+    feta: 'брынза сиртаки сербский сыр',
+    cream_cheese: 'творожный сливочный сыр альметте хохланд филадельфия',
+    butter: 'сливочное масло пачка',
+    oats: 'овсянка геркулес каша',
+    buckwheat: 'греча гречневая крупа ядрица',
+    rice: 'рис басмати жасмин круглозерный бурый',
+    pasta: 'макароны спагетти рожки пенне фузилли паста вермишель лапша',
+    gf_pasta: 'фунчоза соба удон рисовая гречневая лапша',
+    potato: 'картошка картофель',
+    sweet_potato: 'батат сладкий картофель',
+    tomato: 'помидоры помидор черри томат',
+    tomato_paste: 'протертые резаные томаты пассата помидоры',
+    tomato_paste_conc: 'томатная паста кетчуп соус',
+    cucumber: 'огурец огурцы',
+    bell_pepper: 'болгарский сладкий паприка перец',
+    cabbage: 'капуста белокочанная свежая',
+    cauliflower: 'цветная капуста соцветия',
+    chinese_cabbage: 'пекинская китайская капуста салат',
+    broccoli: 'брокколи капуста',
+    zucchini: 'кабачки цукини',
+    eggplant: 'баклажаны синенькие',
+    mushrooms: 'грибы шампиньоны вешенки лесные',
+    greens: 'укроп петрушка кинза зеленый лук базилик зелень',
+    spinach: 'шпинат руккола айсберг романо листовой салат микс',
+    beet: 'свекла буряк',
+    pear: 'груша груши',
+    apple: 'яблоко яблоки',
+    banana: 'банан бананы',
+    orange: 'апельсин мандарины грейпфрут цитрусовые',
+    bread: 'хлеб батон тостовый белый серый',
+    rye_bread: 'черный ржаной дарницкий бородинский хлеб',
+    lavash: 'лаваш армянский пита',
+    tortilla: 'тортилья лепешка лепешки тако буррито ролл',
+    olive_oil: 'оливковое растительное масло',
+    sunflower_oil: 'подсолнечное растительное масло для жарки',
+    spices: 'соль перец чеснок сушеный паприка карри хмели приправы',
+  };
+
+  function getFilteredHomeIds(rawQuery, activeCat = 'popular', selectedSet = new Set()) {
+    const q = String(rawQuery || '').trim().toLowerCase().replace(/ё/g, 'е');
+    if (q) {
+      const tokens = q.split(/\s+/).filter(Boolean);
+      return Object.entries(window.INGREDIENTS_DB)
+        .filter(([id, db]) => {
+          const hay = `${db.name} ${db.cat || ''} ${INGREDIENT_SEARCH_ALIASES[id] || ''}`.toLowerCase().replace(/ё/g, 'е');
+          return tokens.every(tok => {
+            if (hay.includes(tok)) return true;
+            // Русская морфология: отсекаем окончания для слов от 5 букв (говядина -> говядин, курица -> куриц, помидоры -> помидор)
+            if (tok.length >= 5) {
+              const stem = tok.slice(0, tok.length >= 7 ? -2 : -1);
+              if (stem.length >= 4 && hay.includes(stem)) return true;
+            }
+            return false;
+          });
+        })
+        .map(([id]) => id)
+        .slice(0, 36);
+    }
+
+    if (!activeCat || activeCat === 'popular') {
+      const selFirst = [...selectedSet].filter(id => window.INGREDIENTS_DB[id]);
+      const rest = POPULAR_FRIDGE_IDS.filter(id => !selectedSet.has(id) && window.INGREDIENTS_DB[id]);
+      return [...selFirst, ...rest];
+    }
+
+    return Object.entries(window.INGREDIENTS_DB)
+      .filter(([, db]) => {
+        if (activeCat === ' крупы_хлеб') return db.cat === 'Бакалея и крупы' || db.cat === 'Хлеб и выпечка';
+        if (activeCat === 'прочее') return db.cat === 'Масла и соусы' || db.cat === 'Орехи и снеки';
+        return db.cat === activeCat;
+      })
+      .map(([id]) => id);
+  }
 
   const defaultState = {
     view: 'wizard',
@@ -2154,13 +2271,8 @@
     });
 
     const homeSelected = new Set(state.profile.fridgeIds || []);
-    const homeQuery = (state.cartFridgeSearch || '').trim().toLowerCase();
-    const homeListIds = homeQuery
-      ? Object.entries(window.INGREDIENTS_DB)
-          .filter(([, db]) => db.name.toLowerCase().includes(homeQuery))
-          .map(([id]) => id)
-          .slice(0, 24)
-      : POPULAR_FRIDGE_IDS;
+    const homeActiveCat = state.cartFridgeCat || 'popular';
+    const homeListIds = getFilteredHomeIds(state.cartFridgeSearch, homeActiveCat, homeSelected);
 
     return `
       <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
@@ -2185,14 +2297,21 @@
           <span class="cart-home-arrow">▾</span>
         </summary>
         <div class="cart-home-body">
-          <input id="cart-fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск продукта (курица, гречка, яйца, творог, кабачок)..." value="${escapeHtml(state.cartFridgeSearch || '')}" />
+          <input id="cart-fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: говядина, курица, гречка, яйца, творог, цветная капуста..." value="${escapeHtml(state.cartFridgeSearch || '')}" />
+          ${!(state.cartFridgeSearch || '').trim() ? `
+            <div class="extras-suggest-chips" style="margin-top:8px;">
+              ${FRIDGE_CAT_TABS.map(t => `
+                <button type="button" class="suggest-chip ${homeActiveCat === t.id ? 'active-cat' : ''}" data-cart-fridge-cat="${t.id}" style="${homeActiveCat === t.id ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${t.label}</button>
+              `).join('')}
+            </div>
+          ` : ''}
           <div class="fridge-chips-grid" style="margin-top:10px;">
-            ${homeListIds.map(id => {
+            ${homeListIds.length > 0 ? homeListIds.map(id => {
               const db = window.INGREDIENTS_DB[id];
               if (!db) return '';
               const active = homeSelected.has(id);
               return `<button type="button" class="fridge-chip ${active ? 'active' : ''}" data-cart-fridge-id="${id}">${active ? '✓ ' : '+ '}${db.name}</button>`;
-            }).join('')}
+            }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено — попробуй выбрать категорию выше.</div>'}
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
             <button type="button" id="btn-cart-fridge-apply" class="btn-primary" style="width:auto; min-height:40px; padding:9px 16px; font-size:13.5px;">
@@ -2305,12 +2424,8 @@
     const leftovers = summary.nextWeekLeftovers || [];
     const hasCarryover = Object.keys(state.profile.carryoverStock || {}).length > 0;
 
-    const listIds = q
-      ? Object.entries(window.INGREDIENTS_DB)
-          .filter(([, db]) => db.name.toLowerCase().includes(q))
-          .map(([id]) => id)
-          .slice(0, 24)
-      : POPULAR_FRIDGE_IDS;
+    const fridgeActiveCat = state.fridgeCat || 'popular';
+    const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
 
     return `
       <div class="panel">
@@ -2367,15 +2482,22 @@
           Отметь продукты, которые уже есть в холодильнике прямо сейчас — пересоберём текущую неделю вокруг них и вычеркнем из чека.
         </p>
 
-        <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск продукта (например: творог, кабачок, фарш)..." value="${escapeHtml(state.fridgeSearch)}" />
+        <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: говядина, курица, творог, кабачок, цветная капуста..." value="${escapeHtml(state.fridgeSearch)}" />
+        ${!(state.fridgeSearch || '').trim() ? `
+          <div class="extras-suggest-chips" style="margin-top:8px; margin-bottom:4px;">
+            ${FRIDGE_CAT_TABS.map(t => `
+              <button type="button" class="suggest-chip ${fridgeActiveCat === t.id ? 'active-cat' : ''}" data-fridge-cat="${t.id}" style="${fridgeActiveCat === t.id ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${t.label}</button>
+            `).join('')}
+          </div>
+        ` : ''}
 
         <div class="fridge-chips-grid">
-          ${listIds.map(id => {
+          ${listIds.length > 0 ? listIds.map(id => {
             const db = window.INGREDIENTS_DB[id];
             if (!db) return '';
             const isSel = selected.has(id);
             return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}</button>`;
-          }).join('')}
+          }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено — выбери категорию выше.</div>'}
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
@@ -3099,6 +3221,13 @@
         if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
       });
     }
+    document.querySelectorAll('[data-cart-fridge-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.cartFridgeCat = btn.dataset.cartFridgeCat;
+        state.cartHomeOpen = true;
+        render();
+      });
+    });
     document.querySelectorAll('[data-cart-fridge-id]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
@@ -3117,7 +3246,8 @@
       const cnt = (state.profile.fridgeIds || []).length;
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
-      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      const expanded = window.RationEngine.expandFridgeIds ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || []) : new Set(state.profile.fridgeIds || []);
+      expanded.forEach(id => { state.ownedIngredients[id] = true; });
       state.cartHomeOpen = false;
       render();
       showToast(cnt > 0
@@ -3166,6 +3296,12 @@
         if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
       });
     }
+    document.querySelectorAll('[data-fridge-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.fridgeCat = btn.dataset.fridgeCat;
+        render();
+      });
+    });
     document.querySelectorAll('[data-fridge-id]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
@@ -3180,7 +3316,8 @@
     document.getElementById('btn-fridge-apply')?.addEventListener('click', () => {
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
-      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      const expanded = window.RationEngine.expandFridgeIds ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || []) : new Set(state.profile.fridgeIds || []);
+      expanded.forEach(id => { state.ownedIngredients[id] = true; });
       state.activeTab = 'menu';
       render();
       showToast('Меню пересобрано с учётом твоего холодильника.');

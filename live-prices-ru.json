@@ -1,23 +1,30 @@
 {
   "source": "Росстат (еженедельный мониторинг)",
   "periodLabel": "на 23 ноября 2026",
-  "updatedAt": 1796267351799,
-  "directCount": 36,
+  "updatedAt": 1796319698618,
+  "directCount": 46,
   "categoryIndex": {
-    "meat": 1.012,
+    "meat": 1.015,
     "dairy": 1.087,
-    "grocery": 0.847,
+    "grocery": 0.834,
     "produce": 0.867,
-    "oil": 0.929
+    "oil": 0.968
   },
   "overrides": {
     "chicken_breast": 42.0,
     "chicken_thigh": 36.1,
+    "chicken_drumstick": 29.0,
+    "chicken_liver": 31.8,
     "chicken_mince": 39.2,
+    "beef": 80.3,
     "beef_mince": 68.8,
+    "pork_mince": 51.9,
     "pork_loin": 49.0,
+    "pork_neck": 44.9,
+    "sausages": 56.5,
     "mackerel": 38.4,
     "pollock": 35.2,
+    "cod": 55.2,
     "eggs": 11.3,
     "cottage_cheese": 48.4,
     "cottage_cheese_05": 45.5,
@@ -33,10 +40,12 @@
     "mozzarella": 88.4,
     "butter": 111.6,
     "buckwheat": 9.4,
+    "millet": 6.9,
     "rice": 12.8,
     "pasta": 15.8,
     "flour": 5.7,
     "bread": 18.6,
+    "rye_bread": 15.9,
     "potato": 5.0,
     "carrot": 5.0,
     "onion": 5.0,
@@ -46,6 +55,7 @@
     "cucumber": 18.0,
     "banana": 16.2,
     "apple": 13.7,
+    "sunflower_oil": 16.1,
     "olive_oil": 41.8
   }
 }
