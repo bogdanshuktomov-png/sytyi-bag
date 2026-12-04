@@ -2727,6 +2727,21 @@
           </label>
         </div>
       </div>
+
+      <div class="panel" style="margin-top:12px; background:linear-gradient(135deg, #FFFBF3 0%, #FFF6E6 100%); border-color:#F2DFC0;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+          <div style="font-weight:800; font-size:15.5px; color:var(--ink);">☕ Поддержать проект</div>
+          <span style="font-size:11.5px; font-weight:800; color:#B45309; background:#FEF3C7; padding:3px 8px; border-radius:999px;">Telegram Stars</span>
+        </div>
+        <div style="font-size:13px; color:var(--ink-muted); line-height:1.4; margin-bottom:12px;">
+          «Сытый Бэг» полностью бесплатный и без рекламы. Если приложение помогает экономить время и бюджет — можно угостить автора кофе!
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+          <button type="button" class="btn-secondary" data-donate-stars="50" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px;">50 ⭐</button>
+          <button type="button" class="btn-secondary" data-donate-stars="100" style="justify-content:center; font-weight:800; background:#fff; border-color:#E67E22; color:#B45309; min-height:42px;">100 ⭐</button>
+          <button type="button" class="btn-secondary" data-donate-stars="250" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px;">250 ⭐</button>
+        </div>
+      </div>
     `;
   }
 
@@ -2897,6 +2912,51 @@
       state.activeTab = 'menu';
       render();
       setTimeout(() => startOnboardingTour(0), 260);
+    });
+
+    document.querySelectorAll('[data-donate-stars]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const amount = Number(btn.dataset.donateStars) || 50;
+        haptic('light');
+        const origTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '...';
+        try {
+          const uid = getAnalyticsUid();
+          const resp = await fetch('https://sytyi-bag-perek.bogdanshuktomov.workers.dev/v1/stars/invoice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount, uid }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok || !data.invoiceUrl) {
+            if (data.error === 'bot_not_configured') {
+              showToast('Оплата Stars скоро активируется — спасибо за намерение! 💛');
+            } else {
+              showToast('Не удалось открыть оплату Stars. Попробуй чуть позже.');
+            }
+            return;
+          }
+          if (tg && typeof tg.openInvoice === 'function') {
+            tg.openInvoice(data.invoiceUrl, status => {
+              if (status === 'paid') {
+                try { tg.HapticFeedback?.notificationOccurred('success'); } catch (_) {}
+                showToast(`💛 Спасибо огромное за поддержку (${amount} ⭐)!`);
+              } else if (status === 'cancelled') {
+                showToast('Оплата отменена.');
+              }
+            });
+          } else {
+            window.open(data.invoiceUrl, '_blank', 'noopener,noreferrer');
+            showToast('Открыли счёт Telegram Stars — оплата доступна в приложении Telegram.');
+          }
+        } catch (_) {
+          showToast('Нет связи с сервером оплаты. Проверь интернет.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origTxt;
+        }
+      });
     });
 
     // Автозапуск короткого гида при первом входе на дашборд
@@ -4767,7 +4827,47 @@
     }
   });
 
-  // Фоновое обновление курса RUB->RSD и калибровка цен по Open Prices при запуске (кэш 12ч)
+  // ===== АНОНИМНЫЙ СЧЁТЧИК УНИКАЛЬНЫХ ПОЛЬЗОВАТЕЛЕЙ (1 ПИНГ В СУТКИ) =====
+  function getAnalyticsUid() {
+    const tgId = tg?.initDataUnsafe?.user?.id;
+    if (tgId) return `tg_${tgId}`;
+    try {
+      let webId = localStorage.getItem('sytyi_bag_uid_v1');
+      if (!webId) {
+        webId = 'web_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('sytyi_bag_uid_v1', webId);
+      }
+      return webId;
+    } catch (_) {
+      return 'web_anon';
+    }
+  }
+
+  function pingUniqueUser() {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const lastPing = localStorage.getItem('sytyi_bag_ping_day');
+      if (lastPing === today) return;
+      const uid = getAnalyticsUid();
+      fetch('https://sytyi-bag-perek.bogdanshuktomov.workers.dev/v1/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid,
+          source: isTelegramEnv ? 'tg' : 'web',
+          country: state.profile?.country || 'ru',
+        }),
+      }).then(r => {
+        if (r.ok) {
+          try { localStorage.setItem('sytyi_bag_ping_day', today); } catch (_) {}
+        }
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  pingUniqueUser();
+
+  // Фоновое обновление цен РФ (кэш 12ч)
   if (window.RationEngine?.syncLivePrices) {
     window.RationEngine.syncLivePrices().then(meta => {
       if (meta && meta.updatedAt && state.view === 'dashboard') {
