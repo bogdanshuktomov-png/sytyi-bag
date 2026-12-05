@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bogdanshuktomov-png.github.io/sytyi-bag/sitemap.xml

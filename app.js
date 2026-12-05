@@ -569,7 +569,7 @@
         <div class="top-bar">
           <button id="btn-back" class="icon-btn ${state.step === 1 ? 'invisible' : ''}" aria-label="Назад">‹</button>
           <div class="brand-mark">
-            <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" />
+            <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
             <span>Сытый Бэг</span>
             <span class="brand-badge">FREE</span>
           </div>
@@ -601,7 +601,7 @@
     if (step === 1) {
       return `
         <div class="wizard-brand-banner">
-          <img class="wizard-brand-banner-bg" src="brand_banner.jpg" alt="" />
+          <img class="wizard-brand-banner-bg" src="brand_banner.jpg" alt="" decoding="async" fetchpriority="high" />
           <div class="wizard-brand-banner-body">
             <h2 class="wizard-brand-banner-title">Собери сытный бэг за минуту</h2>
             <p class="wizard-brand-banner-sub">Цены твоего магазина, точное КБЖУ и простое меню.</p>
@@ -629,7 +629,7 @@
       const stopsCount = (p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0);
       return `
         <div class="mascot-tip-card">
-          <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" />
+          <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" loading="lazy" decoding="async" />
           <div class="mascot-tip-text">
             <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда 👍 и убери нелюбимые 👎 — мы пересчитаем чек и остатки автоматически.
           </div>
@@ -1133,7 +1133,7 @@
             const st = prefs[cat.id] || '';
             return `
               <button type="button" class="taste-tile ${st === 'like' ? 'is-like' : (st === 'dislike' ? 'is-nope' : '')}" data-taste-cat="${cat.id}">
-                <img class="taste-tile-img" src="${cat.photo}" alt="${cat.label}" loading="lazy" />
+                <img class="taste-tile-img" src="${cat.photo}" alt="${cat.label}" loading="lazy" decoding="async" />
                 <div class="taste-tile-scrim">
                   <div class="taste-tile-top">
                     ${st === 'like' ? '<span class="taste-state-badge like">❤️ Чаще</span>' : ''}
@@ -1757,11 +1757,11 @@
 
         ${!isStoreFocus ? `
           <div class="dash-hero">
-            <img class="dash-hero-bg" src="brand_banner.jpg" alt="" />
+            <img class="dash-hero-bg" src="brand_banner.jpg" alt="" decoding="async" fetchpriority="high" />
             <div class="dash-hero-content">
               <div>
                 <div class="brand-mark">
-                  <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" />
+                  <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
                   <span>Сытый Бэг</span>
                   <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
                 </div>
@@ -1921,7 +1921,7 @@
           return `
             <div class="meal-card ${log.eaten ? 'is-eaten' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">
-                <img src="${photo}" alt="${r.name}" loading="lazy" />
+                <img src="${photo}" alt="${r.name}" loading="lazy" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${window.RationEngine.MEAL_LABELS[mealKey]}</span>
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
@@ -2430,7 +2430,7 @@
     return `
       <div class="panel">
         <div class="fridge-hero-banner">
-          <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" />
+          <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="lazy" decoding="async" />
           <div style="flex:1; min-width:180px;">
             <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:4px;">
               <h3 style="margin:0; font-size:17px; font-weight:700;">🧊 Остатки после Недели ${state.weekNumber}</h3>
@@ -3507,7 +3507,7 @@
         <div class="tour-spotlight" style="top:${top}px; left:${left}px; width:${width}px; height:${height}px;"></div>
         <div class="tour-tooltip" style="${placeAbove ? `bottom:${Math.max(12, window.innerHeight - top + 12)}px;` : `top:${Math.min(window.innerHeight - 210, top + height + 12)}px;`}">
           <div class="tour-tooltip-head">
-            <img class="tour-mascot-mini" src="brand_mascot.jpg" alt="" />
+            <img class="tour-mascot-mini" src="brand_mascot.jpg" alt="" decoding="async" />
             <div style="flex:1; min-width:0;">
               <div class="tour-step-count">Подсказка ${stepIdx + 1} из ${steps.length}</div>
               <div class="tour-title">${step.title}</div>
@@ -3613,7 +3613,7 @@
 
         ${chosen ? `
           <div class="craving-preview-card">
-            <img class="craving-preview-img" src="${window.Visuals.getRecipePhoto(chosen)}" alt="${escapeHtml(chosen.name)}" />
+            <img class="craving-preview-img" src="${window.Visuals.getRecipePhoto(chosen)}" alt="${escapeHtml(chosen.name)}" decoding="async" />
             <div class="craving-preview-info tabular">
               <div class="craving-preview-title">${escapeHtml(chosen.name)}</div>
               <div class="craving-preview-meta">${chosen.time} мин · ${chosen.kcal} ккал · Б ${chosen.p} / Ж ${chosen.f} / У ${chosen.c}</div>
@@ -4020,7 +4020,7 @@
               ${offResults.map(item => `
                 <div class="extra-picker-row">
                   <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
-                    ${item.photo ? `<img class="off-thumb" src="${item.photo}" alt="" loading="lazy" />` : `<span style="font-size:20px; width:34px; text-align:center; flex-shrink:0;">${item.emoji || '🌐'}</span>`}
+                    ${item.photo ? `<img class="off-thumb" src="${item.photo}" alt="" loading="lazy" decoding="async" />` : `<span style="font-size:20px; width:34px; text-align:center; flex-shrink:0;">${item.emoji || '🌐'}</span>`}
                     <div class="extra-picker-info" style="min-width:0;">
                       <div class="extra-picker-name">${escapeHtml(item.name)}</div>
                       <div class="extra-picker-meta tabular">
