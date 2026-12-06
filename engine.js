@@ -149,26 +149,9 @@ window.RationEngine = (() => {
     );
   }
 
-  // ===== 1. АКЦИИ И СКИДКИ НЕДЕЛИ ПО МАГАЗИНУ =====
-  function getStorePromos(storeId) {
-    const allKeys = Object.keys(window.INGREDIENTS_DB);
-    // Детерминированный выбор акций текущей недели для конкретного магазина
-    const weekSeed = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
-    let hash = weekSeed;
-    for (let i = 0; i < storeId.length; i++) {
-      hash = (hash * 31 + storeId.charCodeAt(i)) % 99991;
-    }
-    const promos = {};
-    const count = 14;
-    const discounts = [15, 20, 22, 25, 28, 30];
-    for (let i = 0; i < count; i++) {
-      hash = (hash * 1103515245 + 12345) & 0x7fffffff;
-      const key = allKeys[hash % allKeys.length];
-      if (!promos[key]) {
-        promos[key] = discounts[(hash >> 4) % discounts.length];
-      }
-    }
-    return promos;
+  // ===== 1. СКИДКИ ПО МАГАЗИНУ (симуляция отключена — считаем честные регулярные цены полки) =====
+  function getStorePromos() {
+    return {};
   }
 
   function getIngredientUnitPrice(ingId, storeMultiplier, promos = null, priceOverrides = null, country = null) {

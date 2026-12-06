@@ -139,7 +139,7 @@
     activeTab: 'menu',
     activeDay: 0,
     weekNumber: 1,
-    usePromos: true,
+    usePromos: false,
     reminderHour: 8,
     fridgeSearch: '',
     isSharedView: false,
@@ -766,10 +766,10 @@
           }).join('')}
         </div>
         <div class="callout good" style="margin-top:14px;">
-          <span>🏷️</span>
+          <span>🏪</span>
           <div>
             <strong>${store.name}</strong> — ${store.tier}.<br/>
-            <span style="color:var(--ink-muted); font-size:13px;">Найдено ${promoCount} акций недели (до −30%). Жми <strong>☆</strong> на 2–3 магазинах, если закупаешься в нескольких сетях сразу.</span>
+            <span style="color:var(--ink-muted); font-size:13px;">Жми <strong>☆</strong> на 2–3 магазинах, если закупаешься в нескольких сетях сразу — сравним чек по каждой.</span>
           </div>
         </div>
       `;
@@ -2373,32 +2373,18 @@
         ` : ''}
       </div>
 
-      <div class="promo-toggle-bar">
-        <div>
-          <div style="font-weight:800; font-size:14.5px;">🏷️ Акции недели в «${summary.store.name}»</div>
-          <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
-            ${state.usePromos
-              ? `Учтены скидки до −30% · экономия на этой корзине: <strong>${window.RationEngine.formatRub(summary.promoSavings)}</strong>`
-              : 'Скидки отключены — показаны обычные цены на полке'}
+      ${(() => {
+        const lm = window.RationEngine.getLivePriceMeta();
+        const isRu = (summary.store.country || 'ru') === 'ru';
+        if (!isRu) return '';
+        const periodTxt = lm && lm.periodLabel ? ` (${lm.periodLabel})` : '';
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding:8px 12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; font-size:12px;">
+            <span style="color:var(--brand-hover); font-weight:700;" class="tabular">🔄 Актуальные цены${periodTxt}</span>
+            <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:12px; padding:0;">Обновить</button>
           </div>
-          ${(() => {
-            const lm = window.RationEngine.getLivePriceMeta();
-            const isRu = (summary.store.country || 'ru') === 'ru';
-            if (!isRu) {
-              return '';
-            }
-            if (!lm || !lm.updatedAt) {
-              return `<div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; margin-top:3px;">🔄 Актуальные цены <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
-            }
-            const periodTxt = lm.periodLabel ? ` (${lm.periodLabel})` : '';
-            return `<div style="font-size:11.5px; color:var(--brand-hover); font-weight:700; margin-top:3px;" class="tabular">🔄 Актуальные цены${periodTxt} <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:11.5px; margin-left:4px;">Обновить</button></div>`;
-          })()}
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-promos" ${state.usePromos ? 'checked' : ''} />
-          <span class="slider-pill"></span>
-        </label>
-      </div>
+        `;
+      })()}
 
       ${summary.periodDays > 7 ? `
         <div class="callout good" style="margin-top:0; margin-bottom:12px;">
@@ -4996,7 +4982,7 @@
     });
     const lines = [];
     lines.push(`СЫТЫЙ БЭГ — Цикл ${state.weekNumber} (${summary.periodMeta.label}, ${summary.periodDays} дн.)`);
-    lines.push(`Магазин: ${summary.store.name}${state.usePromos ? ` (акции −${window.RationEngine.formatRub(summary.promoSavings)})` : ''}`);
+    lines.push(`Магазин: ${summary.store.name}`);
     lines.push(`Чек на кассе (${summary.periodMeta.short}): ${window.RationEngine.formatRub(summary.totalCost)} (докупить: ${window.RationEngine.formatRub(summary.remainingToBuyTotal)})`);
     lines.push(`Останется в запас на Неделю ${state.weekNumber + 1}: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}`);
     lines.push(`Среднее КБЖУ: ${summary.avgDayKcal} ккал (Б ${summary.avgDayP} / Ж ${summary.avgDayF} / У ${summary.avgDayC})`);
