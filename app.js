@@ -5776,6 +5776,12 @@
         </div>
         <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное во время готовки</div>
         <ol class="recipe-steps-cards">${stepsHtml}</ol>
+        ${r.tip ? `
+          <div class="recipe-chef-tip">
+            <span class="recipe-chef-tip-icon">💡</span>
+            <div><strong>Совет по готовке:</strong> ${escapeHtml(r.tip)}</div>
+          </div>
+        ` : ''}
       </div>
     `;
 

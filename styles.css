@@ -5458,3 +5458,29 @@ html.theme-dark .search-scan-inline-btn.active {
   border-radius: 999px;
   margin-left: 5px;
 }
+
+/* ===== Совет по готовке внутри карточки рецепта ===== */
+.recipe-chef-tip {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(230, 126, 34, 0.08);
+  border: 1px solid rgba(230, 126, 34, 0.24);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.recipe-chef-tip-icon {
+  font-size: 16px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+html.theme-dark .recipe-chef-tip {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.28);
+}
