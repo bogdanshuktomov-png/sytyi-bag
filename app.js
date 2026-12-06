@@ -233,7 +233,66 @@
     return Boolean(modal && !modal.classList.contains('hidden'));
   }
 
+  let activeBarcodeStop = null;
+  let zxingPromise = null;
+
+  function loadZxingLib() {
+    if (window.ZXing) return Promise.resolve(window.ZXing);
+    if (zxingPromise) return zxingPromise;
+    zxingPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.async = true;
+      s.onload = () => (window.ZXing ? resolve(window.ZXing) : reject(new Error('zxing_missing')));
+      s.onerror = () => { zxingPromise = null; reject(new Error('zxing_load_failed')); };
+      document.head.appendChild(s);
+    });
+    return zxingPromise;
+  }
+
+  async function decodeBarcodeFromFile(file) {
+    const imgUrl = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = imgUrl;
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+          const found = await detector.detect(img);
+          const raw = found?.[0]?.rawValue || '';
+          const digits = raw.replace(/\D/g, '');
+          if (/^\d{8,14}$/.test(digits)) return digits;
+        } catch (_) {}
+      }
+
+      const ZXing = await loadZxingLib();
+      const hints = new Map();
+      if (ZXing.DecodeHintType && ZXing.BarcodeFormat) {
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXing.BarcodeFormat.EAN_13,
+          ZXing.BarcodeFormat.EAN_8,
+          ZXing.BarcodeFormat.UPC_A,
+          ZXing.BarcodeFormat.UPC_E,
+          ZXing.BarcodeFormat.CODE_128,
+        ]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      }
+      const reader = new ZXing.BrowserMultiFormatReader(hints);
+      const res = await reader.decodeFromImageElement(img);
+      const digits = String(res?.getText?.() || '').replace(/\D/g, '');
+      return /^\d{8,14}$/.test(digits) ? digits : '';
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }
+
   function closeRecipeModal() {
+    if (typeof activeBarcodeStop === 'function') {
+      try { activeBarcodeStop(); } catch (_) {}
+      activeBarcodeStop = null;
+    }
     const modal = document.getElementById('recipe-modal');
     if (modal && !modal.classList.contains('hidden')) {
       modal.classList.add('hidden');
@@ -4258,6 +4317,119 @@
     let offResults = [];
     let offLoading = false;
     let offError = '';
+    let scannerOpen = false;
+    let scannerStream = null;
+    let scannerTimer = null;
+    let scannerZxingReader = null;
+
+    const stopScanner = () => {
+      if (scannerTimer) { clearTimeout(scannerTimer); scannerTimer = null; }
+      if (scannerZxingReader) {
+        try { scannerZxingReader.reset(); } catch (_) {}
+        scannerZxingReader = null;
+      }
+      if (scannerStream) {
+        try { scannerStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        scannerStream = null;
+      }
+      if (activeBarcodeStop === stopScanner) activeBarcodeStop = null;
+    };
+
+    const handleBarcodeFound = (rawCode) => {
+      const digits = String(rawCode || '').replace(/\D/g, '');
+      if (!/^\d{8,14}$/.test(digits)) return false;
+      stopScanner();
+      scannerOpen = false;
+      try { tg?.HapticFeedback?.notificationOccurred('success'); } catch (_) {}
+      try { navigator.vibrate?.(60); } catch (_) {}
+      showToast(`📷 Штрихкод ${digits} считан! Ищем товар…`);
+      searchOpenFoodFacts(digits);
+      return true;
+    };
+
+    const startScanner = async () => {
+      stopScanner();
+      activeBarcodeStop = stopScanner;
+      const videoEl = document.getElementById('barcode-video');
+      const statusEl = document.getElementById('barcode-status');
+      if (!videoEl) return;
+      const setStatus = (txt) => { if (statusEl) statusEl.textContent = txt; };
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus('Живая камера недоступна — нажми «📸 По фото» справа.');
+        return;
+      }
+
+      setStatus('Открываем камеру…');
+      try {
+        scannerStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+      } catch (_) {
+        setStatus('Нет доступа к камере — разреши камеру или нажми «📸 По фото».');
+        return;
+      }
+
+      if (!scannerOpen) { stopScanner(); return; }
+      videoEl.srcObject = scannerStream;
+      videoEl.setAttribute('playsinline', 'true');
+      try { await videoEl.play(); } catch (_) {}
+
+      // 1. Нативный BarcodeDetector (Android Chrome / Edge / WebView — мгновенно)
+      let useNative = false;
+      if ('BarcodeDetector' in window) {
+        try {
+          const fmts = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+            ? await window.BarcodeDetector.getSupportedFormats()
+            : ['ean_13', 'ean_8'];
+          if (Array.isArray(fmts) && fmts.includes('ean_13')) useNative = true;
+        } catch (_) {}
+      }
+
+      if (useNative) {
+        setStatus('Наведи на штрихкод упаковки…');
+        const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+        const tick = async () => {
+          if (!scannerOpen || !scannerStream) return;
+          try {
+            if (videoEl.readyState >= 2) {
+              const found = await detector.detect(videoEl);
+              if (found && found.length > 0 && handleBarcodeFound(found[0].rawValue)) return;
+            }
+          } catch (_) {}
+          scannerTimer = setTimeout(tick, 180);
+        };
+        tick();
+        return;
+      }
+
+      // 2. Кросс-платформенный fallback ZXing (iPhone Safari / iOS Telegram WebView / Firefox)
+      setStatus('Подключаем распознавание штрихкодов…');
+      try {
+        const ZXing = await loadZxingLib();
+        if (!scannerOpen || !scannerStream) { stopScanner(); return; }
+        const hints = new Map();
+        if (ZXing.DecodeHintType && ZXing.BarcodeFormat) {
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.UPC_A,
+            ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.CODE_128,
+          ]);
+        }
+        scannerZxingReader = new ZXing.BrowserMultiFormatReader(hints, 220);
+        setStatus('Наведи на штрихкод упаковки…');
+        scannerZxingReader.decodeFromStream(scannerStream, videoEl, (result) => {
+          if (result && result.getText) {
+            handleBarcodeFound(result.getText());
+          }
+        });
+      } catch (_) {
+        setStatus('Не удалось загрузить сканер — нажми «📸 По фото» справа.');
+      }
+    };
     let aiParseText = '';
     let aiParseLoading = false;
     let aiParseStage = '';
@@ -4554,10 +4726,30 @@
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">
             Живой поиск по <strong>77 800+ товарам</strong>, штрихкодам EAN и меню сетей (Вкусно и точка, Додо, Бургер Кинг, Теремок, Кофемания и др.).
           </div>
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <div style="display:flex; gap:8px; margin-bottom:8px;">
             <input id="off-search-inp" class="text-input" style="flex:1;" type="text" placeholder="Название, бренд или штрихкод (напр: воппер, сырок, 4606...)" value="${escapeHtml(offQuery)}" />
             <button type="button" id="btn-off-search" class="btn-primary" style="width:auto; min-height:42px; padding:8px 14px;" ${offLoading ? 'disabled' : ''}>${offLoading ? '...' : 'Найти'}</button>
           </div>
+          ${!scannerOpen ? `
+            <button type="button" id="btn-off-scan-barcode" class="btn-secondary barcode-scan-trigger">
+              📷 Сканировать штрихкод камерой
+            </button>
+          ` : `
+            <div class="barcode-scanner-box" id="barcode-scanner-box">
+              <div class="barcode-video-wrap">
+                <video id="barcode-video" playsinline muted autoplay></video>
+                <div class="barcode-reticle"><div class="barcode-laser"></div></div>
+              </div>
+              <div class="barcode-scanner-bar">
+                <div class="barcode-scanner-status" id="barcode-status">Открываем камеру…</div>
+                <div class="barcode-scanner-actions">
+                  <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">📸 По фото</label>
+                  <input id="barcode-photo-fallback" type="file" accept="image/*" capture="environment" style="display:none;" />
+                  <button type="button" id="btn-barcode-close" class="barcode-bar-btn">✕ Закрыть</button>
+                </div>
+              </div>
+            </div>
+          `}
           ${offLoading ? `<div class="geo-progress-bar" style="margin-bottom:10px;"><div class="geo-progress-fill"></div></div>` : ''}
           ${offError ? `<div style="padding:10px; font-size:13px; color:var(--ink-muted); text-align:center;">${offError}</div>` : ''}
           ${offResults.length > 0 ? `
@@ -4765,10 +4957,10 @@
         ` : ''}
       `;
 
-      document.getElementById('ex-tab-search')?.addEventListener('click', () => { mode = 'search'; renderModalBody(); });
+      document.getElementById('ex-tab-search')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'search'; renderModalBody(); });
       document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
-      document.getElementById('ex-tab-recipe')?.addEventListener('click', () => { mode = 'recipe'; renderModalBody(); });
-      document.getElementById('ex-tab-custom')?.addEventListener('click', () => { mode = 'custom'; renderModalBody(); });
+      document.getElementById('ex-tab-recipe')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'recipe'; renderModalBody(); });
+      document.getElementById('ex-tab-custom')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'custom'; renderModalBody(); });
 
       // События конструктора своего рецепта (сырое -> готовое)
       document.getElementById('cr-name')?.addEventListener('input', e => { crName = e.target.value; });
@@ -4963,7 +5155,39 @@
         offInp.addEventListener('keydown', e => { if (e.key === 'Enter') searchOpenFoodFacts(offInp.value); });
       }
       document.getElementById('btn-off-search')?.addEventListener('click', () => {
+        stopScanner();
+        scannerOpen = false;
         searchOpenFoodFacts(document.getElementById('off-search-inp')?.value || offQuery);
+      });
+      document.getElementById('btn-off-scan-barcode')?.addEventListener('click', () => {
+        haptic('light');
+        scannerOpen = true;
+        renderModalBody();
+        startScanner();
+      });
+      document.getElementById('btn-barcode-close')?.addEventListener('click', () => {
+        stopScanner();
+        scannerOpen = false;
+        renderModalBody();
+      });
+      document.getElementById('barcode-photo-fallback')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const st = document.getElementById('barcode-status');
+        if (st) st.textContent = 'Распознаём штрихкод на фото…';
+        try {
+          const digits = await decodeBarcodeFromFile(file);
+          if (digits) {
+            handleBarcodeFound(digits);
+          } else {
+            if (st) st.textContent = 'Штрихкод не распознан — попробуй чётче или введи цифры.';
+            showToast('Не удалось прочитать штрихкод с фото — попробуй чуть ближе и при свете.');
+          }
+        } catch (_) {
+          if (st) st.textContent = 'Ошибка чтения фото — попробуй ещё раз.';
+        } finally {
+          e.target.value = '';
+        }
       });
       document.querySelectorAll('[data-add-off-id]').forEach(btn => {
         btn.addEventListener('click', () => {
