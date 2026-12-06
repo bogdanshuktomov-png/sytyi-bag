@@ -2719,10 +2719,8 @@
   function renderPeriodRoulette(prefix, currentDays) {
     const cur = Math.max(1, Math.min(60, Math.round(Number(currentDays) || 7)));
     const presets = [
-      { days: 3, label: '3 дня' },
-      { days: 7, label: 'Неделя' },
-      { days: 14, label: '14 дней' },
-      { days: 30, label: 'Месяц' },
+      { days: 7, label: 'Неделя (7 дн.)' },
+      { days: 30, label: 'Месяц (30 дн.)' },
     ];
     const tags = { 7: 'неделя', 14: '2 нед.', 21: '3 нед.', 30: 'месяц', 45: '1,5 мес.', 60: '2 мес.' };
     let itemsHtml = '';
