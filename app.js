@@ -753,8 +753,10 @@
           ${storesToShow.map(s => {
             const info = avail ? avail[s.id] : null;
             const isUnavail = avail && !info?.available;
+            const isFav = Array.isArray(p.favoriteStoreIds) && p.favoriteStoreIds.includes(s.id);
             return `
-            <div class="select-card ${p.storeId === s.id ? 'selected' : ''} ${isUnavail ? 'unavailable' : ''}" data-store="${s.id}">
+            <div class="select-card ${p.storeId === s.id ? 'selected' : ''} ${isUnavail ? 'unavailable' : ''}" data-store="${s.id}" style="position:relative;">
+              <button type="button" data-toggle-fav-store="${s.id}" title="Добавить в мои частые магазины" style="position:absolute; top:6px; left:6px; width:24px; height:24px; border-radius:999px; border:1px solid ${isFav ? '#F59E0B' : 'var(--border)'}; background:${isFav ? '#FEF3C7' : 'rgba(255,255,255,0.9)'}; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2; padding:0;">${isFav ? '⭐' : '☆'}</button>
               <span class="check-dot">✓</span>
               <div class="store-logo-svg">${window.Visuals.getStoreLogoSvg(s.id)}</div>
               <div class="card-label">${s.name}</div>
@@ -767,7 +769,7 @@
           <span>🏷️</span>
           <div>
             <strong>${store.name}</strong> — ${store.tier}.<br/>
-            <span style="color:var(--ink-muted); font-size:13px;">Найдено ${promoCount} акций недели (до −30%). После расчёта сравним чек с другими сетями.</span>
+            <span style="color:var(--ink-muted); font-size:13px;">Найдено ${promoCount} акций недели (до −30%). Жми <strong>☆</strong> на 2–3 магазинах, если закупаешься в нескольких сетях сразу.</span>
           </div>
         </div>
       `;
@@ -1430,8 +1432,33 @@
       render();
     });
 
+    document.querySelectorAll('[data-toggle-fav-store]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const sid = btn.dataset.toggleFavStore;
+        if (!Array.isArray(state.profile.favoriteStoreIds)) state.profile.favoriteStoreIds = [state.profile.storeId];
+        if (state.profile.favoriteStoreIds.includes(sid)) {
+          state.profile.favoriteStoreIds = state.profile.favoriteStoreIds.filter(x => x !== sid);
+        } else {
+          if (state.profile.favoriteStoreIds.length >= 4) {
+            showToast('Можно выбрать до 4 любимых магазинов.');
+            return;
+          }
+          state.profile.favoriteStoreIds.push(sid);
+        }
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-store]').forEach(el => {
-      el.addEventListener('click', () => { state.profile.storeId = el.dataset.store; render(); });
+      el.addEventListener('click', () => {
+        state.profile.storeId = el.dataset.store;
+        if (!Array.isArray(state.profile.favoriteStoreIds)) state.profile.favoriteStoreIds = [];
+        if (!state.profile.favoriteStoreIds.includes(el.dataset.store) && state.profile.favoriteStoreIds.length < 4) {
+          state.profile.favoriteStoreIds.push(el.dataset.store);
+        }
+        render();
+      });
     });
 
     document.getElementById('adults-minus')?.addEventListener('click', () => { state.profile.adults = Math.max(1, state.profile.adults - 1); render(); });
@@ -1898,7 +1925,7 @@
           }
           const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
           if (!rawR) return '';
-          const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
+          const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
           const scale = (entry.calScale || 1) * relMult;
           const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
           const effPortion = (entry.portionFactor || 1) + extraGuests;
@@ -2090,7 +2117,7 @@
           ${Object.entries(day.meals).map(([mealKey, entry]) => {
             const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
             if (!rawR) return '';
-            const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
+            const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
             const scale = (entry.calScale || 1) * relMult;
             const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
             const mult = log.eaten ? (Number(log.mult) || 1) : 1;
@@ -2322,6 +2349,30 @@
         </div>
       </details>
 
+      <div class="panel" style="padding:12px 14px; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+          <div style="font-weight:800; font-size:13.5px; color:var(--ink);">🏪 Мои магазины</div>
+          <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:12px; padding:0;">+ Выбрать несколько</button>
+        </div>
+        <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; -webkit-overflow-scrolling:touch;">
+          ${(summary.favoriteStoresSummary || []).map(fs => `
+            <button type="button" class="custom-period-chip ${fs.isCurrent && !state.cartSplitMode ? 'active' : ''}" data-switch-store="${fs.id}" style="white-space:nowrap; flex-shrink:0;">
+              ${fs.name} · <strong>${window.RationEngine.formatRub(fs.price)}</strong>
+            </button>
+          `).join('')}
+          ${summary.multiStoreSplit ? `
+            <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="white-space:nowrap; flex-shrink:0; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
+              ✨ Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
+            </button>
+          ` : ''}
+        </div>
+        ${state.cartSplitMode && summary.multiStoreSplit ? `
+          <div style="font-size:12px; color:var(--brand-hover); font-weight:700; margin-top:7px;" class="tabular">
+            ✨ Корзина разложена по лучшим ценам среди твоих магазинов${summary.multiStoreSplit.savingsVsCurrent > 0 ? ` · экономия ${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}` : ''}
+          </div>
+        ` : ''}
+      </div>
+
       <div class="promo-toggle-bar">
         <div>
           <div style="font-weight:800; font-size:14.5px;">🏷️ Акции недели в «${summary.store.name}»</div>
@@ -2367,7 +2418,34 @@
         Считаем <strong>целыми упаковками</strong>, как на кассе. Нажми на товар, если он уже дома.
       </div>
 
-      ${Object.entries(grouped).map(([cat, items]) => `
+      ${(state.cartSplitMode && summary.multiStoreSplit)
+        ? summary.multiStoreSplit.groups.map(grp => `
+          <div class="shop-cat-card">
+            <div class="shop-cat-title" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>🏪 ${grp.store.name} (${grp.items.length})</span>
+              <span class="tabular" style="color:var(--brand-hover); font-weight:800;">${window.RationEngine.formatRub(grp.remainingSubtotal)}</span>
+            </div>
+            ${grp.items.map(item => `
+              <div class="shop-item ${item.owned ? 'owned' : ''}" data-toggle-owned="${item.id}">
+                <div class="shop-item-left">
+                  <div class="check-box" style="${item.owned ? 'background:var(--brand); border-color:var(--brand);' : ''}">${item.owned ? window.Visuals.icon('check', 13) : ''}</div>
+                  <div>
+                    <div>
+                      <span style="font-weight:700; font-size:14.5px;">${item.name}</span>
+                      ${item.splitDiscountPct > 0 ? `<span class="promo-pill">−${item.splitDiscountPct}%</span>` : ''}
+                      ${item.fromFridge && !item.coveredByCarryover ? `<span class="fridge-pill-soft">дома</span>` : ''}
+                    </div>
+                    <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;" class="tabular">${item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit)}</div>
+                  </div>
+                </div>
+                <div class="shop-item-right tabular">
+                  <div class="shop-price">${window.RationEngine.formatRub(item.splitPrice)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')
+        : Object.entries(grouped).map(([cat, items]) => `
         <div class="shop-cat-card">
           <div class="shop-cat-title">${cat}</div>
           ${items.map(item => {
@@ -3385,11 +3463,20 @@
 
     document.querySelectorAll('[data-switch-store]').forEach(el => {
       el.addEventListener('click', () => {
+        state.cartSplitMode = false;
         state.profile.storeId = el.dataset.switchStore;
         state.plan.storeId = el.dataset.switchStore;
         render();
         showToast(`Чек пересчитан под ${window.RationEngine.getStore(state.profile.storeId).name}.`);
       });
+    });
+    document.getElementById('btn-toggle-cart-split')?.addEventListener('click', () => {
+      state.cartSplitMode = !state.cartSplitMode;
+      render();
+      showToast(state.cartSplitMode ? 'Корзина разложена по лучшим ценам среди твоих магазинов.' : 'Показана вся корзина в одном магазине.');
+    });
+    document.getElementById('btn-edit-fav-stores')?.addEventListener('click', () => {
+      openFavStoresModal();
     });
     document.querySelectorAll('[data-rem-hour]').forEach(btn => {
       btn.addEventListener('click', () => { state.reminderHour = Number(btn.dataset.remHour); render(); });
@@ -3550,8 +3637,12 @@
     const storeFactor = window.RationEngine.getStorePriceFactor(store);
     const promos = state.usePromos ? window.RationEngine.getStorePromos(store.id) : null;
 
-    // Вся база 272 рецептов (100% с индивидуальными фото)
-    const allDishes = [...window.RECIPES_DB].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    // Вся база 272 рецептов + сохранённые рецепты пользователя
+    const userRecipes = (state.customRecipes || []).map(r => ({ ...r, isUserRecipe: true }));
+    const allDishes = [
+      ...userRecipes,
+      ...[...window.RECIPES_DB].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+    ];
 
     let selectedDay = state.activeDay;
     let selectedMeal = activeMeals.includes('lunch') ? 'lunch' : activeMeals[0];
@@ -3562,7 +3653,7 @@
     const getFilteredDishes = () => {
       const q = searchQ.trim().toLowerCase();
       return allDishes.filter(r => {
-        if (filterByMeal && r.meal !== selectedMeal) return false;
+        if (filterByMeal && !r.isUserRecipe && r.meal !== selectedMeal) return false;
         if (q && !r.name.toLowerCase().includes(q) && !(r.tasteGroup || '').toLowerCase().includes(q)) return false;
         return true;
       });
@@ -3606,7 +3697,7 @@
           ${list.length > 0
             ? list.map(r => {
                 const c = window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos);
-                return `<option value="${r.id}" ${r.id === selectedRecipeId ? 'selected' : ''}>${escapeHtml(r.name)} — ${r.kcal} ккал · ≈ ${window.RationEngine.formatRub(c)}</option>`;
+                return `<option value="${r.id}" ${r.id === selectedRecipeId ? 'selected' : ''}>${r.isUserRecipe ? '🍳 Мой: ' : ''}${escapeHtml(r.name)} — ${r.kcal} ккал · ≈ ${window.RationEngine.formatRub(c)}</option>`;
               }).join('')
             : '<option value="">Ничего не найдено — очисти поиск или сними галочку</option>'}
         </select>
@@ -3623,6 +3714,7 @@
         ` : ''}
 
         <button id="btn-create-craving" class="btn-primary" ${!chosen ? 'disabled' : ''}>Поставить в меню и обновить корзину</button>
+        <button id="btn-open-custom-recipe-plan" type="button" class="btn-secondary" style="width:100%; justify-content:center; margin-top:8px;">🍳 Создать свой рецепт и добавить в план</button>
       `;
 
       document.getElementById('craving-day')?.addEventListener('change', e => {
@@ -3648,6 +3740,10 @@
       document.getElementById('craving-recipe-select')?.addEventListener('change', e => {
         selectedRecipeId = e.target.value;
         renderCravingBody();
+      });
+
+      document.getElementById('btn-open-custom-recipe-plan')?.addEventListener('click', () => {
+        openExtraModal(selectedDay, { initialMode: 'recipe', targetMeal: selectedMeal });
       });
 
       document.getElementById('btn-create-craving')?.addEventListener('click', () => {
@@ -3697,15 +3793,84 @@
     showToast(`Добавили: ${item.name} (${q} ${item.unit || 'г'})`);
   }
 
-  // ===== Модалка «Добавить съеденное (добор / свой продукт)» =====
-  function openExtraModal(dayIdx) {
+  function openFavStoresModal() {
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
-    document.getElementById('modal-emoji').textContent = '🍬';
-    document.getElementById('modal-title').textContent = 'Добавить продукт в дневник';
-    document.getElementById('modal-subtitle').textContent = `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или добор Б/Ж/У`;
+    document.getElementById('modal-emoji').textContent = '🏪';
+    document.getElementById('modal-title').textContent = 'Мои частые магазины';
+    document.getElementById('modal-subtitle').textContent = 'Выбери до 4 сетей — сможешь переключаться в 1 тап и раскладывать корзину по выгодным ценам.';
 
-    let mode = 'search'; // 'search' | 'off' | 'recipe' | 'custom'
+    const country = state.profile.country || 'ru';
+    const countryStores = window.STORES_DATA.filter(s => (s.country || 'ru') === country);
+    if (!Array.isArray(state.profile.favoriteStoreIds)) state.profile.favoriteStoreIds = [state.profile.storeId];
+
+    const renderFavBody = () => {
+      const favSet = new Set([state.profile.storeId, ...(state.profile.favoriteStoreIds || [])]);
+      document.getElementById('modal-body').innerHTML = `
+        <div class="store-grid" style="margin-bottom:14px;">
+          ${countryStores.map(s => {
+            const active = favSet.has(s.id);
+            const isPrimary = s.id === state.profile.storeId;
+            return `
+              <div class="select-card ${active ? 'selected' : ''}" data-pick-fav-store="${s.id}" style="position:relative;">
+                <span class="check-dot">${isPrimary ? '★' : '✓'}</span>
+                <div class="store-logo-svg">${window.Visuals.getStoreLogoSvg(s.id)}</div>
+                <div class="card-label">${s.name}</div>
+                <div style="font-size:10.5px; color:var(--ink-muted);">${isPrimary ? 'основной' : s.tier.split('/')[0].trim()}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <button type="button" id="btn-fav-stores-done" class="btn-primary">Готово (${favSet.size} / 4)</button>
+      `;
+
+      document.querySelectorAll('[data-pick-fav-store]').forEach(el => {
+        el.addEventListener('click', () => {
+          const sid = el.dataset.pickFavStore;
+          if (sid === state.profile.storeId) {
+            showToast('Это основной магазин — сначала переключись на другой, чтобы убрать его.');
+            return;
+          }
+          const cur = [...new Set([state.profile.storeId, ...(state.profile.favoriteStoreIds || [])])];
+          if (cur.includes(sid)) {
+            state.profile.favoriteStoreIds = cur.filter(x => x !== sid);
+          } else {
+            if (cur.length >= 4) {
+              showToast('Можно выбрать максимум 4 магазина.');
+              return;
+            }
+            state.profile.favoriteStoreIds = [...cur, sid];
+          }
+          renderFavBody();
+        });
+      });
+
+      document.getElementById('btn-fav-stores-done')?.addEventListener('click', () => {
+        closeRecipeModal();
+        render();
+        showToast('Список твоих магазинов обновлён!');
+      });
+    };
+
+    renderFavBody();
+    document.getElementById('recipe-modal').classList.remove('hidden');
+    syncTgBackButton();
+  }
+
+  // ===== Модалка «Добавить съеденное (добор / свой продукт / свой рецепт в план)» =====
+  function openExtraModal(dayIdx, opts = {}) {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = opts.initialMode === 'recipe' ? '🍳' : '🍬';
+    document.getElementById('modal-title').textContent = opts.initialMode === 'recipe' ? 'Свой рецепт (в план или дневник)' : 'Добавить продукт в дневник';
+    document.getElementById('modal-subtitle').textContent = `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус, поиск или свой рецепт`;
+
+    let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
+    let crPlanDay = Number.isInteger(dayIdx) ? dayIdx : (state.activeDay || 0);
+    const activePlanMeals = Object.keys(state.plan?.days[crPlanDay]?.meals || { breakfast: true, lunch: true, dinner: true });
+    let crPlanMeal = (opts.targetMeal && activePlanMeals.includes(opts.targetMeal))
+      ? opts.targetMeal
+      : (activePlanMeals.includes('lunch') ? 'lunch' : activePlanMeals[0]);
     let query = '';
     let activeCat = 'all';
     const PEREK_PROXY_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
@@ -4203,7 +4368,19 @@
                 </div>
               </div>
             </div>
-            <button type="button" id="btn-save-custom-recipe" class="btn-primary">💾 Сохранить рецепт и добавить ${crEatenNum} г в дневник</button>
+            <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:10px;">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">📅 ПОСТАВИТЬ В ПЛАН МЕНЮ И КОРЗИНУ</div>
+              <div class="grid-2" style="margin-bottom:8px;">
+                <select id="cr-plan-day" class="select-field" style="min-height:38px; padding:6px 10px; font-size:13px;">
+                  ${(state.plan?.days || []).map((d, i) => `<option value="${i}" ${i === crPlanDay ? 'selected' : ''}>${d.dayName}</option>`).join('')}
+                </select>
+                <select id="cr-plan-meal" class="select-field" style="min-height:38px; padding:6px 10px; font-size:13px;">
+                  ${activePlanMeals.map(m => `<option value="${m}" ${m === crPlanMeal ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
+                </select>
+              </div>
+              <button type="button" id="btn-save-recipe-to-plan" class="btn-primary" style="min-height:40px; font-size:13.5px;">📅 Сохранить и поставить в план + корзину</button>
+            </div>
+            <button type="button" id="btn-save-custom-recipe" class="btn-secondary" style="width:100%; justify-content:center; min-height:40px;">💾 Только в дневник (${crEatenNum} г)</button>
           ` : ''}
         ` : ''}
       `;
@@ -4278,6 +4455,98 @@
           renderModalBody();
         });
       });
+      document.getElementById('cr-plan-day')?.addEventListener('change', e => {
+        crPlanDay = Number(e.target.value) || 0;
+      });
+      document.getElementById('cr-plan-meal')?.addEventListener('change', e => {
+        crPlanMeal = e.target.value;
+      });
+      document.getElementById('btn-save-recipe-to-plan')?.addEventListener('click', () => {
+        const title = (document.getElementById('cr-name')?.value || crName || '').trim() || 'Мой рецепт';
+        const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
+        const eaten = Math.max(10, Number(document.getElementById('cr-eaten-g')?.value || crEatenG) || 250);
+        const portionShare = finalCalc.finalCookedG > 0 ? (eaten / finalCalc.finalCookedG) : 1;
+        const planKcal = Math.max(20, Math.round(finalCalc.per100.kcal * eaten / 100));
+        const planP = Math.max(0, Math.round(finalCalc.per100.p * eaten / 100));
+        const planF = Math.max(0, Math.round(finalCalc.per100.f * eaten / 100));
+        const planC = Math.max(0, Math.round(finalCalc.per100.c * eaten / 100));
+
+        // Маппим ингредиенты в базу INGREDIENTS_DB, чтобы они сразу попали в Корзину
+        const recipeIngs = [];
+        for (const it of crItems) {
+          const rawId = String(it.id || '').replace(/^ing_/, '');
+          if (window.INGREDIENTS_DB[rawId]) {
+            const db = window.INGREDIENTS_DB[rawId];
+            const scaledQty = db.unit === 'шт'
+              ? Math.max(1, Math.round(it.qty * portionShare))
+              : Math.max(5, Math.round((it.qty * portionShare) / 5) * 5);
+            recipeIngs.push({ id: rawId, qty: scaledQty });
+          }
+        }
+        const newRecId = `ur_plan_${Date.now()}`;
+        const newPlanRecipe = {
+          id: newRecId,
+          name: title,
+          meal: crPlanMeal,
+          emoji: '🍳',
+          diets: [state.profile.diet || 'omnivore'],
+          allergens: [],
+          dislikes: [],
+          appliances: ['stove'],
+          time: 20,
+          kidFriendly: true,
+          batchFriendly: true,
+          tasteGroup: 'Мои рецепты',
+          isUserRecipe: true,
+          kcal: planKcal,
+          p: planP,
+          f: planF,
+          c: planC,
+          ingredients: recipeIngs,
+          steps: [
+            `Подготовь все ингредиенты (${crItems.map(i => `${i.name} ${i.qty} ${i.unit}`).join(', ')}).`,
+            'Приготовь блюдо по своему домашнему рецепту — КБЖУ и граммовки для корзины рассчитаны автоматически.',
+          ],
+        };
+        if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
+        state.customRecipes.unshift(newPlanRecipe);
+
+        // Также сохраняем в Мои рецепты для Дневника
+        if (!Array.isArray(state.customFoods)) state.customFoods = [];
+        state.customFoods.unshift({
+          id: `ur_${Date.now()}`,
+          name: title,
+          emoji: '🍳',
+          cat: 'Мои рецепты',
+          unit: 'г',
+          defaultQty: eaten,
+          kcal: finalCalc.per100.kcal,
+          p: finalCalc.per100.p,
+          f: finalCalc.per100.f,
+          c: finalCalc.per100.c,
+        });
+
+        if (state.plan?.days?.[crPlanDay]) {
+          const prevEntry = state.plan.days[crPlanDay].meals[crPlanMeal] || {
+            portionFactor: window.RationEngine.getPortionFactor(crPlanMeal, state.profile),
+            calScale: state.plan.calScale || 1,
+          };
+          state.plan.days[crPlanDay].meals[crPlanMeal] = {
+            ...prevEntry,
+            recipeId: newRecId,
+            isBatchRepeat: false,
+            isBatchCookDay: false,
+            isSoupPotCookDay: false,
+            isSoupPotRepeat: false,
+          };
+          state.activeDay = crPlanDay;
+          state.activeTab = 'menu';
+        }
+        closeRecipeModal();
+        render();
+        showToast(`🍳 «${title}» добавлен в план (${state.plan?.days?.[crPlanDay]?.dayShort || ''}) и в Корзину!`);
+      });
+
       document.getElementById('btn-save-custom-recipe')?.addEventListener('click', () => {
         const title = (document.getElementById('cr-name')?.value || crName || '').trim() || 'Мой рецепт';
         const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
@@ -4434,7 +4703,7 @@
     const entry = state.plan?.days[dayIdx]?.meals[mealKey];
     if (!rawR || !entry) return;
 
-    const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits);
+    const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
     const mCtx = getActiveMemberContext(state.plan);
     const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
     const effPortion = (entry.portionFactor || 1) + extraGuests;
@@ -4586,6 +4855,12 @@
       </div>
     ` : '';
 
+    const adaptedBannerHtml = (r.autoAdaptedNotes && r.autoAdaptedNotes.length > 0) ? `
+      <div style="background:#EFF9F3; border:1px solid #C5E8D5; color:#0F6E43; border-radius:10px; padding:8px 11px; font-size:12.5px; font-weight:700; margin-bottom:10px;">
+        ✨ Адаптировано под твои предпочтения: ${r.autoAdaptedNotes.join(', ')}
+      </div>
+    ` : '';
+
     document.getElementById('modal-body').innerHTML = `
       <div class="recipe-macro-bar tabular">
         <div class="recipe-macro-cell"><span>Ккал</span><strong>${totalKcal}</strong></div>
@@ -4593,6 +4868,7 @@
         <div class="recipe-macro-cell"><span>Жиры</span><strong style="color:var(--accent);">${totalF} г</strong></div>
         <div class="recipe-macro-cell"><span>Углеводы</span><strong>${totalC} г</strong></div>
       </div>
+      ${adaptedBannerHtml}
       <div class="meal-plan-controls">
         <button type="button" id="btn-modal-skip-meal" class="btn-secondary" style="padding:7px 11px; font-size:12.5px;">🥂 Не готовлю</button>
         <div class="guest-stepper tabular">

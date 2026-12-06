@@ -204,31 +204,89 @@ window.RationEngine = (() => {
     };
   }
 
-  function resolveRecipe(recipe, recipeEdits = null) {
-    if (!recipe || !recipeEdits || !recipeEdits[recipe.id]) return recipe;
-    const edits = recipeEdits[recipe.id];
-    const keys = Object.keys(edits);
-    if (keys.length === 0) return recipe;
+  // Умная мягкая адаптация «не люблю»: добавки просто убираем из рецепта/корзины, а основы при нехватке блюд мягко заменяем
+  const OMITTABLE_DISLIKES = {
+    onion: { ingId: 'onion', note: 'без лука' },
+    garlic: { ingId: 'garlic', note: 'без чеснока' },
+    olives: { ingId: 'olives', note: 'без оливок' },
+    cilantro: { ingId: null, note: 'без кинзы' },
+    spicy: { ingId: null, note: 'без острого' },
+    sugar: { ingId: 'honey', note: 'без мёда/сахара', maxQty: 15 },
+    caffeine: { ingId: null, note: 'без кофеина' },
+  };
+
+  const SOFT_SWAP_DISLIKES = {
+    mushrooms: { ingIds: ['mushrooms'], to: 'zucchini', note: 'грибы → кабачок', titleBan: ['гриб', 'шампиньон'] },
+    eggplant: { ingIds: ['eggplant'], to: 'zucchini', note: 'баклажан → кабачок', titleBan: ['баклажан'] },
+    pork: { ingIds: ['pork_loin', 'pork_neck', 'pork_mince'], to: 'turkey_fillet', note: 'свинина → индейка', titleBan: ['свин'] },
+  };
+
+  function resolveRecipe(recipe, recipeEdits = null, profileDislikes = null) {
+    if (!recipe) return recipe;
+    const edits = (recipeEdits && recipeEdits[recipe.id]) ? recipeEdits[recipe.id] : null;
+    const dislikeSet = new Set(Array.isArray(profileDislikes) ? profileDislikes : []);
+    const hasEdits = edits && Object.keys(edits).length > 0;
+
+    if (!hasEdits && dislikeSet.size === 0) return recipe;
 
     let dKcal = 0, dP = 0, dF = 0, dC = 0;
     const newIngredients = [];
+    const autoAdaptedNotes = [];
+    let changed = false;
 
     recipe.ingredients.forEach((orig, idx) => {
-      const ed = edits[idx];
-      if (!ed) {
-        newIngredients.push(orig);
+      const ed = edits && edits[idx];
+      if (ed) {
+        changed = true;
+        const newId = ed.id || orig.id;
+        const newQty = ed.qty != null ? Math.max(0, Number(ed.qty)) : orig.qty;
+        const mOrig = calcIngMacros(orig.id, orig.qty);
+        const mNew = calcIngMacros(newId, newQty);
+        dKcal += (mNew.kcal - mOrig.kcal);
+        dP += (mNew.p - mOrig.p);
+        dF += (mNew.f - mOrig.f);
+        dC += (mNew.c - mOrig.c);
+        newIngredients.push({ id: newId, qty: newQty, origId: orig.id, origQty: orig.qty });
         return;
       }
-      const newId = ed.id || orig.id;
-      const newQty = ed.qty != null ? Math.max(0, Number(ed.qty)) : orig.qty;
-      const mOrig = calcIngMacros(orig.id, orig.qty);
-      const mNew = calcIngMacros(newId, newQty);
-      dKcal += (mNew.kcal - mOrig.kcal);
-      dP += (mNew.p - mOrig.p);
-      dF += (mNew.f - mOrig.f);
-      dC += (mNew.c - mOrig.c);
-      newIngredients.push({ id: newId, qty: newQty, origId: orig.id, origQty: orig.qty });
+
+      // Проверяем мягкое исключение (лук, чеснок, оливки, немного мёда)
+      let omitted = false;
+      for (const [dKey, rule] of Object.entries(OMITTABLE_DISLIKES)) {
+        if (!dislikeSet.has(dKey) || !rule.ingId || orig.id !== rule.ingId) continue;
+        if (rule.maxQty != null && orig.qty > rule.maxQty) continue;
+        const mOrig = calcIngMacros(orig.id, orig.qty);
+        dKcal -= mOrig.kcal;
+        dP -= mOrig.p;
+        dF -= mOrig.f;
+        dC -= mOrig.c;
+        if (!autoAdaptedNotes.includes(rule.note)) autoAdaptedNotes.push(rule.note);
+        changed = true;
+        omitted = true;
+        break;
+      }
+      if (omitted) return;
+
+      // Проверяем мягкую замену (грибы -> кабачок, баклажан -> кабачок, свинина -> индейка)
+      let swapped = false;
+      for (const [dKey, rule] of Object.entries(SOFT_SWAP_DISLIKES)) {
+        if (!dislikeSet.has(dKey) || !rule.ingIds.includes(orig.id)) continue;
+        const mOrig = calcIngMacros(orig.id, orig.qty);
+        const mNew = calcIngMacros(rule.to, orig.qty);
+        dKcal += (mNew.kcal - mOrig.kcal);
+        dP += (mNew.p - mOrig.p);
+        dF += (mNew.f - mOrig.f);
+        dC += (mNew.c - mOrig.c);
+        if (!autoAdaptedNotes.includes(rule.note)) autoAdaptedNotes.push(rule.note);
+        newIngredients.push({ id: rule.to, qty: orig.qty, origId: orig.id, origQty: orig.qty, autoSwapped: true });
+        changed = true;
+        swapped = true;
+        break;
+      }
+      if (!swapped) newIngredients.push(orig);
     });
+
+    if (!changed) return recipe;
 
     return {
       ...recipe,
@@ -237,7 +295,8 @@ window.RationEngine = (() => {
       f: Math.max(0, Math.round(recipe.f + dF)),
       c: Math.max(0, Math.round(recipe.c + dC)),
       ingredients: newIngredients,
-      isEdited: true,
+      isEdited: Boolean(hasEdits),
+      autoAdaptedNotes,
     };
   }
 
@@ -384,7 +443,24 @@ window.RationEngine = (() => {
     return Number(Math.max(0.85, Math.min(1.35, raw)).toFixed(2));
   }
 
-  function filterRecipes(mealKey, profile, { ignoreTime = false, ignoreSwipeDislikes = false } = {}) {
+  function isBlockedByDislike(recipe, d, allowSoftSwap = false) {
+    // Добавки (лук, чеснок, оливки, кинза, острое) не вырезают рецепт — они автоматически убираются при готовке
+    if (d === 'onion' || d === 'garlic' || d === 'olives' || d === 'cilantro' || d === 'spicy' || d === 'caffeine') {
+      return false;
+    }
+    if (d === 'sugar') {
+      return recipe.ingredients.some(i => i.id === 'dark_choc' || (i.id === 'honey' && i.qty > 15));
+    }
+    if (!recipe.dislikes.includes(d)) return false;
+    if (allowSoftSwap && SOFT_SWAP_DISLIKES[d]) {
+      const lowName = (recipe.name || '').toLowerCase();
+      const isMainHero = SOFT_SWAP_DISLIKES[d].titleBan.some(w => lowName.includes(w));
+      if (!isMainHero) return false;
+    }
+    return true;
+  }
+
+  function filterRecipes(mealKey, profile, { ignoreTime = false, ignoreSwipeDislikes = false, allowSoftSwap = false } = {}) {
     const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
     const selectedAppliances = new Set(profile.appliances || ['stove']);
     selectedAppliances.add('none');
@@ -397,8 +473,7 @@ window.RationEngine = (() => {
         if (r.allergens.includes(a)) return false;
       }
       for (const d of (profile.dislikes || [])) {
-        if (r.dislikes.includes(d)) return false;
-        if (d === 'sugar' && r.ingredients.some(i => i.id === 'honey' || i.id === 'dark_choc')) return false;
+        if (isBlockedByDislike(r, d, allowSoftSwap)) return false;
       }
 
       if (customStops.length > 0) {
@@ -432,7 +507,7 @@ window.RationEngine = (() => {
     for (const r of window.RECIPES_DB) {
       if (!r.diets.includes(profile.diet)) continue;
       if ((profile.allergies || []).some(a => r.allergens.includes(a))) continue;
-      if ((profile.dislikes || []).some(d => r.dislikes.includes(d) || (d === 'sugar' && r.ingredients.some(i => i.id === 'honey' || i.id === 'dark_choc')))) continue;
+      if ((profile.dislikes || []).some(d => isBlockedByDislike(r, d, true))) continue;
       if (customStops.length > 0) {
         const hay = [r.name.toLowerCase(), ...r.ingredients.map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase())].join(' ');
         if (customStops.some(st => hay.includes(st))) continue;
@@ -444,8 +519,9 @@ window.RationEngine = (() => {
 
   function getCandidatePool(mealKey, profile) {
     let pool = filterRecipes(mealKey, profile);
-    if (pool.length < 2) pool = filterRecipes(mealKey, profile, { ignoreTime: true });
-    if (pool.length < 2) pool = filterRecipes(mealKey, profile, { ignoreTime: true, ignoreSwipeDislikes: true });
+    if (pool.length < 9) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true });
+    if (pool.length < 4) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true, ignoreTime: true });
+    if (pool.length < 2) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true, ignoreTime: true, ignoreSwipeDislikes: true });
     if (pool.length === 0) {
       pool = window.RECIPES_DB.filter(r =>
         r.meal === mealKey &&
@@ -1270,7 +1346,7 @@ window.RationEngine = (() => {
         if (entry.skipped) return;
         const rawRecipe = findRecipe(entry.recipeId, customRecipes);
         if (!rawRecipe) return;
-        const recipe = resolveRecipe(rawRecipe, recipeEdits);
+        const recipe = resolveRecipe(rawRecipe, recipeEdits, profile.dislikes);
 
         const scale = entry.calScale || 1;
         const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
@@ -1462,7 +1538,7 @@ window.RationEngine = (() => {
       .reduce((sum, i) => sum + i.price, 0), storeCid);
     const leftoverValue = roundMoneyVal(nextWeekLeftoversTotal, storeCid);
 
-    const compareIds = store.country === 'us'
+    const defaultCompareIds = store.country === 'us'
       ? ['aldi_us', 'costco_us', 'walmart_us', 'traderjoes_us', 'kroger_us', 'wholefoods_us']
       : (store.country === 'me'
         ? ['hdl_me', 'nasdiskont_me', 'conto_me', 'franca_me', 'voli_me', 'aroma_me', 'glovo_me']
@@ -1470,34 +1546,86 @@ window.RationEngine = (() => {
           ? ['svetofor_rs', 'lidl_rs', 'dis_rs', 'univerexport_rs', 'maxi_rs', 'wolt_rs']
           : ['chizhik', 'pyaterochka', 'lenta', 'perekrestok', 'vkusvill']));
 
+    const favIdsRaw = Array.isArray(profile.favoriteStoreIds) ? profile.favoriteStoreIds : [];
+    const favStoreIds = [...new Set([store.id, ...favIdsRaw])]
+      .filter(id => window.STORES_DATA.some(s => s.id === id && (s.country || 'ru') === storeCid));
+
+    const calcItemPriceInStore = (it, st, stPromos) => {
+      if (!it.boughtQty) return { price: 0, discountPct: 0 };
+      const db = window.INGREDIENTS_DB[it.id];
+      if (!db) return { price: 0, discountPct: 0 };
+      const stCid = st.country || 'ru';
+      const stFactor = getStorePriceFactor(st);
+      const cf = getIngredientCountryFactor(it.id, stCid);
+      const uBase = (db.pricePerUnit != null ? it.boughtQty * db.pricePerUnit : (it.boughtQty / 100) * db.pricePer100) * cf;
+      const reg = roundMoneyVal(uBase * stFactor, stCid);
+      const disc = (stPromos && stPromos[it.id]) ? stPromos[it.id] : 0;
+      const price = disc > 0 ? roundMoneyVal(reg * (1 - disc / 100), stCid) : reg;
+      return { price, discountPct: disc };
+    };
+
+    const compareIds = [...new Set([...favStoreIds, ...defaultCompareIds])];
+
     const storeComparison = compareIds
       .map(id => {
         const st = getStore(id);
         const isCurrent = st.id === store.id;
         let price = exactCartTotal;
         if (!isCurrent) {
-          const stCid = st.country || 'ru';
-          const stFactor = getStorePriceFactor(st);
           const stPromos = usePromos ? getStorePromos(st.id) : null;
-          price = roundMoneyVal(shoppingList.reduce((acc, it) => {
-            if (!it.boughtQty) return acc;
-            const db = window.INGREDIENTS_DB[it.id];
-            if (!db) return acc;
-            const cf = getIngredientCountryFactor(it.id, stCid);
-            const uBase = (db.pricePerUnit != null ? it.boughtQty * db.pricePerUnit : (it.boughtQty / 100) * db.pricePer100) * cf;
-            const reg = roundMoneyVal(uBase * stFactor, stCid);
-            const disc = (stPromos && stPromos[it.id]) ? stPromos[it.id] : 0;
-            return acc + (disc > 0 ? roundMoneyVal(reg * (1 - disc / 100), stCid) : reg);
-          }, 0), stCid);
+          price = roundMoneyVal(shoppingList.reduce((acc, it) => acc + calcItemPriceInStore(it, st, stPromos).price, 0), st.country || 'ru');
         }
         return {
           ...st,
           price,
           diff: roundMoneyVal(price - exactCartTotal, storeCid),
           isCurrent,
+          isFavorite: favStoreIds.includes(st.id),
         };
       })
       .sort((a, b) => a.price - b.price);
+
+    const favoriteStoresSummary = favStoreIds.map(id => storeComparison.find(s => s.id === id)).filter(Boolean);
+
+    let multiStoreSplit = null;
+    if (favStoreIds.length >= 2) {
+      const favObjs = favStoreIds.map(id => {
+        const st = getStore(id);
+        return { st, promos: usePromos ? getStorePromos(st.id) : null };
+      });
+      const groupsMap = {};
+      favObjs.forEach(({ st }) => { groupsMap[st.id] = { store: st, items: [], subtotal: 0, remainingSubtotal: 0 }; });
+      let splitTotal = 0;
+      let splitRemaining = 0;
+
+      shoppingList.forEach(it => {
+        let best = null;
+        for (const { st, promos: stP } of favObjs) {
+          const res = calcItemPriceInStore(it, st, stP);
+          if (!best || res.price < best.price) {
+            best = { st, price: res.price, discountPct: res.discountPct };
+          }
+        }
+        if (best) {
+          const g = groupsMap[best.st.id];
+          g.items.push({ ...it, splitPrice: best.price, splitDiscountPct: best.discountPct, assignedStoreId: best.st.id });
+          g.subtotal = roundMoneyVal(g.subtotal + best.price, storeCid);
+          splitTotal = roundMoneyVal(splitTotal + best.price, storeCid);
+          if (!it.owned) {
+            g.remainingSubtotal = roundMoneyVal(g.remainingSubtotal + best.price, storeCid);
+            splitRemaining = roundMoneyVal(splitRemaining + best.price, storeCid);
+          }
+        }
+      });
+
+      const groups = Object.values(groupsMap).filter(g => g.items.length > 0).sort((a, b) => b.items.length - a.items.length);
+      multiStoreSplit = {
+        groups,
+        total: splitTotal,
+        remainingTotal: splitRemaining,
+        savingsVsCurrent: roundMoneyVal(Math.max(0, exactCartTotal - splitTotal), storeCid),
+      };
+    }
 
     const prepTips = [];
     if (store.country === 'me') {
@@ -1557,6 +1685,8 @@ window.RationEngine = (() => {
       daySummaries,
       shoppingList,
       storeComparison,
+      favoriteStoresSummary,
+      multiStoreSplit,
       prepTips,
       sharedBaseMap: detectSharedBasePrep(plan, customRecipes),
     };
@@ -1840,7 +1970,7 @@ window.RationEngine = (() => {
     Object.entries(day.meals).forEach(([mKey, entry]) => {
       const raw = findRecipe(entry.recipeId, customRecipes);
       if (!raw) return;
-      const r = resolveRecipe(raw, recipeEdits);
+      const r = resolveRecipe(raw, recipeEdits, null);
       const scale = entry.calScale || 1;
       const mK = Math.round(r.kcal * scale);
       const mP = Math.round(r.p * scale);
