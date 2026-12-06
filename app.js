@@ -2302,12 +2302,14 @@
     const homeListIds = getFilteredHomeIds(state.cartFridgeSearch, homeActiveCat, homeSelected);
 
     return `
-      <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
-        <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">
-          🛍️ Я в магазине
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+        <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:48px; padding:12px 18px; font-size:15.5px; font-weight:800; box-shadow:0 6px 16px rgba(22,138,86,0.22); justify-content:center;">
+          🛍️ Я в магазине — начать покупки
         </button>
-        <button id="btn-share-family" class="btn-secondary" style="min-height:38px; padding:7px 11px; font-size:12.5px;">🔗 Поделиться</button>
-        <button id="btn-mark-pantry" class="btn-secondary" style="min-height:38px; padding:7px 10px; font-size:12.5px;">🧂 Специи дома</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 11px; font-size:12.5px; justify-content:center;">🔗 Поделиться</button>
+          <button id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 10px; font-size:12.5px; justify-content:center;">🧂 Специи дома</button>
+        </div>
       </div>
 
       <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
