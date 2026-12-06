@@ -4468,7 +4468,42 @@
       };
     };
 
+    const searchOpenFoodFactsBarcodeFallback = async (digits) => {
+      const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(digits)}.json?fields=code,product_name,product_name_ru,brands,nutriments,image_front_small_url`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 8000);
+      const resp = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      const pr = data?.product;
+      if (!pr || data.status !== 1) return [];
+      const title = String(pr.product_name_ru || pr.product_name || '').trim();
+      const n = pr.nutriments || {};
+      if (!title || (n['energy-kcal_100g'] == null && n.proteins_100g == null && n.carbohydrates_100g == null)) return [];
+      const p = Number((Number(n.proteins_100g) || 0).toFixed(1));
+      const f = Number((Number(n.fat_100g) || 0).toFixed(1));
+      const c = Number((Number(n.carbohydrates_100g) || 0).toFixed(1));
+      const kcal = Math.round(n['energy-kcal_100g'] != null ? Number(n['energy-kcal_100g']) : (p * 4 + f * 9 + c * 4));
+      const rawBrand = Array.isArray(pr.brands) ? pr.brands[0] : (pr.brands ? String(pr.brands).split(',')[0] : '');
+      const brand = rawBrand && rawBrand.trim() ? ` (${rawBrand.trim()})` : '';
+      return [{
+        id: `off_${pr.code || digits}`,
+        name: `${title}${brand}`,
+        emoji: '🌐',
+        photo: pr.image_front_small_url || '',
+        cat: 'Open Food Facts',
+        unit: 'г',
+        defaultQty: 100,
+        kcal, p, f, c,
+      }];
+    };
+
     const searchOpenFoodFactsFallback = async (clean) => {
+      const digitsOnly = String(clean || '').replace(/\s+/g, '');
+      if (/^\d{8,14}$/.test(digitsOnly)) {
+        return searchOpenFoodFactsBarcodeFallback(digitsOnly);
+      }
       const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(clean)}&page_size=14&fields=code,product_name,brands,nutriments,image_front_small_url`;
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 8000);
@@ -4524,12 +4559,14 @@
           if (offResults.length === 0) offError = `Лимит онлайн-поиска временно исчерпан${waitSec ? ` (попробуй через ${waitSec} с)` : ''}.`;
         } else if (resp.status === 404 && isBarcode) {
           const errData = await resp.json().catch(() => ({}));
-          if (errData.product && errData.product.name) {
-            offError = `По штрихкоду найден «${errData.product.name}», но без КБЖУ — попробуй найти его по названию.`;
-          } else {
-            offError = 'Товар с таким штрихкодом не найден — попробуй поиск по названию или добавь вручную.';
+          offResults = await searchOpenFoodFactsBarcodeFallback(digitsOnly).catch(() => []);
+          if (offResults.length === 0) {
+            if (errData.product && errData.product.name) {
+              offError = `По штрихкоду найден «${errData.product.name}», но без КБЖУ — попробуй найти его по названию.`;
+            } else {
+              offError = 'Товар с таким штрихкодом не найден ни в РФ, ни в мировой базе — попробуй поиск по названию или добавь вручную.';
+            }
           }
-          offResults = [];
         } else if (!resp.ok) {
           offResults = await searchOpenFoodFactsFallback(clean);
         } else {
