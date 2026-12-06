@@ -1435,8 +1435,17 @@ window.RationEngine = (() => {
         : 0;
       baseCheckoutSum += unitBaseCost;
 
-      const regularCheckoutPrice = roundMoneyVal(unitBaseCost * storeFactor, cid);
-      const regularEatenPrice = roundMoneyVal(item.basePriceRegular * cFactor * periodFactor * storeFactor, cid);
+      const userCountryPrices = (profile.priceOverrides && profile.priceOverrides[cid]) || null;
+      const customUnitPrice = (userCountryPrices && userCountryPrices[item.id] != null && Number(userCountryPrices[item.id]) > 0)
+        ? Number(userCountryPrices[item.id])
+        : null;
+
+      const regularCheckoutPrice = customUnitPrice != null
+        ? roundMoneyVal(boughtQty > 0 ? (db.pricePerUnit != null ? boughtQty * customUnitPrice : (boughtQty / 100) * customUnitPrice) : 0, cid)
+        : roundMoneyVal(unitBaseCost * storeFactor, cid);
+      const regularEatenPrice = customUnitPrice != null
+        ? roundMoneyVal((db.pricePerUnit != null ? neededQty * customUnitPrice : (neededQty / 100) * customUnitPrice), cid)
+        : roundMoneyVal(item.basePriceRegular * cFactor * periodFactor * storeFactor, cid);
 
       const discountPct = (boughtQty > 0 && promos && promos[item.id]) ? promos[item.id] : 0;
       const finalPrice = discountPct > 0
@@ -1478,6 +1487,7 @@ window.RationEngine = (() => {
         oldPrice: regularCheckoutPrice,
         eatenPrice: finalEatenPrice,
         discountPct,
+        hasCustomPrice: customUnitPrice != null,
         fromFridge: isFromFridge,
         owned: isOwned,
       };

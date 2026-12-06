@@ -204,6 +204,30 @@
   let state = loadState();
   checkIncomingShareLink();
 
+  function applyTheme() {
+    const mode = state.themeMode || 'auto';
+    let isDark = false;
+    if (mode === 'dark') isDark = true;
+    else if (mode === 'light') isDark = false;
+    else {
+      if (isTelegramEnv && tg?.colorScheme) isDark = tg.colorScheme === 'dark';
+      else isDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    }
+    document.documentElement.classList.toggle('theme-dark', isDark);
+    const bgHex = isDark ? '#111613' : '#FAF8F4';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', bgHex);
+    if (isTelegramEnv && tg) {
+      try {
+        tg.setHeaderColor?.(bgHex);
+        tg.setBackgroundColor?.(bgHex);
+        tg.setBottomBarColor?.(bgHex);
+      } catch (_) {}
+    }
+  }
+
+  applyTheme();
+
   function isModalOpen() {
     const modal = document.getElementById('recipe-modal');
     return Boolean(modal && !modal.classList.contains('hidden'));
@@ -260,6 +284,7 @@
       syncTgSafeAreas();
 
       tg.onEvent?.('viewportChanged', syncTgSafeAreas);
+      tg.onEvent?.('themeChanged', () => applyTheme());
       tg.onEvent?.('safeAreaChanged', syncTgSafeAreas);
       tg.onEvent?.('contentSafeAreaChanged', syncTgSafeAreas);
 
@@ -2111,6 +2136,39 @@
         </div>
       </div>
 
+      ${(() => {
+        const wCups = Math.max(0, Number(state.waterLogs?.[day.dayIndex]) || 0);
+        const wGoal = 8;
+        const wHist = Array.isArray(state.weightHistory) ? state.weightHistory : [];
+        const latestW = wHist.length > 0 ? Number(wHist[wHist.length - 1].kg) : (Number(state.profile.weight) || 0);
+        const firstW = wHist.length > 1 ? Number(wHist[0].kg) : null;
+        const diffW = (firstW != null && latestW) ? Number((latestW - firstW).toFixed(1)) : null;
+        return `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+            <div class="panel" style="margin:0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+              <div>
+                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700;">💧 Вода</div>
+                <div class="tabular" style="font-size:15px; font-weight:800; color:${wCups >= wGoal ? 'var(--brand)' : 'var(--ink)'};">${wCups} / ${wGoal} <span style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">ст.</span></div>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button type="button" class="ing-step-btn" data-water-step="-1" data-day-idx="${day.dayIndex}" aria-label="Меньше воды">−</button>
+                <button type="button" class="ing-step-btn" data-water-step="1" data-day-idx="${day.dayIndex}" aria-label="Стакан воды">+</button>
+              </div>
+            </div>
+            <button type="button" id="btn-log-weight" class="panel" style="margin:0; padding:10px 12px; text-align:left; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+              <div>
+                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700;">⚖️ Вес сегодня</div>
+                <div class="tabular" style="font-size:15px; font-weight:800; color:var(--ink);">
+                  ${latestW ? `${latestW} кг` : 'Записать'}
+                  ${diffW != null && diffW !== 0 ? `<span style="font-size:11.5px; font-weight:700; color:${diffW < 0 ? 'var(--brand)' : 'var(--accent)'}; margin-left:3px;">${diffW > 0 ? `+${diffW}` : diffW}</span>` : ''}
+                </div>
+              </div>
+              <span style="font-size:13px; color:var(--ink-muted);">✎</span>
+            </button>
+          </div>
+        `;
+      })()}
+
       <div class="panel" style="margin-top:14px; margin-bottom:0;">
         <div style="font-weight:800; font-size:15px; margin-bottom:10px;">🍽️ Блюда по плану — отметь съеденное</div>
         <div class="diary-meals-list">
@@ -2198,11 +2256,30 @@
     const boughtCount = allItems.filter(i => i.owned).length;
     const pct = totalCount > 0 ? Math.round((boughtCount / totalCount) * 100) : 0;
 
-    // 🛍️ РЕЖИМ «Я В МАГАЗИНЕ» — чистый крупный чек-лист для одной руки
+    // 🛍️ РЕЖИМ «Я В МАГАЗИНЕ» — чистый крупный чек-лист для одной руки (с поддержкой мульти-магазинов)
     if (state.storeMode) {
+      const splitGroups = (summary.multiStoreSplit && summary.multiStoreSplit.groups.length >= 2)
+        ? summary.multiStoreSplit.groups
+        : null;
+      const activeStoreFilter = (splitGroups && state.storeModeFilterId && splitGroups.some(g => g.store.id === state.storeModeFilterId))
+        ? state.storeModeFilterId
+        : 'all';
+      const activeItems = (splitGroups && activeStoreFilter !== 'all')
+        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.items || [])
+        : allItems;
+      const smTotalCount = activeItems.length;
+      const smBoughtCount = activeItems.filter(i => i.owned).length;
+      const smPct = smTotalCount > 0 ? Math.round((smBoughtCount / smTotalCount) * 100) : 0;
+      const smTotalCost = (splitGroups && activeStoreFilter !== 'all')
+        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.subtotal || 0)
+        : summary.totalCost;
+      const smTitle = (splitGroups && activeStoreFilter !== 'all')
+        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.store?.name || summary.store.name)
+        : summary.store.name;
+
       const toBuyGrouped = {};
       const boughtItems = [];
-      allItems.forEach(item => {
+      activeItems.forEach(item => {
         if (item.owned) {
           boughtItems.push(item);
         } else {
@@ -2215,15 +2292,23 @@
         <div class="store-mode-bar">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
             <div>
-              <div style="font-weight:800; font-size:15px;">🛍️ В магазине · ${summary.store.name}</div>
+              <div style="font-weight:800; font-size:15px;">🛍️ В магазине · ${smTitle}</div>
               <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
-                Куплено <strong>${boughtCount} из ${totalCount}</strong> · весь закуп ≈ <strong>${window.RationEngine.formatRub(summary.totalCost)}</strong>
+                Куплено <strong>${smBoughtCount} из ${smTotalCount}</strong> · весь закуп ≈ <strong>${window.RationEngine.formatRub(smTotalCost)}</strong>
               </div>
             </div>
             <button type="button" id="btn-toggle-store-mode" class="btn-secondary" style="padding:7px 12px; font-size:12.5px;">Выйти</button>
           </div>
+          ${splitGroups ? `
+            <div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:8px; padding-bottom:2px; -webkit-overflow-scrolling:touch;">
+              <button type="button" class="custom-period-chip ${activeStoreFilter === 'all' ? 'active' : ''}" data-store-mode-filter="all" style="white-space:nowrap; flex-shrink:0;">Все (${allItems.length})</button>
+              ${splitGroups.map(g => `
+                <button type="button" class="custom-period-chip ${activeStoreFilter === g.store.id ? 'active' : ''}" data-store-mode-filter="${g.store.id}" style="white-space:nowrap; flex-shrink:0;">🏪 ${g.store.name} (${g.items.length})</button>
+              `).join('')}
+            </div>
+          ` : ''}
           <div class="store-progress-track">
-            <div class="store-progress-fill" style="width:${pct}%;"></div>
+            <div class="store-progress-fill" style="width:${smPct}%;"></div>
           </div>
         </div>
 
@@ -2231,7 +2316,7 @@
           <div class="panel" style="text-align:center; padding:24px 16px;">
             <div style="font-size:32px; margin-bottom:6px;">🎉</div>
             <div style="font-weight:800; font-size:17px;">Всё в тележке!</div>
-            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${totalCount} позиций отмечены — можно на кассу.</div>
+            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${smTotalCount} позиций отмечены — можно на кассу.</div>
           </div>
         ` : Object.entries(toBuyGrouped).map(([cat, items]) => `
           <div class="shop-cat-card">
@@ -2470,10 +2555,11 @@
                 </div>
               </div>
               <div class="shop-item-right tabular">
-                <div class="shop-price">
+                <button type="button" class="shop-price" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену из чека" style="background:none; border:none; padding:0; cursor:pointer; font:inherit; color:inherit; display:inline-flex; align-items:center; gap:4px;">
                   ${item.discountPct > 0 ? `<span class="old-price">${window.RationEngine.formatRub(item.oldPrice)}</span>` : ''}
-                  ${window.RationEngine.formatRub(item.price)}
-                </div>
+                  <span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span>
+                  <span style="font-size:11px; opacity:0.55;">${item.hasCustomPrice ? '✓' : '✎'}</span>
+                </button>
                 <div class="shop-qty">${buyLabel}</div>
               </div>
             </div>
@@ -2792,9 +2878,20 @@
             <span class="slider-pill"></span>
           </label>
         </div>
+
+        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div style="font-weight:800; font-size:14.5px; margin-bottom:8px;">🌓 Тема оформления</div>
+          <div class="pill-group" style="gap:6px;">
+            ${[
+              { id: 'auto', label: 'Авто' },
+              { id: 'light', label: '☀️ Светлая' },
+              { id: 'dark', label: '🌙 Тёмная' },
+            ].map(t => `<button type="button" class="pill-btn ${(state.themeMode || 'auto') === t.id ? 'active' : ''}" data-theme-mode="${t.id}" style="flex:1; justify-content:center;">${t.label}</button>`).join('')}
+          </div>
+        </div>
       </div>
 
-      <div class="panel" style="margin-top:12px; background:linear-gradient(135deg, #FFFBF3 0%, #FFF6E6 100%); border-color:#F2DFC0;">
+      <div class="panel donate-stars-panel" style="margin-top:12px; background:linear-gradient(135deg, #FFFBF3 0%, #FFF6E6 100%); border-color:#F2DFC0;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
           <div style="font-weight:800; font-size:15.5px; color:var(--ink);">☕ Поддержать проект</div>
           <span style="font-size:11.5px; font-weight:800; color:#B45309; background:#FEF3C7; padding:3px 8px; border-radius:999px;">Telegram Stars</span>
@@ -2935,11 +3032,64 @@
       });
     });
 
-    // 🛍️ Режим «Я в магазине» + замены отсутствующего товара
+    // 🛍️ Режим «Я в магазине» + замены отсутствующего товара + фильтр по магазинам
     document.getElementById('btn-toggle-store-mode')?.addEventListener('click', () => {
       state.storeMode = !state.storeMode;
       state.storeSubOpenId = null;
+      if (!state.storeMode) state.storeModeFilterId = 'all';
       render();
+    });
+
+    document.querySelectorAll('[data-store-mode-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.storeModeFilterId = btn.dataset.storeModeFilter || 'all';
+        render();
+      });
+    });
+
+    // ✎ Ввод своей цены из чека по клику на ценник в корзине
+    document.querySelectorAll('[data-edit-price]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const itemId = btn.dataset.editPrice;
+        const boughtQty = Number(btn.dataset.boughtQty) || 0;
+        const curPrice = Number(btn.dataset.curPrice) || 0;
+        const buyLabel = btn.dataset.buyLabel || '';
+        openEditPriceModal(itemId, boughtQty, curPrice, buyLabel);
+      });
+    });
+
+    // 💧 Трекер воды в Дневнике
+    document.querySelectorAll('[data-water-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.waterStep) || 0;
+        const dIdx = Number(btn.dataset.dayIdx);
+        if (!state.waterLogs) state.waterLogs = {};
+        const cur = Math.max(0, Number(state.waterLogs[dIdx]) || 0);
+        const next = Math.max(0, Math.min(20, cur + delta));
+        state.waterLogs[dIdx] = next;
+        saveState();
+        render();
+        if (next === 8 && cur < 8) {
+          showToast('💧 Норма воды (8 стаканов) выполнена!');
+        }
+      });
+    });
+
+    // ⚖️ Трекер веса в Дневнике
+    document.getElementById('btn-log-weight')?.addEventListener('click', () => {
+      openWeightModal();
+    });
+
+    // 🌓 Переключатель темы оформления в Настройках
+    document.querySelectorAll('[data-theme-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.themeMode || 'auto';
+        state.themeMode = mode;
+        applyTheme();
+        saveState();
+        render();
+      });
     });
 
     document.querySelectorAll('[data-store-sub-toggle]').forEach(btn => {
@@ -3702,6 +3852,7 @@
         ` : ''}
 
         <button id="btn-create-craving" class="btn-primary" ${!chosen ? 'disabled' : ''}>Поставить в меню и обновить корзину</button>
+        ${chosen && chosen.isUserRecipe ? `<button id="btn-delete-user-recipe" type="button" class="btn-secondary" style="width:100%; justify-content:center; margin-top:8px; color:#C0392B; border-color:#F5C6CB;">🗑️ Удалить этот мой рецепт</button>` : ''}
         <button id="btn-open-custom-recipe-plan" type="button" class="btn-secondary" style="width:100%; justify-content:center; margin-top:8px;">🍳 Создать свой рецепт и добавить в план</button>
       `;
 
@@ -3728,6 +3879,16 @@
       document.getElementById('craving-recipe-select')?.addEventListener('change', e => {
         selectedRecipeId = e.target.value;
         renderCravingBody();
+      });
+
+      document.getElementById('btn-delete-user-recipe')?.addEventListener('click', () => {
+        if (!chosen || !chosen.isUserRecipe) return;
+        state.customRecipes = (state.customRecipes || []).filter(r => r.id !== chosen.id);
+        const idxInAll = allDishes.findIndex(r => r.id === chosen.id);
+        if (idxInAll !== -1) allDishes.splice(idxInAll, 1);
+        selectedRecipeId = '';
+        renderCravingBody();
+        showToast(`Рецепт «${chosen.name}» удалён.`);
       });
 
       document.getElementById('btn-open-custom-recipe-plan')?.addEventListener('click', () => {
@@ -3779,6 +3940,108 @@
     });
     render();
     showToast(`Добавили: ${item.name} (${q} ${item.unit || 'г'})`);
+  }
+
+  function openEditPriceModal(itemId, boughtQty, curPrice, buyLabel) {
+    const db = window.INGREDIENTS_DB[itemId];
+    if (!db) return;
+    const cid = state.profile.country || 'ru';
+    const cMeta = window.RationEngine.getCountryMeta(cid);
+    const hasCustom = Boolean(state.profile.priceOverrides?.[cid]?.[itemId]);
+
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '🧾';
+    document.getElementById('modal-title').textContent = db.name;
+    document.getElementById('modal-subtitle').textContent = `Своя цена из чека (${buyLabel || window.RationEngine.formatQty(boughtQty, db.unit)})`;
+
+    document.getElementById('modal-body').innerHTML = `
+      <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;">
+        Укажи реальную цену за <strong>${escapeHtml(buyLabel || window.RationEngine.formatQty(boughtQty, db.unit))}</strong> в твоём магазине — запомним её и пересчитаем чек.
+      </div>
+      <div class="stat-field" style="margin-bottom:14px;">
+        <label for="custom-price-inp">Цена (${cMeta.currency})</label>
+        <input id="custom-price-inp" class="tabular" type="number" step="${cMeta.priceScale < 0.1 ? '0.1' : '1'}" min="0.1" value="${curPrice}" />
+      </div>
+      <button type="button" id="btn-save-custom-price" class="btn-primary">💾 Сохранить свою цену</button>
+      ${hasCustom ? `<button type="button" id="btn-reset-custom-price" class="btn-secondary" style="width:100%; justify-content:center; margin-top:8px;">↺ Вернуть авто-цену</button>` : ''}
+    `;
+
+    document.getElementById('btn-save-custom-price')?.addEventListener('click', () => {
+      const val = Number(document.getElementById('custom-price-inp')?.value);
+      if (!val || val <= 0 || !boughtQty) {
+        showToast('Введи корректную цену больше 0.');
+        return;
+      }
+      const perUnitOr100 = db.pricePerUnit != null ? (val / boughtQty) : (val / (boughtQty / 100));
+      if (!state.profile.priceOverrides) state.profile.priceOverrides = {};
+      if (!state.profile.priceOverrides[cid]) state.profile.priceOverrides[cid] = {};
+      state.profile.priceOverrides[cid][itemId] = Number(perUnitOr100.toFixed(4));
+      closeRecipeModal();
+      render();
+      showToast(`Своя цена для «${db.name}» сохранена!`);
+    });
+
+    document.getElementById('btn-reset-custom-price')?.addEventListener('click', () => {
+      if (state.profile.priceOverrides?.[cid]) {
+        delete state.profile.priceOverrides[cid][itemId];
+      }
+      closeRecipeModal();
+      render();
+      showToast('Вернули автоматическую цену.');
+    });
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+    syncTgBackButton();
+    setTimeout(() => document.getElementById('custom-price-inp')?.focus(), 80);
+  }
+
+  function openWeightModal() {
+    const wHist = Array.isArray(state.weightHistory) ? state.weightHistory : [];
+    const curW = wHist.length > 0 ? wHist[wHist.length - 1].kg : (state.profile.weight || 70);
+
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '⚖️';
+    document.getElementById('modal-title').textContent = 'Записать вес';
+    document.getElementById('modal-subtitle').textContent = 'Фиксируй прогресс — история сохраняется локально';
+
+    const recentHtml = wHist.slice(-6).reverse().map(e => `
+      <div style="display:flex; justify-content:space-between; font-size:13px; padding:6px 0; border-bottom:1px solid var(--border);" class="tabular">
+        <span style="color:var(--ink-muted);">${e.date}</span>
+        <strong>${e.kg} кг</strong>
+      </div>
+    `).join('');
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="stat-field" style="margin-bottom:12px;">
+        <label for="weight-log-inp">Текущий вес (кг)</label>
+        <input id="weight-log-inp" class="tabular" type="number" step="0.1" min="30" max="250" value="${curW}" />
+      </div>
+      <button type="button" id="btn-save-weight-log" class="btn-primary">💾 Сохранить вес</button>
+      ${recentHtml ? `<div style="margin-top:14px;"><div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px;">ПОСЛЕДНИЕ ЗАМЕРЫ</div>${recentHtml}</div>` : ''}
+    `;
+
+    document.getElementById('btn-save-weight-log')?.addEventListener('click', () => {
+      const kg = Number(Number(document.getElementById('weight-log-inp')?.value).toFixed(1));
+      if (!kg || kg < 30 || kg > 250) {
+        showToast('Введи корректный вес (от 30 до 250 кг).');
+        return;
+      }
+      if (!Array.isArray(state.weightHistory)) state.weightHistory = [];
+      const today = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+      const last = state.weightHistory[state.weightHistory.length - 1];
+      if (last && last.date === today) last.kg = kg;
+      else state.weightHistory.push({ date: today, kg });
+      state.profile.weight = kg;
+      closeRecipeModal();
+      render();
+      showToast(`Вес ${kg} кг записан!`);
+    });
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+    syncTgBackButton();
+    setTimeout(() => document.getElementById('weight-log-inp')?.focus(), 80);
   }
 
   function openFavStoresModal() {
