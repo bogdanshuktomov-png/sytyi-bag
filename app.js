@@ -195,6 +195,7 @@
     dayLogs: {},     // { [dayIdx]: { [mealKey]: { eaten: true, mult: 1 } } }
     dayExtras: {},   // { [dayIdx]: [{ uid, name, emoji, qty, unit, kcal, p, f, c }] }
     customFoods: [], // сохранённые пользователем продукты для добора
+    recentFoods: [], // частые и недавние продукты (дедуплицированы, для дневника и рецептов)
   };
 
   const tg = window.Telegram?.WebApp || null;
@@ -418,6 +419,7 @@
       dayLogs: state.dayLogs || {},
       dayExtras: state.dayExtras || {},
       customFoods: state.customFoods || [],
+      recentFoods: (state.recentFoods || []).slice(0, 40),
     };
   }
 
@@ -3979,6 +3981,51 @@
     document.getElementById('recipe-modal').classList.remove('hidden');
   }
 
+  // ===== История частых и недавних продуктов (для 1-тап добора и рецептов) =====
+  function recordRecentFood(item, qty) {
+    if (!item || !item.name) return;
+    if (!Array.isArray(state.recentFoods)) state.recentFoods = [];
+    const norm = String(item.name).trim().toLowerCase();
+    const q = Math.max(1, Number(qty) || item.defaultQty || (item.unit === 'шт' ? 1 : 100));
+    const idx = state.recentFoods.findIndex(x => String(x.name || '').trim().toLowerCase() === norm);
+    const now = Date.now();
+    if (idx >= 0) {
+      const existing = state.recentFoods[idx];
+      existing.count = (Number(existing.count) || 1) + 1;
+      existing.lastUsedAt = now;
+      existing.defaultQty = q;
+      if (item.photo && !existing.photo) existing.photo = item.photo;
+    } else {
+      state.recentFoods.unshift({
+        id: item.id || `rec_${now.toString(36)}`,
+        name: String(item.name).trim(),
+        emoji: item.emoji || '🍽️',
+        photo: item.photo || '',
+        cat: item.cat || 'Частые',
+        unit: item.unit || 'г',
+        defaultQty: q,
+        kcal: Number(item.kcal) || 0,
+        p: Number(item.p) || 0,
+        f: Number(item.f) || 0,
+        c: Number(item.c) || 0,
+        count: 1,
+        lastUsedAt: now,
+      });
+    }
+    if (state.recentFoods.length > 40) {
+      state.recentFoods.sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+      state.recentFoods = state.recentFoods.slice(0, 40);
+    }
+  }
+
+  function getRecentFoodsSorted(sortBy = 'frequent') {
+    const arr = Array.isArray(state.recentFoods) ? [...state.recentFoods] : [];
+    if (sortBy === 'recent') {
+      return arr.sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+    }
+    return arr.sort((a, b) => ((b.count || 1) - (a.count || 1)) || ((b.lastUsedAt || 0) - (a.lastUsedAt || 0)));
+  }
+
   // ===== Помощник добавления продукта-добора в день =====
   function addExtraToDay(dayIdx, item, qty) {
     const q = Math.max(1, Number(qty) || item.defaultQty || 50);
@@ -3997,6 +4044,7 @@
       f: Math.round((item.f || 0) * mult),
       c: Math.round((item.c || 0) * mult),
     });
+    recordRecentFood(item, q);
     render();
     showToast(`Добавили: ${item.name} (${q} ${item.unit || 'г'})`);
   }
@@ -4318,9 +4366,15 @@
     let offLoading = false;
     let offError = '';
     let scannerOpen = false;
+    let scannerTarget = 'off'; // 'off' | 'recipe'
     let scannerStream = null;
     let scannerTimer = null;
     let scannerZxingReader = null;
+    let crOnlineResults = [];
+    let crOnlineLoading = false;
+    let crOnlineError = '';
+
+    const BARCODE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>`;
 
     const stopScanner = () => {
       if (scannerTimer) { clearTimeout(scannerTimer); scannerTimer = null; }
@@ -4343,7 +4397,11 @@
       try { tg?.HapticFeedback?.notificationOccurred('success'); } catch (_) {}
       try { navigator.vibrate?.(60); } catch (_) {}
       showToast(`📷 Штрихкод ${digits} считан! Ищем товар…`);
-      searchOpenFoodFacts(digits);
+      if (scannerTarget === 'recipe') {
+        searchRecipeOnline(digits, true);
+      } else {
+        searchOpenFoodFacts(digits);
+      }
       return true;
     };
 
@@ -4593,6 +4651,71 @@
       }
     };
 
+    const addItemToRecipe = (item) => {
+      if (!item) return;
+      const qty = item.defaultQty || (item.unit === 'шт' ? 2 : 100);
+      crItems.push({
+        id: item.id || `cr_it_${Date.now()}`,
+        name: item.name,
+        unit: item.unit || 'г',
+        qty,
+        kcal: Number(item.kcal) || 0,
+        p: Number(item.p) || 0,
+        f: Number(item.f) || 0,
+        c: Number(item.c) || 0,
+      });
+      recordRecentFood(item, qty);
+      saveState();
+    };
+
+    const searchRecipeOnline = async (term, autoAddSingle = false) => {
+      const clean = (term || '').trim();
+      if (clean.length < 2) { showToast('Введи название продукта или отсканируй штрихкод.'); return; }
+      crIngQuery = clean;
+      crOnlineLoading = true;
+      crOnlineError = '';
+      crOnlineResults = [];
+      renderModalBody();
+      try {
+        const digitsOnly = clean.replace(/\s+/g, '');
+        const isBarcode = /^\d{8,14}$/.test(digitsOnly);
+        const endpoint = isBarcode
+          ? `${PEREK_PROXY_URL}/v1/barcode/${digitsOnly}`
+          : `${PEREK_PROXY_URL}/v1/search?q=${encodeURIComponent(clean)}&limit=12`;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 9000);
+        const resp = await fetch(endpoint, { signal: ctrl.signal });
+        clearTimeout(t);
+        let found = [];
+        if (resp.ok) {
+          const data = await resp.json();
+          const list = isBarcode ? (data.food ? [data.food] : []) : (Array.isArray(data.foods) ? data.foods : []);
+          found = list.map((f, i) => mapPerekFood(f, i));
+        }
+        if (found.length === 0) {
+          found = await searchOpenFoodFactsFallback(clean).catch(() => []);
+        }
+        if (found.length === 0) {
+          crOnlineError = isBarcode
+            ? 'Товар с таким штрихкодом не найден — попробуй поиск по названию.'
+            : 'В онлайн-базе ничего не нашлось — попробуй другое название.';
+        } else if (autoAddSingle && found.length === 1) {
+          addItemToRecipe(found[0]);
+          crIngQuery = '';
+          crOnlineResults = [];
+          showToast(`✅ Добавили в рецепт: ${found[0].name}`);
+        } else {
+          crOnlineResults = found;
+        }
+      } catch (_) {
+        crOnlineResults = await searchOpenFoodFactsFallback(clean).catch(() => []);
+        if (crOnlineResults.length === 0) crOnlineError = 'Нет связи с онлайн-базой — используй локальный поиск.';
+      } finally {
+        crOnlineLoading = false;
+        renderModalBody();
+      }
+    };
+
     const compressImageToDataUrl = (file) => new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('read_failed'));
@@ -4691,7 +4814,14 @@
     const renderModalBody = () => {
       const q = query.trim().toLowerCase();
       const catalog = getCatalog();
+      const recentList = getRecentFoodsSorted('recent');
+      const frequentList = getRecentFoodsSorted('frequent');
+      const hasRecents = recentList.length > 0;
       const cats = [
+        ...(hasRecents ? [
+          { id: '__frequent', label: '⭐ Частые' },
+          { id: '__recent', label: '🕒 Недавние' },
+        ] : []),
         { id: 'all', label: 'Все' },
         { id: 'Мои рецепты', label: '🍳 Мои рецепты' },
         { id: 'Сладости', label: '🍫 Сладости' },
@@ -4701,14 +4831,42 @@
         { id: 'Фрукты и орехи', label: '🍎 Фрукты/орехи' },
         { id: 'Кафе и фастфуд', label: '🍔 Кафе' },
       ];
-      const filtered = catalog.filter(i => {
-        if (!q && activeCat !== 'all' && i.cat !== activeCat) return false;
-        if (q && !i.name.toLowerCase().includes(q) && !(i.cat || '').toLowerCase().includes(q)) return false;
-        return true;
-      }).slice(0, 35);
+      let filtered = [];
+      if (!q && activeCat === '__frequent') {
+        filtered = frequentList.slice(0, 35);
+      } else if (!q && activeCat === '__recent') {
+        filtered = recentList.slice(0, 35);
+      } else if (!q && activeCat === 'all' && hasRecents) {
+        const seenNames = new Set();
+        const combined = [];
+        frequentList.slice(0, 6).forEach(r => {
+          seenNames.add(String(r.name || '').trim().toLowerCase());
+          combined.push(r);
+        });
+        catalog.forEach(c => {
+          const k = String(c.name || '').trim().toLowerCase();
+          if (!seenNames.has(k)) { seenNames.add(k); combined.push(c); }
+        });
+        filtered = combined.slice(0, 35);
+      } else {
+        const pool = hasRecents ? [...frequentList, ...catalog] : catalog;
+        const seenNames = new Set();
+        filtered = pool.filter(i => {
+          const k = String(i.name || '').trim().toLowerCase();
+          if (seenNames.has(k)) return false;
+          if (!q && activeCat !== 'all' && i.cat !== activeCat) return false;
+          if (q && !k.includes(q) && !(i.cat || '').toLowerCase().includes(q)) return false;
+          seenNames.add(k);
+          return true;
+        }).slice(0, 35);
+      }
 
       const crQ = crIngQuery.trim().toLowerCase();
       const crCats = [
+        ...(hasRecents ? [
+          { id: '__frequent', label: '⭐ Частые' },
+          { id: '__recent', label: '🕒 Недавние' },
+        ] : []),
         { id: 'all', label: 'Все' },
         { id: 'Мясо и рыба', label: '🥩 Мясо/рыба' },
         { id: 'Бакалея и крупы', label: '🌾 Крупы' },
@@ -4716,10 +4874,24 @@
         { id: 'Овощи и фрукты', label: '🥦 Овощи' },
         { id: 'Масла и соусы', label: '🧂 Соусы' },
       ];
-      const crCatalogMatches = (crQ.length >= 1
-        ? catalog.filter(i => i.name.toLowerCase().includes(crQ))
-        : catalog.filter(i => i.id.startsWith('ing_') && (crIngCat === 'all' || i.cat === crIngCat))
-      ).slice(0, 12);
+      let crCatalogMatches = [];
+      if (crOnlineResults.length > 0) {
+        crCatalogMatches = crOnlineResults.slice(0, 12);
+      } else if (crQ.length >= 1) {
+        const seenCr = new Set();
+        crCatalogMatches = [...frequentList, ...catalog].filter(i => {
+          const k = String(i.name || '').trim().toLowerCase();
+          if (seenCr.has(k) || !k.includes(crQ)) return false;
+          seenCr.add(k);
+          return true;
+        }).slice(0, 12);
+      } else if (crIngCat === '__frequent') {
+        crCatalogMatches = frequentList.slice(0, 15);
+      } else if (crIngCat === '__recent') {
+        crCatalogMatches = recentList.slice(0, 15);
+      } else {
+        crCatalogMatches = catalog.filter(i => i.id.startsWith('ing_') && (crIngCat === 'all' || i.cat === crIngCat)).slice(0, 12);
+      }
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
       const crEatenNum = Math.max(1, Number(crEatenG) || 250);
       const crPlate = {
@@ -4738,7 +4910,10 @@
         </div>
 
         ${mode === 'search' ? `
-          <input id="extra-search-inp" class="text-input" style="width:100%; margin-bottom:8px;" type="text" placeholder="Поиск: Snickers, мармелад, Plazma, капучино, бурек, Bombbar..." value="${escapeHtml(query)}" />
+          <div class="search-scan-wrap" style="margin-bottom:8px;">
+            <input id="extra-search-inp" class="text-input" type="text" placeholder="Поиск: творог, сыр, Snickers, капучино, Bombbar..." value="${escapeHtml(query)}" />
+            <button type="button" id="btn-search-jump-scan" class="search-scan-inline-btn" title="Сканировать штрихкод камерой" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
+          </div>
           <div class="extras-suggest-chips" style="margin-bottom:10px;">
             ${cats.map(c => `
               <button type="button" class="suggest-chip ${activeCat === c.id && !q ? 'active-cat' : ''}" data-extra-cat="${c.id}" style="${activeCat === c.id && !q ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
@@ -4748,7 +4923,7 @@
             ${filtered.map(item => `
               <div class="extra-picker-row">
                 <div class="extra-picker-info">
-                  <div class="extra-picker-name">${item.emoji || '🍽️'} ${escapeHtml(item.name)}</div>
+                  <div class="extra-picker-name">${item.emoji || '🍽️'} ${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</div>
                   <div class="extra-picker-meta tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
                 </div>
                 <div class="extra-picker-actions">
@@ -4757,21 +4932,20 @@
                   <button type="button" class="btn-primary extra-add-btn" data-add-extra-id="${item.id}">+</button>
                 </div>
               </div>
-            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — попробуй «🌐 Онлайн-поиск» или «➕ Свой».</div>'}
+            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — попробуй «🌐 Онлайн» или «➕ Своё».</div>'}
           </div>
         ` : mode === 'off' ? `
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">
-            Живой поиск по <strong>77 800+ товарам</strong>, штрихкодам EAN и меню сетей (Вкусно и точка, Додо, Бургер Кинг, Теремок, Кофемания и др.).
+            Живой поиск по <strong>77 800+ товарам РФ</strong>, <strong>3,5+ млн штрихкодов мира</strong> и меню сетей.
           </div>
-          <div style="display:flex; gap:8px; margin-bottom:8px;">
-            <input id="off-search-inp" class="text-input" style="flex:1;" type="text" placeholder="Название, бренд или штрихкод (напр: воппер, сырок, 4606...)" value="${escapeHtml(offQuery)}" />
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <div class="search-scan-wrap">
+              <input id="off-search-inp" class="text-input" type="text" placeholder="Название, бренд или штрихкод..." value="${escapeHtml(offQuery)}" />
+              <button type="button" id="btn-off-scan-barcode" class="search-scan-inline-btn ${scannerOpen && scannerTarget === 'off' ? 'active' : ''}" title="Сканировать штрихкод камерой" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
+            </div>
             <button type="button" id="btn-off-search" class="btn-primary" style="width:auto; min-height:42px; padding:8px 14px;" ${offLoading ? 'disabled' : ''}>${offLoading ? '...' : 'Найти'}</button>
           </div>
-          ${!scannerOpen ? `
-            <button type="button" id="btn-off-scan-barcode" class="btn-secondary barcode-scan-trigger">
-              📷 Сканировать штрихкод камерой
-            </button>
-          ` : `
+          ${scannerOpen && scannerTarget === 'off' ? `
             <div class="barcode-scanner-box" id="barcode-scanner-box">
               <div class="barcode-video-wrap">
                 <video id="barcode-video" playsinline muted autoplay></video>
@@ -4786,7 +4960,7 @@
                 </div>
               </div>
             </div>
-          `}
+          ` : ''}
           ${offLoading ? `<div class="geo-progress-bar" style="margin-bottom:10px;"><div class="geo-progress-fill"></div></div>` : ''}
           ${offError ? `<div style="padding:10px; font-size:13px; color:var(--ink-muted); text-align:center;">${offError}</div>` : ''}
           ${offResults.length > 0 ? `
@@ -4897,23 +5071,47 @@
           </div>
 
           <div class="cr-builder-box">
-            <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">1. ДОБАВЬ СЫРЫЕ / СУХИЕ ПРОДУКТЫ</div>
-            <input id="cr-ing-search" class="text-input" style="width:100%; margin-bottom:8px;" type="text" placeholder="Поиск: макароны, фарш, сыр, курица, томаты..." value="${escapeHtml(crIngQuery)}" />
+            <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">1. ДОБАВЬ ПРОДУКТЫ (БАЗА, ЧАСТЫЕ, ОНЛАЙН ИЛИ СКАН)</div>
+            <div style="display:flex; gap:6px; margin-bottom:8px;">
+              <div class="search-scan-wrap">
+                <input id="cr-ing-search" class="text-input" type="text" placeholder="Поиск продукта, бренда или штрихкода..." value="${escapeHtml(crIngQuery)}" />
+                <button type="button" id="btn-cr-scan-barcode" class="search-scan-inline-btn ${scannerOpen && scannerTarget === 'recipe' ? 'active' : ''}" title="Сканировать штрихкод упаковки в рецепт" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
+              </div>
+              <button type="button" id="btn-cr-online-search" class="btn-secondary" style="width:auto; min-height:42px; padding:8px 11px; flex-shrink:0; font-weight:800;" title="Искать в онлайн-базе 77 800+" ${crOnlineLoading ? 'disabled' : ''}>${crOnlineLoading ? '…' : '🌐'}</button>
+            </div>
+            ${scannerOpen && scannerTarget === 'recipe' ? `
+              <div class="barcode-scanner-box" id="barcode-scanner-box">
+                <div class="barcode-video-wrap">
+                  <video id="barcode-video" playsinline muted autoplay></video>
+                  <div class="barcode-reticle"><div class="barcode-laser"></div></div>
+                </div>
+                <div class="barcode-scanner-bar">
+                  <div class="barcode-scanner-status" id="barcode-status">Открываем камеру…</div>
+                  <div class="barcode-scanner-actions">
+                    <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">📸 По фото</label>
+                    <input id="barcode-photo-fallback" type="file" accept="image/*" capture="environment" style="display:none;" />
+                    <button type="button" id="btn-barcode-close" class="barcode-bar-btn">✕ Закрыть</button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+            ${crOnlineLoading ? `<div class="geo-progress-bar" style="margin-bottom:8px;"><div class="geo-progress-fill"></div></div>` : ''}
+            ${crOnlineError ? `<div style="font-size:12px; color:#b45309; margin-bottom:6px;">${escapeHtml(crOnlineError)}</div>` : ''}
             <div class="extras-suggest-chips" style="margin-bottom:8px;">
               ${crCats.map(c => `
-                <button type="button" class="suggest-chip" data-cr-cat="${c.id}" style="${crIngCat === c.id && !crQ ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
+                <button type="button" class="suggest-chip" data-cr-cat="${c.id}" style="${crIngCat === c.id && !crQ && crOnlineResults.length === 0 ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
               `).join('')}
             </div>
             <div class="cr-search-list">
               ${crCatalogMatches.map(item => `
-                <button type="button" class="cr-pick-row" data-cr-add="${item.id}">
+                <button type="button" class="cr-pick-row" data-cr-add="${escapeHtml(item.id)}">
                   <div class="cr-pick-info">
-                    <div class="cr-pick-name">${escapeHtml(item.name)}</div>
+                    <div class="cr-pick-name">${item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : ''}${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</div>
                     <div class="cr-pick-macros tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: <strong>${Math.round(item.kcal)} ккал</strong> · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
                   </div>
                   <span class="cr-pick-plus">+</span>
                 </button>
-              `).join('')}
+              `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе — нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`}
             </div>
 
             ${crItems.length > 0 ? `
@@ -5005,33 +5203,55 @@
       if (crSearchEl) {
         crSearchEl.addEventListener('input', e => {
           crIngQuery = e.target.value;
+          crOnlineResults = [];
+          crOnlineError = '';
           renderModalBody();
           const nxt = document.getElementById('cr-ing-search');
           if (nxt) { nxt.focus(); nxt.setSelectionRange(nxt.value.length, nxt.value.length); }
         });
+        crSearchEl.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && crIngQuery.trim().length >= 2) {
+            e.preventDefault();
+            searchRecipeOnline(crIngQuery);
+          }
+        });
       }
+      document.getElementById('btn-cr-online-search')?.addEventListener('click', () => {
+        stopScanner();
+        scannerOpen = false;
+        searchRecipeOnline(document.getElementById('cr-ing-search')?.value || crIngQuery);
+      });
+      document.getElementById('btn-cr-scan-barcode')?.addEventListener('click', () => {
+        haptic('light');
+        if (scannerOpen && scannerTarget === 'recipe') {
+          stopScanner();
+          scannerOpen = false;
+          renderModalBody();
+        } else {
+          scannerTarget = 'recipe';
+          scannerOpen = true;
+          renderModalBody();
+          startScanner();
+        }
+      });
       document.querySelectorAll('[data-cr-cat]').forEach(btn => {
         btn.addEventListener('click', () => {
           crIngCat = btn.dataset.crCat;
           crIngQuery = '';
+          crOnlineResults = [];
+          crOnlineError = '';
           renderModalBody();
         });
       });
       document.querySelectorAll('[data-cr-add]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const item = catalog.find(x => x.id === btn.dataset.crAdd);
+          const item = crCatalogMatches.find(x => x.id === btn.dataset.crAdd)
+            || crOnlineResults.find(x => x.id === btn.dataset.crAdd)
+            || catalog.find(x => x.id === btn.dataset.crAdd);
           if (!item) return;
-          crItems.push({
-            id: item.id,
-            name: item.name,
-            unit: item.unit || 'г',
-            qty: item.defaultQty || (item.unit === 'шт' ? 2 : 100),
-            kcal: item.kcal || 0,
-            p: item.p || 0,
-            f: item.f || 0,
-            c: item.c || 0,
-          });
+          addItemToRecipe(item);
           crIngQuery = '';
+          crOnlineResults = [];
           renderModalBody();
         });
       });
@@ -5198,9 +5418,16 @@
       });
       document.getElementById('btn-off-scan-barcode')?.addEventListener('click', () => {
         haptic('light');
-        scannerOpen = true;
-        renderModalBody();
-        startScanner();
+        if (scannerOpen && scannerTarget === 'off') {
+          stopScanner();
+          scannerOpen = false;
+          renderModalBody();
+        } else {
+          scannerTarget = 'off';
+          scannerOpen = true;
+          renderModalBody();
+          startScanner();
+        }
       });
       document.getElementById('btn-barcode-close')?.addEventListener('click', () => {
         stopScanner();
@@ -5296,10 +5523,19 @@
         });
       }
 
+      document.getElementById('btn-search-jump-scan')?.addEventListener('click', () => {
+        haptic('light');
+        mode = 'off';
+        scannerTarget = 'off';
+        scannerOpen = true;
+        renderModalBody();
+        startScanner();
+      });
+
       document.querySelectorAll('[data-add-extra-id]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.addExtraId;
-          const item = catalog.find(x => x.id === id);
+          const item = filtered.find(x => x.id === id) || catalog.find(x => x.id === id);
           if (!item) return;
           const qtyInp = document.querySelector(`[data-qty-for="${id}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
