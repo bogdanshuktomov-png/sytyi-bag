@@ -923,43 +923,9 @@
         calloutText = 'Хватит с запасом — сможем добавить лосось, креветки, ягоды и заготовки.';
       }
 
-      const isCustomPeriod = periodDays !== 7 && periodDays !== 30;
-      const showWizCustom = isCustomPeriod || !!state.wizardCustomPeriodOpen;
-
       return `
         <div class="section-caption" style="margin-top:0;">ПЕРИОД ЗАКУПКИ</div>
-        <div class="pill-group" style="margin-bottom:${showWizCustom ? '10px' : '18px'};">
-          ${window.RationEngine.PERIOD_OPTIONS.map(opt => `
-            <button type="button" class="pill-btn ${periodDays === opt.days && !state.wizardCustomPeriodOpen ? 'active' : ''}" data-period-days="${opt.days}" style="flex:1; text-align:center;">
-              ${opt.label} (${opt.short})
-            </button>
-          `).join('')}
-          <button type="button" id="btn-wiz-custom-period" class="pill-btn ${showWizCustom ? 'active' : ''}" style="flex:1; text-align:center;">
-            Свой срок${isCustomPeriod ? ` (${periodDays} дн.)` : ''}
-          </button>
-        </div>
-
-        ${showWizCustom ? `
-          <div class="custom-period-box" style="margin-top:0; margin-bottom:16px;">
-            <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:8px;">
-              КОЛИЧЕСТВО ДНЕЙ (ОТ 1 ДО 60)
-            </div>
-            <div class="custom-period-stepper">
-              <button type="button" id="btn-wiz-days-minus" class="qty-btn" aria-label="Меньше дней">−</button>
-              <input id="wiz-days-input" class="custom-period-input tabular" type="number" min="1" max="60" value="${periodDays}" />
-              <span style="font-size:14px; font-weight:700; color:var(--ink-muted);">дн.</span>
-              <button type="button" id="btn-wiz-days-plus" class="qty-btn" aria-label="Больше дней">+</button>
-              <button type="button" id="btn-wiz-days-apply" class="btn-primary" style="width:auto; min-height:40px; padding:8px 14px; font-size:13px; margin-left:auto;">
-                Применить
-              </button>
-            </div>
-            <div class="custom-period-chips">
-              ${[3, 5, 10, 14, 21, 45].map(d => `
-                <button type="button" class="custom-period-chip ${periodDays === d ? 'active' : ''}" data-wiz-days-chip="${d}">${d} дн.</button>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
+        ${renderPeriodRoulette('wiz', periodDays)}
 
         <div class="budget-hero">
           <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em; margin-bottom:6px;">
@@ -1509,53 +1475,18 @@
       });
     });
 
-    const applyWizardPeriodDays = (rawDays, keepCustomOpen = false) => {
+    const applyWizardPeriodDays = (rawDays) => {
       const prevDays = Number(state.profile.periodDays) || 7;
       const nextDays = Math.max(1, Math.min(60, Math.round(Number(rawDays) || 7)));
       const bStep = window.RationEngine.getCountryMeta(state.profile.country || 'ru').budgetStep || 100;
-      state.wizardCustomPeriodOpen = keepCustomOpen;
       if (prevDays !== nextDays) {
         state.profile.weeklyBudget = Math.max(bStep * 4, Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / bStep) * bStep);
         state.profile.periodDays = nextDays;
+        render();
       }
-      render();
     };
 
-    document.querySelectorAll('[data-period-days]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        applyWizardPeriodDays(Number(btn.dataset.periodDays) || 7, false);
-      });
-    });
-
-    document.getElementById('btn-wiz-custom-period')?.addEventListener('click', () => {
-      state.wizardCustomPeriodOpen = !state.wizardCustomPeriodOpen;
-      render();
-    });
-
-    document.getElementById('btn-wiz-days-minus')?.addEventListener('click', () => {
-      const inp = document.getElementById('wiz-days-input');
-      applyWizardPeriodDays((Number(inp?.value) || Number(state.profile.periodDays) || 7) - 1, true);
-    });
-
-    document.getElementById('btn-wiz-days-plus')?.addEventListener('click', () => {
-      const inp = document.getElementById('wiz-days-input');
-      applyWizardPeriodDays((Number(inp?.value) || Number(state.profile.periodDays) || 7) + 1, true);
-    });
-
-    document.getElementById('btn-wiz-days-apply')?.addEventListener('click', () => {
-      const inp = document.getElementById('wiz-days-input');
-      applyWizardPeriodDays(Number(inp?.value) || 7, true);
-    });
-
-    document.getElementById('wiz-days-input')?.addEventListener('keydown', e => {
-      if (e.key === 'Enter') applyWizardPeriodDays(Number(e.target.value) || 7, true);
-    });
-
-    document.querySelectorAll('[data-wiz-days-chip]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        applyWizardPeriodDays(Number(btn.dataset.wizDaysChip) || 7, true);
-      });
-    });
+    bindPeriodRoulette('wiz', state.profile.periodDays, applyWizardPeriodDays);
 
     document.querySelectorAll('[data-set-budget]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2777,52 +2708,134 @@
     `;
   }
 
+  function formatDaysRu(d) {
+    const mod10 = d % 10;
+    const mod100 = d % 100;
+    if (mod10 === 1 && mod100 !== 11) return `${d} день`;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${d} дня`;
+    return `${d} дней`;
+  }
+
+  function renderPeriodRoulette(prefix, currentDays) {
+    const cur = Math.max(1, Math.min(60, Math.round(Number(currentDays) || 7)));
+    const presets = [
+      { days: 3, label: '3 дня' },
+      { days: 7, label: 'Неделя' },
+      { days: 14, label: '14 дней' },
+      { days: 30, label: 'Месяц' },
+    ];
+    const tags = { 7: 'неделя', 14: '2 нед.', 21: '3 нед.', 30: 'месяц', 45: '1,5 мес.', 60: '2 мес.' };
+    let itemsHtml = '';
+    for (let d = 1; d <= 60; d++) {
+      itemsHtml += `<div class="period-wheel-item tabular ${d === cur ? 'is-selected' : ''}" data-wheel-day="${d}">
+        <span>${formatDaysRu(d)}</span>${tags[d] ? `<span class="period-wheel-tag">${tags[d]}</span>` : ''}
+      </div>`;
+    }
+    return `
+      <div class="period-roulette-wrap" id="${prefix}-period-roulette">
+        <div class="period-presets-row">
+          ${presets.map(pr => `
+            <button type="button" class="period-preset-btn ${cur === pr.days ? 'active' : ''}" data-${prefix}-preset="${pr.days}">
+              ${pr.label}
+            </button>
+          `).join('')}
+        </div>
+        <div class="period-wheel-shell">
+          <div class="period-wheel-lens"></div>
+          <div class="period-wheel-fade-top"></div>
+          <div class="period-wheel-track" id="${prefix}-period-track" role="listbox" aria-label="Период расчёта в днях">
+            ${itemsHtml}
+          </div>
+          <div class="period-wheel-fade-bottom"></div>
+        </div>
+        <div class="period-wheel-hint">Крути барабан от 1 до 60 дней или выбери пресет выше</div>
+      </div>
+    `;
+  }
+
+  function bindPeriodRoulette(prefix, currentDays, onCommit) {
+    const track = document.getElementById(`${prefix}-period-track`);
+    if (!track) return;
+    const ITEM_H = 44;
+    const cur = Math.max(1, Math.min(60, Math.round(Number(currentDays) || 7)));
+    let lastShown = cur;
+    let commitTimer = null;
+    let ready = false;
+
+    track.scrollTop = (cur - 1) * ITEM_H;
+    requestAnimationFrame(() => {
+      track.scrollTop = (cur - 1) * ITEM_H;
+      setTimeout(() => { ready = true; }, 60);
+    });
+
+    const items = Array.from(track.querySelectorAll('[data-wheel-day]'));
+    const presets = Array.from(document.querySelectorAll(`[data-${prefix}-preset]`));
+
+    const updateHighlight = (day) => {
+      items.forEach(el => {
+        const d = Number(el.dataset.wheelDay);
+        el.classList.toggle('is-selected', d === day);
+      });
+      presets.forEach(btn => {
+        const d = Number(btn.getAttribute(`data-${prefix}-preset`));
+        btn.classList.toggle('active', d === day);
+      });
+    };
+
+    track.addEventListener('scroll', () => {
+      if (!ready) return;
+      const idx = Math.max(0, Math.min(59, Math.round(track.scrollTop / ITEM_H)));
+      const day = idx + 1;
+      if (day !== lastShown) {
+        lastShown = day;
+        updateHighlight(day);
+        try { tg?.HapticFeedback?.selectionChanged(); } catch (_) {}
+      }
+      clearTimeout(commitTimer);
+      commitTimer = setTimeout(() => {
+        if (lastShown !== cur) onCommit(lastShown);
+      }, 260);
+    }, { passive: true });
+
+    items.forEach(el => {
+      el.addEventListener('click', () => {
+        const day = Number(el.dataset.wheelDay) || 7;
+        clearTimeout(commitTimer);
+        updateHighlight(day);
+        try { tg?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        track.scrollTo({ top: (day - 1) * ITEM_H, behavior: 'smooth' });
+        if (day !== cur) {
+          commitTimer = setTimeout(() => onCommit(day), 180);
+        }
+      });
+    });
+
+    presets.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const day = Number(btn.getAttribute(`data-${prefix}-preset`)) || 7;
+        clearTimeout(commitTimer);
+        updateHighlight(day);
+        try { tg?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        track.scrollTo({ top: (day - 1) * ITEM_H, behavior: 'smooth' });
+        if (day !== cur) {
+          commitTimer = setTimeout(() => onCommit(day), 180);
+        }
+      });
+    });
+  }
+
   function renderSettingsTab(summary, budget) {
     const p = state.profile;
     const days = Number(summary.periodDays) || 7;
-    const isCustom = days !== 7 && days !== 30;
-    const showCustom = isCustom || !!state.customPeriodOpen;
 
     return `
       <div class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
-          Выбери срок — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
+          Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
         </p>
 
-        <div class="pill-group">
-          <button class="pill-btn ${days === 7 && !state.customPeriodOpen ? 'active' : ''}" data-dash-period="7" style="flex:1; text-align:center;">
-            1 неделя (7 дн.)
-          </button>
-          <button class="pill-btn ${days === 30 && !state.customPeriodOpen ? 'active' : ''}" data-dash-period="30" style="flex:1; text-align:center;">
-            Месяц (30 дн.)
-          </button>
-          <button id="btn-custom-period-toggle" class="pill-btn ${showCustom ? 'active' : ''}" style="flex:1; text-align:center;">
-            Свой срок${isCustom ? ` (${days} дн.)` : ''}
-          </button>
-        </div>
-
-        ${showCustom ? `
-          <div class="custom-period-box">
-            <div style="font-size:12.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px;">
-              УКАЖИ СВОЁ КОЛИЧЕСТВО ДНЕЙ (ОТ 1 ДО 60)
-            </div>
-            <div class="custom-period-stepper">
-              <button id="btn-custom-period-minus" class="qty-btn" type="button" aria-label="Меньше дней">−</button>
-              <input id="custom-period-input" class="custom-period-input tabular" type="number" min="1" max="60" value="${days}" />
-              <span style="font-size:14px; font-weight:700; color:var(--ink-muted);">дн.</span>
-              <button id="btn-custom-period-plus" class="qty-btn" type="button" aria-label="Больше дней">+</button>
-              <button id="btn-custom-period-apply" class="btn-primary" type="button" style="width:auto; min-height:40px; padding:8px 16px; font-size:13.5px; margin-left:auto;">
-                Применить
-              </button>
-            </div>
-            <div class="custom-period-chips">
-              ${[3, 5, 10, 14, 21, 45].map(d => `
-                <button class="custom-period-chip ${days === d ? 'active' : ''}" data-custom-days-chip="${d}" type="button">${d} дн.</button>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
+        ${renderPeriodRoulette('dash', days)}
       </div>
 
       <div class="panel">
@@ -2938,10 +2951,9 @@
       render();
     });
 
-    function applyPeriodDays(rawDays, keepCustomOpen = false) {
+    function applyPeriodDays(rawDays) {
       const prevDays = Number(state.profile.periodDays) || 7;
       const nextDays = Math.max(1, Math.min(60, Math.round(Number(rawDays) || 7)));
-      state.customPeriodOpen = keepCustomOpen;
       if (prevDays !== nextDays) {
         const bStep = window.RationEngine.getCountryMeta(state.profile.country || 'ru').budgetStep || 100;
         state.profile.weeklyBudget = Math.max(bStep * 4, Math.round((state.profile.weeklyBudget * (nextDays / prevDays)) / bStep) * bStep);
@@ -2949,50 +2961,10 @@
         render();
         const meta = window.RationEngine.getPeriodMeta(nextDays);
         showToast(`Закупка пересчитана на ${meta.genitive} (${meta.short}).`);
-      } else {
-        render();
       }
     }
 
-    document.querySelectorAll('[data-dash-period]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        applyPeriodDays(Number(btn.dataset.dashPeriod) || 7, false);
-      });
-    });
-
-    document.getElementById('btn-custom-period-toggle')?.addEventListener('click', () => {
-      state.customPeriodOpen = !state.customPeriodOpen;
-      render();
-    });
-
-    document.getElementById('btn-custom-period-minus')?.addEventListener('click', () => {
-      const inp = document.getElementById('custom-period-input');
-      const cur = Math.max(1, Math.min(60, (Number(inp?.value) || Number(state.profile.periodDays) || 7) - 1));
-      applyPeriodDays(cur, true);
-    });
-
-    document.getElementById('btn-custom-period-plus')?.addEventListener('click', () => {
-      const inp = document.getElementById('custom-period-input');
-      const cur = Math.max(1, Math.min(60, (Number(inp?.value) || Number(state.profile.periodDays) || 7) + 1));
-      applyPeriodDays(cur, true);
-    });
-
-    document.getElementById('btn-custom-period-apply')?.addEventListener('click', () => {
-      const inp = document.getElementById('custom-period-input');
-      applyPeriodDays(Number(inp?.value) || 7, true);
-    });
-
-    document.getElementById('custom-period-input')?.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        applyPeriodDays(Number(e.target.value) || 7, true);
-      }
-    });
-
-    document.querySelectorAll('[data-custom-days-chip]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        applyPeriodDays(Number(btn.dataset.customDaysChip) || 7, true);
-      });
-    });
+    bindPeriodRoulette('dash', state.profile.periodDays, applyPeriodDays);
 
     document.getElementById('btn-edit-quiz')?.addEventListener('click', () => {
       state.view = 'wizard'; state.step = 1; render();
