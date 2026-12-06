@@ -1884,6 +1884,16 @@
           ${state.activeTab === 'analytics' ? renderAnalyticsTab(plan, summary) : ''}
           ${state.activeTab === 'settings' ? renderSettingsTab(summary, budget) : ''}
         </div>
+
+        ${!isStoreFocus && state.activeTab !== 'settings' ? `
+          <div class="feedback-cta-bar">
+            <div class="feedback-cta-copy">
+              <div class="feedback-cta-title">💡 Делаем «Сытый Бэг» ещё круче!</div>
+              <div class="feedback-cta-sub">Есть идея, не хватает магазина или нашёлся косяк? Напиши сюда — читаем каждое сообщение.</div>
+            </div>
+            <button type="button" class="btn-secondary feedback-cta-btn" data-open-feedback>Предложить идею →</button>
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -2891,6 +2901,19 @@
         </div>
       </div>
 
+      <div class="panel feedback-settings-panel" style="margin-top:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+          <div style="font-weight:800; font-size:15.5px; color:var(--ink);">💡 Идеи и отзывы</div>
+          <span class="feedback-pill-tag">Читаем лично</span>
+        </div>
+        <div style="font-size:13px; color:var(--ink-muted); line-height:1.42; margin-bottom:12px;">
+          Мы стараемся сделать реально крутое и удобное приложение для еды и покупок. Если у тебя есть идея, не хватает любимого магазина или что-то сработало не так — напиши прямо сюда!
+        </div>
+        <button type="button" class="btn-primary" data-open-feedback style="width:100%; justify-content:center; min-height:44px; font-weight:800;">
+          ✍️ Написать идею или отзыв
+        </button>
+      </div>
+
       <div class="panel donate-stars-panel" style="margin-top:12px; background:linear-gradient(135deg, #FFFBF3 0%, #FFF6E6 100%); border-color:#F2DFC0;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
           <div style="font-weight:800; font-size:15.5px; color:var(--ink);">☕ Поддержать проект</div>
@@ -3128,6 +3151,13 @@
       state.activeTab = 'menu';
       render();
       setTimeout(() => startOnboardingTour(0), 260);
+    });
+
+    document.querySelectorAll('[data-open-feedback]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        haptic('light');
+        openFeedbackModal();
+      });
     });
 
     document.querySelectorAll('[data-donate-stars]').forEach(btn => {
@@ -4042,6 +4072,135 @@
     document.getElementById('recipe-modal').classList.remove('hidden');
     syncTgBackButton();
     setTimeout(() => document.getElementById('weight-log-inp')?.focus(), 80);
+  }
+
+  function openFeedbackModal() {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '💡';
+    document.getElementById('modal-title').textContent = 'Предложить идею';
+    document.getElementById('modal-subtitle').textContent = 'Мы постоянно докручиваем приложение — читаем каждое сообщение!';
+
+    const tgUser = tg?.initDataUnsafe?.user;
+    let defaultContact = '';
+    try {
+      defaultContact = localStorage.getItem('sytyi_bag_fb_contact') || '';
+    } catch (_) {}
+    if (!defaultContact && tgUser) {
+      const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();
+      defaultContact = tgUser.username
+        ? `@${tgUser.username}${fullName ? ` (${fullName})` : ''}`
+        : fullName;
+    }
+
+    let selectedCat = 'idea';
+    const categories = [
+      { id: 'idea', label: '💡 Идея' },
+      { id: 'recipe_store', label: '🏪 Магазин / рецепт' },
+      { id: 'bug', label: '🐛 Косяк' },
+      { id: 'praise', label: '❤️ Отзыв' },
+    ];
+
+    document.getElementById('modal-body').innerHTML = `
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">О чём сообщение?</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;" id="fb-cat-group">
+          ${categories.map(c => `
+            <button type="button" class="custom-period-chip ${c.id === selectedCat ? 'active' : ''}" data-fb-cat="${c.id}">
+              ${c.label}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="stat-field" style="margin-bottom:12px;">
+        <label for="fb-text-inp">Твоя идея, пожелание или замечание</label>
+        <textarea id="fb-text-inp" rows="4" maxlength="1500" placeholder="Например: добавьте магазин «Чижик», возможность делить блюдо на двоих или опишите, что было неудобно…" style="width:100%; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--ink); padding:10px 12px; font:inherit; font-size:14px; line-height:1.45; resize:vertical;"></textarea>
+      </div>
+
+      <div class="stat-field" style="margin-bottom:14px;">
+        <label for="fb-contact-inp">Контакт для обратной связи <span style="font-weight:500; color:var(--ink-muted);">(необязательно)</span></label>
+        <input id="fb-contact-inp" type="text" maxlength="120" value="${escapeHtml(defaultContact)}" placeholder="@твой_ник в Telegram или имя (можно оставить пустым)" />
+      </div>
+
+      <button type="button" id="btn-submit-feedback" class="btn-primary" style="width:100%; justify-content:center; min-height:46px; font-weight:800;">
+        🚀 Отправить автору
+      </button>
+    `;
+
+    document.querySelectorAll('[data-fb-cat]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        selectedCat = chip.dataset.fbCat || 'idea';
+        document.querySelectorAll('[data-fb-cat]').forEach(el => {
+          el.classList.toggle('active', el.dataset.fbCat === selectedCat);
+        });
+      });
+    });
+
+    document.getElementById('btn-submit-feedback')?.addEventListener('click', async () => {
+      const textEl = document.getElementById('fb-text-inp');
+      const contactEl = document.getElementById('fb-contact-inp');
+      const submitBtn = document.getElementById('btn-submit-feedback');
+      const text = (textEl?.value || '').trim();
+      const contact = (contactEl?.value || '').trim();
+
+      if (text.length < 3) {
+        showToast('Напиши хотя бы пару слов 🙂');
+        textEl?.focus();
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Отправляем…';
+      }
+
+      try {
+        try {
+          localStorage.setItem('sytyi_bag_fb_contact', contact);
+        } catch (_) {}
+
+        const resp = await fetch('https://sytyi-bag-perek.bogdanshuktomov.workers.dev/v1/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: selectedCat,
+            text,
+            contact,
+            uid: getAnalyticsUid(),
+            source: isTelegramEnv ? 'tg' : 'web',
+            country: state.profile?.country || 'ru',
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          if (resp.status === 429) {
+            showToast('Слишком много сообщений подряд — подожди минутку 🙏');
+          } else {
+            showToast('Не удалось отправить. Проверь интернет и попробуй ещё раз.');
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '🚀 Отправить автору';
+          }
+          return;
+        }
+
+        try { tg?.HapticFeedback?.notificationOccurred('success'); } catch (_) {}
+        closeRecipeModal();
+        showToast('💚 Спасибо! Твоя идея уже улетела автору.');
+      } catch (_) {
+        showToast('Ошибка сети — попробуй ещё раз чуть позже.');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '🚀 Отправить автору';
+        }
+      }
+    });
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+    syncTgBackButton();
+    setTimeout(() => document.getElementById('fb-text-inp')?.focus(), 100);
   }
 
   function openFavStoresModal() {

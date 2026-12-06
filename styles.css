@@ -5063,10 +5063,84 @@ body.is-tg-app .toast {
 }
 
 @media print {
-  .tab-bar, .footer-actions, .btn-secondary, .btn-primary, .btn-accent, .btn-glass, .day-pills {
+  .tab-bar, .footer-actions, .btn-secondary, .btn-primary, .btn-accent, .btn-glass, .day-pills, .feedback-cta-bar {
     display: none !important;
   }
   body {
     background: #fff;
   }
+}
+
+/* ===== Блок предложений и отзывов (светлая + тёмная тема) ===== */
+.feedback-cta-bar {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #F2FBF6 0%, #EAF6F0 100%);
+  border: 1px solid #CBEAD9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.feedback-cta-copy {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.feedback-cta-title {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.feedback-cta-sub {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.38;
+}
+
+.feedback-cta-btn {
+  flex-shrink: 0;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 8px 14px;
+  min-height: 38px;
+  background: var(--surface);
+  border-color: #A7DFC1;
+  color: var(--brand);
+}
+
+.feedback-settings-panel {
+  background: linear-gradient(135deg, #F4FBF7 0%, #ECF8F2 100%);
+  border-color: #C7E8D6;
+}
+
+.feedback-pill-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #065F46;
+  background: #D1FAE5;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+html.theme-dark .feedback-cta-bar,
+html.theme-dark .feedback-settings-panel {
+  background: linear-gradient(135deg, #1B2922 0%, #17231D 100%);
+  border-color: #2A4336;
+}
+
+html.theme-dark .feedback-cta-btn {
+  background: #213229;
+  border-color: #355846;
+  color: #4ADE80;
+}
+
+html.theme-dark .feedback-pill-tag {
+  background: #1E3A2D;
+  color: #6EE7B7;
 }
