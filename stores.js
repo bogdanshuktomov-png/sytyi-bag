@@ -388,7 +388,7 @@ window.EXTRAS_DB = [
 
 // Справочники для анкеты (чистые эмодзи без битых символов на Windows/iOS/Android)
 window.ALLERGIES_LIST = [
-  { id: 'nuts', label: 'Орехи', icon: '🌰' },
+  { id: 'nuts', label: 'Орехи (все)', icon: '🌰' },
   { id: 'gluten', label: 'Глютен', icon: '🌾' },
   { id: 'lactose', label: 'Лактоза', icon: '🥛' },
   { id: 'peanut', label: 'Арахис', icon: '🥜' },
@@ -399,6 +399,9 @@ window.ALLERGIES_LIST = [
   { id: 'fish', label: 'Рыба', icon: '🐟' },
   { id: 'citrus', label: 'Цитрусовые', icon: '🍊' },
   { id: 'sesame', label: 'Кунжут', icon: '🌾' },
+  { id: 'mustard', label: 'Горчица', icon: '🟡' },
+  { id: 'celery', label: 'Сельдерей', icon: '🥬' },
+  { id: 'seeds', label: 'Семена / чиа', icon: '🌻' },
 ];
 
 window.DISLIKES_LIST = [

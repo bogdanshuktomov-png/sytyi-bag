@@ -2326,7 +2326,7 @@
             ${items.map(item => {
               const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
               const subOpen = state.storeSubOpenId === item.id;
-              const subs = subOpen ? window.RationEngine.getStoreSubOptions(item.id) : [];
+              const subs = subOpen ? window.RationEngine.getStoreSubOptions(item.id, state.profile.allergies) : [];
               const customSubName = state.storeSubNotes?.[item.id];
               return `
                 <div class="store-item-wrap">

@@ -443,6 +443,51 @@ window.RationEngine = (() => {
     return true;
   }
 
+  // Единая карта «ингредиент → аллергены» (гарантирует 100% фильтрацию, даже если в рецепте забыли тег)
+  const INGREDIENT_ALLERGEN_MAP = {
+    cottage_cheese: ['lactose'], cottage_cheese_05: ['lactose'], cottage_cheese_9: ['lactose'],
+    milk: ['lactose'], milk_05: ['lactose'], greek_yogurt: ['lactose'], greek_yogurt_2: ['lactose'],
+    kefir: ['lactose'], sour_cream: ['lactose'], sour_cream_10: ['lactose'],
+    cheese: ['lactose'], cheese_light: ['lactose'], feta: ['lactose'], mozzarella: ['lactose'],
+    butter: ['lactose'], cream: ['lactose'], cream_cheese: ['lactose'], ryazhenka: ['lactose'], parmesan: ['lactose'],
+    oats: ['gluten'], bulgur: ['gluten'], pasta: ['gluten'], flour: ['gluten'],
+    bread: ['gluten'], lavash: ['gluten'], crispbread: ['gluten'], couscous: ['gluten'],
+    pearl_barley: ['gluten'], rye_bread: ['gluten'], tortilla: ['gluten'], plant_milk: ['gluten'],
+    soy_sauce: ['soy', 'gluten'], tofu: ['soy'],
+    eggs: ['eggs'],
+    salmon: ['fish'], tuna_can: ['fish'], mackerel: ['fish'], cod: ['fish'], herring: ['fish'],
+    shrimp: ['seafood'],
+    nuts: ['nuts'],
+    peanut_butter: ['peanut'],
+    sesame: ['sesame'],
+    honey: ['honey'],
+    orange: ['citrus'], lemon: ['citrus'],
+    mustard: ['mustard'],
+    celery: ['celery'],
+    seeds: ['seeds'], chia: ['seeds'],
+  };
+
+  const NUT_TEXT_RX = /кедров|грецк\w*\s+орех|миндал|кешью|фундук|фисташ|пекан|песто|орешк/i;
+
+  function getEffectiveAllergens(r) {
+    const out = new Set(Array.isArray(r?.allergens) ? r.allergens : []);
+    for (const ing of (r?.ingredients || [])) {
+      const mapped = INGREDIENT_ALLERGEN_MAP[ing.id];
+      if (mapped) mapped.forEach(a => out.add(a));
+    }
+    if (!out.has('nuts') && r?.name && NUT_TEXT_RX.test(r.name)) out.add('nuts');
+    return out;
+  }
+
+  function hasAllergenConflict(r, allergies) {
+    if (!Array.isArray(allergies) || allergies.length === 0) return false;
+    const eff = getEffectiveAllergens(r);
+    for (const a of allergies) {
+      if (eff.has(a)) return true;
+    }
+    return false;
+  }
+
   function filterRecipes(mealKey, profile, { ignoreTime = false, ignoreSwipeDislikes = false, allowSoftSwap = false } = {}) {
     const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
     const selectedAppliances = new Set(profile.appliances || ['stove']);
@@ -452,20 +497,23 @@ window.RationEngine = (() => {
       if (r.meal !== mealKey) return false;
       if (!r.diets.includes(profile.diet)) return false;
 
-      for (const a of (profile.allergies || [])) {
-        if (r.allergens.includes(a)) return false;
-      }
+      if (hasAllergenConflict(r, profile.allergies)) return false;
+
       for (const d of (profile.dislikes || [])) {
         if (isBlockedByDislike(r, d, allowSoftSwap)) return false;
       }
 
       if (customStops.length > 0) {
         const haystack = [
-          r.name.toLowerCase(),
-          ...r.ingredients.map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase())
+          (r.name || '').toLowerCase(),
+          ...(r.ingredients || []).map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase()),
+          ...(r.steps || []).map(s => String(s || '').toLowerCase()),
+          String(r.tip || '').toLowerCase(),
         ].join(' ');
+        const effAllergens = getEffectiveAllergens(r);
         for (const stop of customStops) {
           if (haystack.includes(stop)) return false;
+          if (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(stop) && effAllergens.has('nuts')) return false;
         }
       }
 
@@ -489,11 +537,16 @@ window.RationEngine = (() => {
     let matched = 0;
     for (const r of window.RECIPES_DB) {
       if (!r.diets.includes(profile.diet)) continue;
-      if ((profile.allergies || []).some(a => r.allergens.includes(a))) continue;
+      if (hasAllergenConflict(r, profile.allergies)) continue;
       if ((profile.dislikes || []).some(d => isBlockedByDislike(r, d, true))) continue;
       if (customStops.length > 0) {
-        const hay = [r.name.toLowerCase(), ...r.ingredients.map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase())].join(' ');
-        if (customStops.some(st => hay.includes(st))) continue;
+        const hay = [
+          (r.name || '').toLowerCase(),
+          ...(r.ingredients || []).map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase()),
+          ...(r.steps || []).map(s => String(s || '').toLowerCase()),
+        ].join(' ');
+        const effAllergens = getEffectiveAllergens(r);
+        if (customStops.some(st => hay.includes(st) || (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(st) && effAllergens.has('nuts')))) continue;
       }
       matched++;
     }
@@ -509,10 +562,19 @@ window.RationEngine = (() => {
       pool = window.RECIPES_DB.filter(r =>
         r.meal === mealKey &&
         r.diets.includes(profile.diet) &&
-        !(profile.allergies || []).some(a => r.allergens.includes(a))
+        !hasAllergenConflict(r, profile.allergies)
       );
     }
-    if (pool.length === 0) pool = window.RECIPES_DB.filter(r => r.meal === mealKey);
+    if (pool.length === 0) {
+      // Даже при ослаблении диеты НИКОГДА не пропускаем аллергии
+      pool = window.RECIPES_DB.filter(r =>
+        r.meal === mealKey &&
+        !hasAllergenConflict(r, profile.allergies)
+      );
+    }
+    if (pool.length === 0) {
+      pool = window.RECIPES_DB.filter(r => !hasAllergenConflict(r, profile.allergies));
+    }
     return pool;
   }
 
@@ -1121,28 +1183,51 @@ window.RationEngine = (() => {
 
   // ===== 🛍️ ЗАМЕНЫ В МАГАЗИНЕ («Нет на полке → чем заменить») =====
   const STORE_SUB_OVERRIDES = {
-    broccoli: ['Цветная капуста', 'Стручковая фасоль', 'Кабачок'],
-    zucchini: ['Баклажан', 'Брокколи', 'Стручковая фасоль'],
-    avocado: ['Оливковое масло + огурец', 'Хумус', 'Орехи / семечки'],
-    salmon: ['Форель', 'Скумбрия', 'Филе минтая'],
-    shrimp: ['Кальмар', 'Филе минтая', 'Куриное филе'],
-    greek_yogurt: ['Сметана 10–15%', 'Мягкий творог 0–5%', 'Кефир 2.5%'],
-    greens: ['Зелёный лук', 'Листья салата / руккола', 'Шпинат'],
-    berries: ['Замороженные ягоды', 'Яблоко', 'Банан'],
+    broccoli: [{ name: 'Цветная капуста' }, { name: 'Стручковая фасоль' }, { name: 'Кабачок' }],
+    zucchini: [{ name: 'Баклажан' }, { name: 'Брокколи' }, { name: 'Стручковая фасоль' }],
+    avocado: [
+      { name: 'Оливковое масло + огурец' },
+      { name: 'Хумус', allergens: ['sesame'] },
+      { name: 'Орехи / семечки', allergens: ['nuts', 'seeds'] },
+      { name: 'Маслины / оливки' },
+    ],
+    salmon: [
+      { name: 'Форель', allergens: ['fish'] },
+      { name: 'Скумбрия', allergens: ['fish'] },
+      { name: 'Филе минтая', allergens: ['fish'] },
+    ],
+    shrimp: [
+      { name: 'Кальмар', allergens: ['seafood'] },
+      { name: 'Филе минтая', allergens: ['fish'] },
+      { name: 'Куриное филе' },
+    ],
+    greek_yogurt: [
+      { name: 'Сметана 10–15%', allergens: ['lactose'] },
+      { name: 'Мягкий творог 0–5%', allergens: ['lactose'] },
+      { name: 'Кефир 2.5%', allergens: ['lactose'] },
+      { name: 'Кокосовый йогурт (без лактозы)' },
+    ],
+    greens: [{ name: 'Зелёный лук' }, { name: 'Листья салата / руккола' }, { name: 'Шпинат' }],
+    berries: [{ name: 'Замороженные ягоды' }, { name: 'Яблоко' }, { name: 'Банан' }],
   };
 
-  function getStoreSubOptions(ingId) {
+  function getStoreSubOptions(ingId, allergies = []) {
+    const alSet = new Set(Array.isArray(allergies) ? allergies : []);
+    const isIngAllowed = (id) => !(INGREDIENT_ALLERGEN_MAP[id] || []).some(a => alSet.has(a));
     if (STORE_SUB_OVERRIDES[ingId]) {
-      return STORE_SUB_OVERRIDES[ingId].map((name, i) => ({ id: `${ingId}_sub_${i}`, name }));
+      return STORE_SUB_OVERRIDES[ingId]
+        .filter(opt => !(opt.allergens || []).some(a => alSet.has(a)))
+        .slice(0, 3)
+        .map((opt, i) => ({ id: `${ingId}_sub_${i}`, name: opt.name }));
     }
     const swaps = getSwapOptions(ingId, 100);
     if (swaps && swaps.length > 0) {
-      return swaps.slice(0, 3).map(s => ({ id: s.id, name: s.name }));
+      return swaps.filter(s => isIngAllowed(s.id)).slice(0, 3).map(s => ({ id: s.id, name: s.name }));
     }
     const db = window.INGREDIENTS_DB[ingId];
     if (!db) return [];
     return Object.entries(window.INGREDIENTS_DB)
-      .filter(([id, item]) => id !== ingId && item.cat === db.cat)
+      .filter(([id, item]) => id !== ingId && item.cat === db.cat && isIngAllowed(id))
       .slice(0, 3)
       .map(([id, item]) => ({ id, name: item.name }));
   }
@@ -2113,17 +2198,22 @@ window.RationEngine = (() => {
     const primary = targets.members[0];
     const boosters = [];
 
-    const presets = [
-      { title: 'Банан + арахисовая паста + хлебцы', emoji: '🍌', kcal: 345, p: 11, f: 14, c: 46, items: 'Банан 120 г · Арахисовая паста 25 г · Хлебцы 30 г' },
-      { title: 'Творог 5% + мёд + грецкие орехи', emoji: '🥣', kcal: 395, p: 30, f: 21, c: 22, items: 'Творог 5% 150 г · Мёд 20 г · Орехи 25 г' },
-      { title: 'Протеиновый коктейль с бананом и овсянкой', emoji: '💪', kcal: 420, p: 31, f: 8, c: 56, items: 'Молоко 250 мл · Банан 120 г · Овсянка 40 г · Протеин 25 г' },
-      { title: 'Тосты с сыром и авокадо + финики', emoji: '🥑', kcal: 410, p: 14, f: 18, c: 48, items: 'Хлеб 60 г · Сыр 30 г · Авокадо 50 г · Финики 35 г' },
+    const alSet = new Set(profile.allergies || []);
+    const allPresets = [
+      { title: 'Банан + арахисовая паста + хлебцы', emoji: '🍌', kcal: 345, p: 11, f: 14, c: 46, items: 'Банан 120 г · Арахисовая паста 25 г · Хлебцы 30 г', allergens: ['peanut', 'gluten'] },
+      { title: 'Творог 5% + мёд + грецкие орехи', emoji: '🥣', kcal: 395, p: 30, f: 21, c: 22, items: 'Творог 5% 150 г · Мёд 20 г · Орехи 25 г', allergens: ['lactose', 'honey', 'nuts'] },
+      { title: 'Протеиновый коктейль с бананом и овсянкой', emoji: '💪', kcal: 420, p: 31, f: 8, c: 56, items: 'Молоко 250 мл · Банан 120 г · Овсянка 40 г · Протеин 25 г', allergens: ['lactose', 'gluten'] },
+      { title: 'Тосты с сыром и авокадо + финики', emoji: '🥑', kcal: 410, p: 14, f: 18, c: 48, items: 'Хлеб 60 г · Сыр 30 г · Авокадо 50 г · Финики 35 г', allergens: ['gluten', 'lactose'] },
+      { title: 'Гречка с куриной грудкой и авокадо', emoji: '🍗', kcal: 390, p: 32, f: 12, c: 38, items: 'Гречка 60 г (сух.) · Куриная грудка 100 г · Авокадо 40 г', allergens: [] },
+      { title: 'Рис с индейкой и оливковым маслом + банан', emoji: '🍚', kcal: 410, p: 28, f: 10, c: 52, items: 'Рис 60 г (сух.) · Индейка 100 г · Банан 100 г', allergens: [] },
     ];
+    const presets = allPresets.filter(pr => !(pr.allergens || []).some(a => alSet.has(a)));
+    const safePresets = presets.length > 0 ? presets : allPresets.slice(-2);
 
     targets.members.forEach((m, idx) => {
       const gap = m.kcal - primary.kcal;
       if (m.goal === 'gain' || gap >= 550) {
-        const pick = presets[(dayIndex + idx) % presets.length];
+        const pick = safePresets[(dayIndex + idx) % safePresets.length];
         boosters.push({
           memberName: m.name,
           gender: m.gender,
