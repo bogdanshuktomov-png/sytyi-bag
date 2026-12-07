@@ -204,6 +204,20 @@ window.RationEngine = (() => {
     pork: { ingIds: ['pork_loin', 'pork_neck', 'pork_mince'], to: 'turkey_fillet', note: 'свинина → индейка', titleBan: ['свин'] },
   };
 
+  function calcIngMacrosWithCustom(ingObj, qty) {
+    if (!ingObj || !qty || qty <= 0) return { kcal: 0, p: 0, f: 0, c: 0 };
+    if (window.INGREDIENTS_DB[ingObj.id]) {
+      return calcIngMacros(ingObj.id, qty);
+    }
+    const mult = ingObj.customUnit === 'шт' ? qty : (qty / 100);
+    return {
+      kcal: (Number(ingObj.customKcal) || 0) * mult,
+      p: (Number(ingObj.customP) || 0) * mult,
+      f: (Number(ingObj.customF) || 0) * mult,
+      c: (Number(ingObj.customC) || 0) * mult,
+    };
+  }
+
   function resolveRecipe(recipe, recipeEdits = null, profileDislikes = null) {
     if (!recipe) return recipe;
     const edits = (recipeEdits && recipeEdits[recipe.id]) ? recipeEdits[recipe.id] : null;
@@ -223,13 +237,16 @@ window.RationEngine = (() => {
         changed = true;
         const newId = ed.id || orig.id;
         const newQty = ed.qty != null ? Math.max(0, Number(ed.qty)) : orig.qty;
-        const mOrig = calcIngMacros(orig.id, orig.qty);
-        const mNew = calcIngMacros(newId, newQty);
+        const isSameId = newId === orig.id;
+        const mOrig = calcIngMacrosWithCustom(orig, orig.qty);
+        const mNew = isSameId ? calcIngMacrosWithCustom(orig, newQty) : calcIngMacros(newId, newQty);
         dKcal += (mNew.kcal - mOrig.kcal);
         dP += (mNew.p - mOrig.p);
         dF += (mNew.f - mOrig.f);
         dC += (mNew.c - mOrig.c);
-        newIngredients.push({ id: newId, qty: newQty, origId: orig.id, origQty: orig.qty });
+        newIngredients.push(isSameId
+          ? { ...orig, id: newId, qty: newQty, origId: orig.id, origQty: orig.qty }
+          : { id: newId, qty: newQty, origId: orig.id, origQty: orig.qty });
         return;
       }
 
@@ -277,6 +294,7 @@ window.RationEngine = (() => {
       p: Math.max(0, Math.round(recipe.p + dP)),
       f: Math.max(0, Math.round(recipe.f + dF)),
       c: Math.max(0, Math.round(recipe.c + dC)),
+      per100: hasEdits ? null : recipe.per100,
       ingredients: newIngredients,
       isEdited: Boolean(hasEdits),
       autoAdaptedNotes,

@@ -1929,12 +1929,9 @@
       ` : ''}
 
       <div id="menu-swipe-area" class="menu-swipe-area ${swipeDirCls}">
-        <div class="menu-day-header-row" style="gap:6px; flex-wrap:wrap;">
+        <div class="menu-day-header-row">
           <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" id="btn-open-my-recipes" class="btn-secondary" style="min-height:36px; padding:7px 11px; font-size:13px; font-weight:700;">📖 Мои${(state.customRecipes || []).length > 0 ? ` (${state.customRecipes.length})` : ''}</button>
-            <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 13px; font-size:13px;">✨ Хочу блюдо</button>
-          </div>
+          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
           План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}: ${Math.round(daySum.dKcal * relMult)} ккал · Б ${Math.round(daySum.dP * relMult)} / Ж ${Math.round(daySum.dF * relMult)} / У ${Math.round(daySum.dC * relMult)} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
@@ -4695,47 +4692,51 @@
     let aiParseStage = '';
     let aiParseError = '';
     let aiParseResult = null;
-    const editingRec = opts.editRecipeId
+    let editingRec = opts.editRecipeId
       ? (state.customRecipes || []).find(x => x.id === opts.editRecipeId) || null
       : null;
     if (editingRec) {
       document.getElementById('modal-title').textContent = 'Редактировать рецепт';
       document.getElementById('modal-subtitle').textContent = 'Поменяй граммовки, замени бренд/продукт и сохрани в книгу';
     }
+    const extractItemsFromRec = (rec) => {
+      if (!rec) return [];
+      if (Array.isArray(rec.rawItems) && rec.rawItems.length > 0) {
+        return rec.rawItems.map(x => ({ ...x }));
+      }
+      return (rec.ingredients || []).map(ing => {
+        const db = window.INGREDIENTS_DB[ing.id];
+        if (db) {
+          return {
+            id: `ing_${ing.id}`,
+            name: db.name,
+            unit: db.unit || 'г',
+            qty: ing.qty || 100,
+            kcal: db.kcal || 0,
+            p: db.p || 0,
+            f: db.f || 0,
+            c: db.c || 0,
+          };
+        }
+        return {
+          id: ing.id,
+          name: ing.customName || ing.id,
+          unit: ing.customUnit || 'г',
+          qty: ing.qty || 100,
+          kcal: ing.customKcal || 0,
+          p: ing.customP || 0,
+          f: ing.customF || 0,
+          c: ing.customC || 0,
+        };
+      });
+    };
     let crName = editingRec ? (editingRec.name || '') : '';
     let crIngQuery = '';
     let crIngCat = 'all';
-    let crItems = editingRec
-      ? (Array.isArray(editingRec.rawItems) && editingRec.rawItems.length > 0
-          ? editingRec.rawItems.map(x => ({ ...x }))
-          : (editingRec.ingredients || []).map(ing => {
-              const db = window.INGREDIENTS_DB[ing.id];
-              if (db) {
-                return {
-                  id: `ing_${ing.id}`,
-                  name: db.name,
-                  unit: db.unit || 'г',
-                  qty: ing.qty || 100,
-                  kcal: db.kcal || 0,
-                  p: db.p || 0,
-                  f: db.f || 0,
-                  c: db.c || 0,
-                };
-              }
-              return {
-                id: ing.id,
-                name: ing.customName || ing.id,
-                unit: ing.customUnit || 'г',
-                qty: ing.qty || 100,
-                kcal: ing.customKcal || 0,
-                p: ing.customP || 0,
-                f: ing.customF || 0,
-                c: ing.customC || 0,
-              };
-            }))
-      : [];
+    let crItems = editingRec ? extractItemsFromRec(editingRec) : [];
     let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
     let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
+    let recipeSubView = (!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder';
 
     const mapPerekFood = (f, idx = 0) => {
       const p100 = f.per100 || {};
@@ -5297,9 +5298,66 @@
           <button type="button" id="btn-save-custom-food" class="btn-primary">Сохранить и добавить в день</button>
         ` : ''}
 
-        ${mode === 'recipe' ? `
+        ${mode === 'recipe' ? (() => {
+          const savedList = Array.isArray(state.customRecipes) ? state.customRecipes : [];
+          const showSavedList = recipeSubView === 'list' && savedList.length > 0;
+          return `
+            ${savedList.length > 0 ? `
+              <div class="pill-group" style="margin-bottom:12px; gap:6px;">
+                <button type="button" class="pill-btn ${showSavedList ? 'active' : ''}" id="btn-cr-sub-list" style="flex:1; justify-content:center;">
+                  📖 Мои созданные (${savedList.length})
+                </button>
+                <button type="button" class="pill-btn ${!showSavedList ? 'active' : ''}" id="btn-cr-sub-new" style="flex:1; justify-content:center;">
+                  ${editingRec ? '✎ Редактирование' : '➕ Новый рецепт'}
+                </button>
+              </div>
+            ` : ''}
+
+            ${showSavedList ? `
+              <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px; line-height:1.4;">
+                Выбери свой рецепт — укажи <strong>граммы на весах</strong> для Дневника, поставь в План + Корзину или нажми на название, чтобы поменять состав.
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                ${savedList.map(rec => {
+                  const resolvedRec = window.RationEngine.resolveRecipe(rec, state.recipeEdits, null);
+                  const cInfo = window.RationEngine.calcRecipeCookedPer100(resolvedRec, 1);
+                  const defGrams = rec.eatenG || cInfo.portionCookedG || 250;
+                  const ingPreview = (resolvedRec.ingredients || []).map(ing => {
+                    const db = window.INGREDIENTS_DB[ing.id];
+                    const nm = db ? db.name : (ing.customName || ing.id);
+                    const u = db ? db.unit : (ing.customUnit || 'г');
+                    return `${nm} ${Math.round(ing.qty)} ${u}`;
+                  }).join(', ');
+                  return `
+                    <div class="panel" style="margin:0; padding:12px;">
+                      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px;">
+                        <button type="button" data-sr-edit="${escapeHtml(rec.id)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; flex:1; min-width:0;">
+                          <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(rec.name)}</div>
+                          <div class="tabular" style="font-size:12px; font-weight:800; color:var(--brand); margin-top:2px;">
+                            на 100 г готового: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}
+                          </div>
+                          ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.38; margin-top:4px;">${escapeHtml(ingPreview)}</div>` : ''}
+                        </button>
+                        <div style="display:flex; gap:4px; flex-shrink:0;">
+                          <button type="button" class="icon-btn" data-sr-edit="${escapeHtml(rec.id)}" title="Изменить граммовки или продукты" style="width:30px; height:30px; font-size:13px;">✎</button>
+                          <button type="button" class="icon-btn" data-sr-del="${escapeHtml(rec.id)}" title="Удалить рецепт" style="width:30px; height:30px; font-size:13px;">🗑️</button>
+                        </div>
+                      </div>
+                      <div style="display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap;">
+                        <div style="display:inline-flex; align-items:center; gap:4px;" class="tabular">
+                          <input type="number" class="extra-qty-inp" style="width:68px; height:38px;" min="10" max="3000" step="10" value="${defGrams}" data-sr-grams="${escapeHtml(rec.id)}" aria-label="Граммы в дневник" />
+                          <span style="font-size:12.5px; font-weight:700; color:var(--ink-muted);">г</span>
+                        </div>
+                        <button type="button" class="btn-primary" data-sr-to-diary="${escapeHtml(rec.id)}" style="flex:1; min-height:38px; font-size:13px; padding:6px 12px; justify-content:center;">🔥 В дневник</button>
+                        <button type="button" class="btn-secondary" data-sr-to-plan="${escapeHtml(rec.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">📅 В план</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px; line-height:1.4;">
-            Введи <strong>сырые/сухие</strong> продукты, а потом впиши <strong>вес готового блюда</strong> после готовки — пересчитаем точный КБЖУ на 100 г готового и сохраним в «Мои рецепты».
+            Введи <strong>сырые/сухие</strong> продукты, а потом впиши <strong>вес готового блюда</strong> после готовки — пересчитаем точный КБЖУ на 100 г готового и сохраним в «Мои созданные».
           </div>
 
           <div class="stat-field" style="margin-bottom:10px;">
@@ -5429,10 +5487,106 @@
               </div>
               <button type="button" id="btn-save-recipe-to-plan" class="btn-primary" style="min-height:40px; font-size:13.5px;">📅 Сохранить и поставить в план + корзину</button>
             </div>
-            <button type="button" id="btn-save-custom-recipe" class="btn-secondary" style="width:100%; justify-content:center; min-height:40px;">💾 Только в дневник (${crEatenNum} г)</button>
+            <button type="button" id="btn-save-custom-recipe" class="btn-secondary" style="width:100%; justify-content:center; min-height:40px;">💾 Сохранить и записать в дневник (${crEatenNum} г)</button>
           ` : ''}
-        ` : ''}
+            `}
+          `;
+        })() : ''}
       `;
+
+      document.getElementById('btn-cr-sub-list')?.addEventListener('click', () => {
+        stopScanner();
+        scannerOpen = false;
+        recipeSubView = 'list';
+        renderModalBody();
+      });
+      document.getElementById('btn-cr-sub-new')?.addEventListener('click', () => {
+        stopScanner();
+        scannerOpen = false;
+        if (recipeSubView === 'list' && editingRec) {
+          editingRec = null;
+          crName = '';
+          crItems = [];
+          crCookedG = '';
+          crEatenG = 250;
+        }
+        recipeSubView = 'builder';
+        renderModalBody();
+      });
+      document.querySelectorAll('[data-sr-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = (state.customRecipes || []).find(x => x.id === btn.dataset.srEdit);
+          if (!rec) return;
+          editingRec = rec;
+          crName = rec.name || '';
+          crItems = extractItemsFromRec(rec);
+          crCookedG = rec.cookedG ? String(rec.cookedG) : '';
+          crEatenG = rec.eatenG ? Number(rec.eatenG) : 250;
+          recipeSubView = 'builder';
+          renderModalBody();
+        });
+      });
+      document.querySelectorAll('[data-sr-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.srDel;
+          const rec = (state.customRecipes || []).find(x => x.id === rid);
+          state.customRecipes = (state.customRecipes || []).filter(x => x.id !== rid);
+          if (state.recipeEdits) delete state.recipeEdits[rid];
+          saveState();
+          render();
+          if ((state.customRecipes || []).length === 0) recipeSubView = 'builder';
+          renderModalBody();
+          if (rec) showToast(`Рецепт «${rec.name}» удалён.`);
+        });
+      });
+      document.querySelectorAll('[data-sr-to-diary]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.srToDiary;
+          const rec = (state.customRecipes || []).find(x => x.id === rid);
+          if (!rec) return;
+          const resolvedRec = window.RationEngine.resolveRecipe(rec, state.recipeEdits, null);
+          const cInfo = window.RationEngine.calcRecipeCookedPer100(resolvedRec, 1);
+          const gInp = document.querySelector(`[data-sr-grams="${CSS.escape ? CSS.escape(rid) : rid}"]`);
+          const eaten = Math.max(10, Math.round(Number(gInp?.value) || rec.eatenG || 250));
+          closeRecipeModal();
+          addExtraToDay(dayIdx, {
+            id: rec.id,
+            name: rec.name,
+            emoji: '🍳',
+            unit: 'г',
+            defaultQty: eaten,
+            kcal: cInfo.per100.kcal,
+            p: cInfo.per100.p,
+            f: cInfo.per100.f,
+            c: cInfo.per100.c,
+          }, eaten);
+        });
+      });
+      document.querySelectorAll('[data-sr-to-plan]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.srToPlan;
+          const rec = (state.customRecipes || []).find(x => x.id === rid);
+          if (!rec || !state.plan?.days?.[crPlanDay]) return;
+          const targetMeal = rec.meal && state.plan.days[crPlanDay].meals[rec.meal] ? rec.meal : crPlanMeal;
+          const prevEntry = state.plan.days[crPlanDay].meals[targetMeal] || {
+            portionFactor: window.RationEngine.getPortionFactor(targetMeal, state.profile),
+            calScale: state.plan.calScale || 1,
+          };
+          state.plan.days[crPlanDay].meals[targetMeal] = {
+            ...prevEntry,
+            recipeId: rec.id,
+            isBatchRepeat: false,
+            isBatchCookDay: false,
+            isSoupPotCookDay: false,
+            isSoupPotRepeat: false,
+          };
+          state.activeDay = crPlanDay;
+          state.activeTab = 'menu';
+          closeRecipeModal();
+          render();
+          showToast(`📅 «${rec.name}» поставлен в план (${state.plan.days[crPlanDay].dayShort}) и Корзину!`);
+        });
+      });
 
       document.getElementById('ex-tab-search')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'search'; renderModalBody(); });
       document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
@@ -5611,11 +5765,14 @@
         const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
         const eaten = Math.max(10, Number(document.getElementById('cr-eaten-g')?.value || crEatenG) || 250);
         const updatedRec = buildCustomRecipeRecord(title, finalCalc, eaten);
+        if (state.recipeEdits) delete state.recipeEdits[updatedRec.id];
         upsertCustomRecipe(updatedRec);
+        editingRec = null;
+        recipeSubView = 'list';
         saveState();
         render();
-        openMyRecipesBookModal();
-        showToast(`✅ Рецепт «${title}» обновлён в книге (и в плане/корзине)!`);
+        renderModalBody();
+        showToast(`✅ Рецепт «${title}» обновлён (и в плане/корзине)!`);
       });
 
       document.getElementById('btn-save-recipe-to-plan')?.addEventListener('click', () => {
