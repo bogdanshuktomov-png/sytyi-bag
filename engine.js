@@ -1417,8 +1417,8 @@ window.RationEngine = (() => {
         const recipe = resolveRecipe(rawRecipe, recipeEdits, profile.dislikes);
 
         const scale = entry.calScale || 1;
-        const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
-        const pFactor = (entry.portionFactor || 1) + extraGuests;
+        const extraGuests = Number(entry.extraGuests) || 0;
+        const pFactor = Math.max(1, (entry.portionFactor || 1) + extraGuests);
         const totalMult = scale * pFactor;
 
         dKcal += Math.round(recipe.kcal * scale);
@@ -1433,6 +1433,7 @@ window.RationEngine = (() => {
           if (!ing.qty || ing.qty <= 0) continue;
           const db = window.INGREDIENTS_DB[ing.id];
           if (!db && !ing.customName) continue;
+          const estDb = db || estimateCustomIngBaseDb(ing.customName);
           if (!ingredientsMap[ing.id]) {
             ingredientsMap[ing.id] = {
               id: ing.id,
@@ -1442,15 +1443,17 @@ window.RationEngine = (() => {
               qty: 0,
               basePriceRegular: 0,
               isCustomIng: !db,
+              estDbId: (!db && estDb) ? estDb._id : null,
             };
           }
           const addQty = ing.qty * totalMult;
           ingredientsMap[ing.id].qty += addQty;
-          if (db) {
-            if (db.pricePerUnit != null) {
-              ingredientsMap[ing.id].basePriceRegular += addQty * db.pricePerUnit;
+          const priceSrc = db || estDb;
+          if (priceSrc) {
+            if (priceSrc.pricePerUnit != null) {
+              ingredientsMap[ing.id].basePriceRegular += addQty * priceSrc.pricePerUnit;
             } else {
-              ingredientsMap[ing.id].basePriceRegular += (addQty / 100) * db.pricePer100;
+              ingredientsMap[ing.id].basePriceRegular += (addQty / 100) * priceSrc.pricePer100;
             }
           }
         }
@@ -1509,17 +1512,18 @@ window.RationEngine = (() => {
         }
       }
 
+      const priceDb = db || (item.estDbId ? window.INGREDIENTS_DB[item.estDbId] : null);
       const cid = store.country || 'ru';
-      const cFactor = getIngredientCountryFactor(item.id, cid);
-      if (usedFromCarry > 0 && db) {
-        const carryBase = (db.pricePerUnit != null
-          ? usedFromCarry * db.pricePerUnit
-          : (usedFromCarry / 100) * db.pricePer100) * cFactor;
+      const cFactor = getIngredientCountryFactor(db ? item.id : (item.estDbId || item.id), cid);
+      if (usedFromCarry > 0 && priceDb) {
+        const carryBase = (priceDb.pricePerUnit != null
+          ? usedFromCarry * priceDb.pricePerUnit
+          : (usedFromCarry / 100) * priceDb.pricePer100) * cFactor;
         carryoverSavings = roundMoneyVal(carryoverSavings + carryBase * storeFactor, cid);
       }
 
-      const unitBaseCost = (boughtQty > 0 && db)
-        ? (db.pricePerUnit != null ? boughtQty * db.pricePerUnit : (boughtQty / 100) * db.pricePer100) * cFactor
+      const unitBaseCost = (boughtQty > 0 && priceDb)
+        ? (priceDb.pricePerUnit != null ? boughtQty * priceDb.pricePerUnit : (boughtQty / 100) * priceDb.pricePer100) * cFactor
         : 0;
       baseCheckoutSum += unitBaseCost;
 
@@ -1527,7 +1531,7 @@ window.RationEngine = (() => {
       const customUnitPrice = (userCountryPrices && userCountryPrices[item.id] != null && Number(userCountryPrices[item.id]) > 0)
         ? Number(userCountryPrices[item.id])
         : null;
-      const isPerUnit = db ? (db.pricePerUnit != null) : (item.unit === 'шт');
+      const isPerUnit = priceDb ? (priceDb.pricePerUnit != null) : (item.unit === 'шт');
 
       const regularCheckoutPrice = customUnitPrice != null
         ? roundMoneyVal(boughtQty > 0 ? (isPerUnit ? boughtQty * customUnitPrice : (boughtQty / 100) * customUnitPrice) : 0, cid)
@@ -2067,11 +2071,20 @@ window.RationEngine = (() => {
 
       const log = logs[mKey];
       if (log && log.eaten) {
-        const mult = Number(log.mult) || 1;
-        eatenKcal += Math.round(mK * mult);
-        eatenP += Math.round(mP * mult);
-        eatenF += Math.round(mF * mult);
-        eatenC += Math.round(mC * mult);
+        const grams = Number(log.grams) || 0;
+        if (grams > 0) {
+          const cInfo = calcRecipeCookedPer100(r, scale);
+          eatenKcal += Math.round(cInfo.per100.kcal * grams / 100);
+          eatenP += Math.round(cInfo.per100.p * grams / 100);
+          eatenF += Math.round(cInfo.per100.f * grams / 100);
+          eatenC += Math.round(cInfo.per100.c * grams / 100);
+        } else {
+          const mult = Number(log.mult) || 1;
+          eatenKcal += Math.round(mK * mult);
+          eatenP += Math.round(mP * mult);
+          eatenF += Math.round(mF * mult);
+          eatenC += Math.round(mC * mult);
+        }
         mealsEaten++;
       }
     });
@@ -2542,6 +2555,98 @@ window.RationEngine = (() => {
     };
   }
 
+  const CUSTOM_PRICE_MATCHERS = [
+    [/куриц|курин|филе кур|chicken/i, 'chicken_breast'],
+    [/индейк|turkey/i, 'turkey_fillet'],
+    [/говяд|фарш|beef|свинин|pork|сосиск/i, 'beef'],
+    [/лосос|сёмг|семг|форел|salmon/i, 'salmon'],
+    [/кревет|shrimp/i, 'shrimp'],
+    [/тунец|тунц|tuna/i, 'tuna_can'],
+    [/творог|cottage/i, 'cottage_cheese'],
+    [/моцарел|mozzarella/i, 'mozzarella'],
+    [/сыр|sir|cheese|фета|брынз|пармезан/i, 'cheese'],
+    [/яйц|egg/i, 'eggs'],
+    [/йогурт|yogurt/i, 'greek_yogurt'],
+    [/кефир|kefir/i, 'kefir'],
+    [/сметан|sour/i, 'sour_cream'],
+    [/молок|milk/i, 'milk'],
+    [/макарон|паста|спагет|лапш|tagliatelle|pasta/i, 'pasta'],
+    [/рис|rice/i, 'rice'],
+    [/гречк|buckwheat/i, 'buckwheat'],
+    [/овсян|oat/i, 'oats'],
+    [/киноа|quinoa/i, 'quinoa'],
+    [/хлеб|батон|тост|лаваш|тортиль|bread/i, 'bread'],
+    [/авокадо|avocado/i, 'avocado'],
+    [/банан|banana/i, 'banana'],
+    [/яблок|apple/i, 'apple'],
+    [/томат|помидор|соус|soße|tomato/i, 'tomatoes'],
+    [/огур|cucumber/i, 'cucumber'],
+    [/картоф|potato/i, 'potato'],
+    [/орех|миндал|кешью|фундук|nut/i, 'nuts'],
+    [/арахис|peanut/i, 'peanut_butter'],
+    [/масл|oil|butter/i, 'olive_oil'],
+  ];
+
+  function estimateCustomIngBaseDb(customName) {
+    const nm = String(customName || '');
+    if (!nm) return null;
+    for (const [rx, id] of CUSTOM_PRICE_MATCHERS) {
+      if (rx.test(nm) && window.INGREDIENTS_DB[id]) {
+        return { ...window.INGREDIENTS_DB[id], _id: id };
+      }
+    }
+    return null;
+  }
+
+  function calcRecipeCookedPer100(recipe, scale = 1) {
+    if (!recipe) {
+      return { per100: { kcal: 0, p: 0, f: 0, c: 0 }, portionCookedG: 200, baseCookedG: 200 };
+    }
+    if (recipe.per100 && Number(recipe.per100.kcal) > 0) {
+      const baseG = Math.max(50, Math.round(Number(recipe.eatenG) || 250));
+      const portionCookedG = Math.max(40, Math.round((baseG * scale) / 5) * 5);
+      return {
+        per100: {
+          kcal: Math.round(Number(recipe.per100.kcal) || 0),
+          p: Number((Number(recipe.per100.p) || 0).toFixed(1)),
+          f: Number((Number(recipe.per100.f) || 0).toFixed(1)),
+          c: Number((Number(recipe.per100.c) || 0).toFixed(1)),
+        },
+        portionCookedG,
+        baseCookedG: baseG,
+      };
+    }
+
+    let cookedG = 0;
+    for (const ing of (recipe.ingredients || [])) {
+      const qty = Math.max(0, Number(ing.qty) || 0);
+      if (qty <= 0) continue;
+      const db = window.INGREDIENTS_DB[ing.id];
+      const unit = db ? db.unit : (ing.customUnit || 'г');
+      const name = db ? db.name : (ing.customName || '');
+      const rawG = unit === 'шт' ? qty * 55 : qty;
+      const yld = getIngredientYield({ id: ing.id, name, unit });
+      cookedG += rawG * yld;
+    }
+    // Для супов и каш на воде добавляем воду/бульон к готовому весу
+    const rName = String(recipe.name || '').toLowerCase();
+    if (/суп|борщ|щи|уха|солянк|рассольник|бульон|окрошк|свекольник/.test(rName)) {
+      cookedG += 180;
+    }
+    const baseCookedG = Math.max(80, Math.round(cookedG / 5) * 5);
+    const portionCookedG = Math.max(40, Math.round((baseCookedG * scale) / 5) * 5);
+    const k100 = Math.round(((Number(recipe.kcal) || 0) * 100) / baseCookedG);
+    const p100 = Number((((Number(recipe.p) || 0) * 100) / baseCookedG).toFixed(1));
+    const f100 = Number((((Number(recipe.f) || 0) * 100) / baseCookedG).toFixed(1));
+    const c100 = Number((((Number(recipe.c) || 0) * 100) / baseCookedG).toFixed(1));
+
+    return {
+      per100: { kcal: k100, p: p100, f: f100, c: c100 },
+      portionCookedG,
+      baseCookedG,
+    };
+  }
+
   function formatRub(val) {
     return formatMoney(val, activeCountry);
   }
@@ -2563,6 +2668,7 @@ window.RationEngine = (() => {
     findRecipe,
     calcIngMacros,
     calcCustomRecipeMacros,
+    calcRecipeCookedPer100,
     resolveRecipe,
     getSwapOptions,
     getStorePromos,

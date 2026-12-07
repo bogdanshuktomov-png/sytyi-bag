@@ -1957,12 +1957,13 @@
           if (!rawR) return '';
           const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
           const scale = (entry.calScale || 1) * relMult;
-          const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
-          const effPortion = (entry.portionFactor || 1) + extraGuests;
+          const extraGuests = Number(entry.extraGuests) || 0;
+          const effPortion = Math.max(1, (entry.portionFactor || 1) + extraGuests);
           const kcal = Math.round(r.kcal * scale);
           const p = Math.round(r.p * scale);
           const f = Math.round(r.f * scale);
           const c = Math.round(r.c * scale);
+          const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
           const mealCost = Math.round(window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos) * effPortion * (entry.calScale || 1));
           const portionLabel = extraGuests > 0
             ? `👥 +${extraGuests} гост.`
@@ -2004,8 +2005,10 @@
                     </div>
                   </div>
                   <div class="meal-meta-row tabular">
-                    <span>${kcal} ккал</span>
-                    <span>Б ${p} / Ж ${f} / У ${c}</span>
+                    <span><strong>на 100 г:</strong> ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}</span>
+                  </div>
+                  <div class="meal-meta-sub tabular">
+                    <span>Твоя порция ~${cInfo.portionCookedG} г: ${kcal} ккал · Б ${p}/${f}/${c}</span>
                     <span>${portionLabel}</span>
                   </div>
                   ${sharedHint ? `
@@ -2182,29 +2185,48 @@
             if (!rawR) return '';
             const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
             const scale = (entry.calScale || 1) * relMult;
+            const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
             const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
             const mult = log.eaten ? (Number(log.mult) || 1) : 1;
-            const kcal = Math.round(r.kcal * scale * mult);
-            const p = Math.round(r.p * scale * mult);
-            const f = Math.round(r.f * scale * mult);
-            const c = Math.round(r.c * scale * mult);
+            const eatenGrams = log.eaten
+              ? (Number(log.grams) > 0 ? Math.round(Number(log.grams)) : Math.max(10, Math.round((cInfo.portionCookedG * mult) / 5) * 5))
+              : cInfo.portionCookedG;
+            const kcal = (log.eaten && Number(log.grams) > 0)
+              ? Math.round(cInfo.per100.kcal * eatenGrams / 100)
+              : Math.round(r.kcal * scale * mult);
+            const p = (log.eaten && Number(log.grams) > 0)
+              ? Math.round(cInfo.per100.p * eatenGrams / 100)
+              : Math.round(r.p * scale * mult);
+            const f = (log.eaten && Number(log.grams) > 0)
+              ? Math.round(cInfo.per100.f * eatenGrams / 100)
+              : Math.round(r.f * scale * mult);
+            const c = (log.eaten && Number(log.grams) > 0)
+              ? Math.round(cInfo.per100.c * eatenGrams / 100)
+              : Math.round(r.c * scale * mult);
 
             return `
               <div class="diary-meal-row ${log.eaten ? 'is-eaten' : ''}">
                 <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
                   <div class="diary-meal-type">${window.RationEngine.MEAL_LABELS[mealKey]}</div>
                   <div class="diary-meal-name">${r.name}</div>
-                  <div class="diary-meal-macros tabular">${kcal} ккал · Б ${p} / Ж ${f} / У ${c}</div>
+                  <div class="diary-per100-line tabular">на 100 г готового: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}</div>
+                  <div class="diary-meal-macros tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `Твоя порция ~${cInfo.portionCookedG} г`}: <strong>${kcal} ккал</strong> · Б ${p} / Ж ${f} / У ${c}</div>
                 </div>
                 <div class="diary-meal-controls">
-                  <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}">
+                  <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
                     ${log.eaten ? '✓ Съел' : '○ Съел'}
                   </button>
                   ${log.eaten ? `
+                    <div class="diary-grams-input-wrap tabular">
+                      <input type="number" class="diary-grams-inp" min="10" max="2000" step="10" value="${eatenGrams}" data-eaten-grams="${mealKey}" data-day-idx="${day.dayIndex}" aria-label="Граммы готового блюда" />
+                      <span>г</span>
+                    </div>
                     <div class="portion-mult-pills tabular">
-                      ${[0.5, 1, 1.5].map(m => `
-                        <button type="button" class="mult-pill ${(Number(log.mult) || 1) === m ? 'active' : ''}" data-eaten-mult="${m}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m}×</button>
-                      `).join('')}
+                      ${[0.5, 1, 1.5].map(m => {
+                        const targetG = Math.max(10, Math.round((cInfo.portionCookedG * m) / 5) * 5);
+                        const isAct = Math.abs(eatenGrams - targetG) <= 5;
+                        return `<button type="button" class="mult-pill ${isAct ? 'active' : ''}" data-eaten-mult="${m}" data-target-grams="${targetG}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m === 0.5 ? '½' : `${m}×`}</button>`;
+                      }).join('')}
                     </div>
                   ` : ''}
                 </div>
@@ -2562,8 +2584,9 @@
               <div class="shop-item-right tabular">
                 <button type="button" class="shop-price" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену из чека" style="background:none; border:none; padding:0; cursor:pointer; font:inherit; color:inherit; display:inline-flex; align-items:center; gap:4px;">
                   ${item.discountPct > 0 ? `<span class="old-price">${window.RationEngine.formatRub(item.oldPrice)}</span>` : ''}
-                  <span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span>
-                  <span style="font-size:11px; opacity:0.55;">${item.hasCustomPrice ? '✓' : '✎'}</span>
+                  ${(item.price === 0 && !item.owned && item.boughtQty > 0)
+                    ? `<span style="color:var(--brand); font-weight:800; font-size:12.5px;">+ цена</span><span style="font-size:11px; opacity:0.75;">✎</span>`
+                    : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="font-size:11px; opacity:0.55;">${item.hasCustomPrice ? '✓' : '✎'}</span>`}
                 </button>
                 <div class="shop-qty">${buyLabel}</div>
               </div>
@@ -3423,12 +3446,32 @@
         haptic('medium');
         const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
         const mKey = btn.dataset.toggleEaten;
+        const defG = Number(btn.dataset.defaultGrams) || 0;
         if (!state.dayLogs) state.dayLogs = {};
         if (!state.dayLogs[dKey]) state.dayLogs[dKey] = {};
         const prev = state.dayLogs[dKey][mKey] || { eaten: false, mult: 1 };
-        state.dayLogs[dKey][mKey] = { ...prev, eaten: !prev.eaten };
+        const nextEaten = !prev.eaten;
+        state.dayLogs[dKey][mKey] = {
+          ...prev,
+          eaten: nextEaten,
+          grams: nextEaten ? (Number(prev.grams) > 0 ? Number(prev.grams) : (defG || undefined)) : prev.grams,
+        };
         render();
       });
+    });
+
+    document.querySelectorAll('[data-eaten-grams]').forEach(inp => {
+      const commitGrams = () => {
+        const dKey = getDiaryKey(Number(inp.dataset.dayIdx));
+        const mKey = inp.dataset.eatenGrams;
+        const g = Math.max(10, Math.min(2000, Math.round(Number(inp.value) || 100)));
+        if (!state.dayLogs) state.dayLogs = {};
+        if (!state.dayLogs[dKey]) state.dayLogs[dKey] = {};
+        state.dayLogs[dKey][mKey] = { eaten: true, grams: g, mult: 1 };
+        render();
+      };
+      inp.addEventListener('change', commitGrams);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitGrams(); } });
     });
 
     document.querySelectorAll('[data-eaten-mult]').forEach(btn => {
@@ -3436,9 +3479,10 @@
         const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
         const mKey = btn.dataset.mealKey;
         const mult = Number(btn.dataset.eatenMult) || 1;
+        const targetG = Number(btn.dataset.targetGrams) || 0;
         if (!state.dayLogs) state.dayLogs = {};
         if (!state.dayLogs[dKey]) state.dayLogs[dKey] = {};
-        state.dayLogs[dKey][mKey] = { eaten: true, mult };
+        state.dayLogs[dKey][mKey] = targetG > 0 ? { eaten: true, grams: targetG, mult } : { eaten: true, mult };
         render();
       });
     });
@@ -5756,8 +5800,8 @@
 
     const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
     const mCtx = getActiveMemberContext(state.plan);
-    const extraGuests = Math.max(0, Number(entry.extraGuests) || 0);
-    const effPortion = (entry.portionFactor || 1) + extraGuests;
+    const extraGuests = Number(entry.extraGuests) || 0;
+    const effPortion = Math.max(1, (entry.portionFactor || 1) + extraGuests);
     const totalMult = effPortion * (entry.calScale || 1);
     const scale = (entry.calScale || 1) * mCtx.relMult;
     const soupShelf = window.RationEngine.getSoupShelfLife(r);
@@ -5927,7 +5971,23 @@
       </div>
     ` : '';
 
+    const cookedInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
+    const basePortion = Number(entry.portionFactor) || 1;
+    const displayPortions = Math.max(1, Number((basePortion + (Number(entry.extraGuests) || 0)).toFixed(1)));
+
     document.getElementById('modal-body').innerHTML = `
+      <div class="recipe-per100-banner tabular">
+        <div class="recipe-per100-title">⚖️ Базовая мерка · на 100 г готового</div>
+        <div class="recipe-per100-vals">
+          <strong>${cookedInfo.per100.kcal} ккал</strong>
+          <span>Б ${cookedInfo.per100.p} г</span>
+          <span>Ж ${cookedInfo.per100.f} г</span>
+          <span>У ${cookedInfo.per100.c} г</span>
+        </div>
+      </div>
+      <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em; margin:8px 0 5px;">
+        ТВОЯ ЛИЧНАЯ ПОРЦИЯ (~${cookedInfo.portionCookedG} г готового)
+      </div>
       <div class="recipe-macro-bar tabular">
         <div class="recipe-macro-cell"><span>Ккал</span><strong>${totalKcal}</strong></div>
         <div class="recipe-macro-cell"><span>Белки</span><strong style="color:var(--brand);">${totalP} г</strong></div>
@@ -5938,18 +5998,18 @@
       <div class="meal-plan-controls">
         <button type="button" id="btn-modal-skip-meal" class="btn-secondary" style="padding:7px 11px; font-size:12.5px;">🥂 Не готовлю</button>
         <div class="guest-stepper tabular">
-          <span style="font-size:12.5px; font-weight:700; color:var(--ink-muted);">👥 Гости:</span>
-          <button type="button" id="btn-modal-guest-minus" class="ing-step-btn" aria-label="Меньше гостей">−</button>
-          <strong style="min-width:24px; text-align:center; font-size:13.5px;">+${extraGuests}</strong>
-          <button type="button" id="btn-modal-guest-plus" class="ing-step-btn" aria-label="Больше гостей">+</button>
+          <span style="font-size:12.5px; font-weight:700; color:var(--ink-muted);">🍲 Порций:</span>
+          <button type="button" id="btn-modal-guest-minus" class="ing-step-btn" aria-label="Меньше порций">−</button>
+          <strong style="min-width:26px; text-align:center; font-size:13.5px;">${displayPortions}</strong>
+          <button type="button" id="btn-modal-guest-plus" class="ing-step-btn" aria-label="Больше порций">+</button>
         </div>
       </div>
       ${soupPotBannerHtml}
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
         <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em;">
           ${potDays > 1
-            ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ×${effPortion * potDays})`
-            : `ИНГРЕДИЕНТЫ (${effPortion > 1 ? `на компанию, ×${effPortion}` : 'на 1 порцию'})`}
+            ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ×${Number((displayPortions * potDays).toFixed(1))})`
+            : `ИНГРЕДИЕНТЫ (${displayPortions > 1 ? `на кастрюлю · ${displayPortions} порц.` : 'на 1 порцию'})`}
         </div>
         ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px;">↺ Сбросить замены</button>` : ''}
       </div>
@@ -5991,7 +6051,8 @@
     });
 
     document.getElementById('btn-modal-guest-minus')?.addEventListener('click', () => {
-      entry.extraGuests = Math.max(0, (Number(entry.extraGuests) || 0) - 1);
+      const minExtra = -(Math.max(1, Number(entry.portionFactor) || 1) - 1);
+      entry.extraGuests = Math.max(minExtra, (Number(entry.extraGuests) || 0) - 1);
       render();
       openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
     });

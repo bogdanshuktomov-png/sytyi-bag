@@ -5484,3 +5484,81 @@ html.theme-dark .recipe-chef-tip {
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.28);
 }
+
+/* ===== КБЖУ на 100 г готового и ввод граммов в Дневнике ===== */
+.meal-meta-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.recipe-per100-banner {
+  background: rgba(22, 138, 86, 0.08);
+  border: 1px solid rgba(22, 138, 86, 0.22);
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+}
+
+.recipe-per100-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brand);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.recipe-per100-vals {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.diary-per100-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--brand);
+  margin-top: 1px;
+}
+
+.diary-grams-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.diary-grams-inp {
+  width: 62px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  padding: 2px 4px;
+}
+
+.diary-grams-inp:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+html.theme-dark .recipe-per100-banner {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.28);
+}
