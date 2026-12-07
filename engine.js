@@ -1432,23 +1432,26 @@ window.RationEngine = (() => {
         for (const ing of recipe.ingredients) {
           if (!ing.qty || ing.qty <= 0) continue;
           const db = window.INGREDIENTS_DB[ing.id];
-          if (!db) continue;
+          if (!db && !ing.customName) continue;
           if (!ingredientsMap[ing.id]) {
             ingredientsMap[ing.id] = {
               id: ing.id,
-              name: db.name,
-              cat: db.cat,
-              unit: db.unit,
+              name: db ? db.name : ing.customName,
+              cat: db ? db.cat : (ing.customCat || 'Из моих рецептов'),
+              unit: db ? db.unit : (ing.customUnit || 'г'),
               qty: 0,
               basePriceRegular: 0,
+              isCustomIng: !db,
             };
           }
           const addQty = ing.qty * totalMult;
           ingredientsMap[ing.id].qty += addQty;
-          if (db.pricePerUnit != null) {
-            ingredientsMap[ing.id].basePriceRegular += addQty * db.pricePerUnit;
-          } else {
-            ingredientsMap[ing.id].basePriceRegular += (addQty / 100) * db.pricePer100;
+          if (db) {
+            if (db.pricePerUnit != null) {
+              ingredientsMap[ing.id].basePriceRegular += addQty * db.pricePerUnit;
+            } else {
+              ingredientsMap[ing.id].basePriceRegular += (addQty / 100) * db.pricePer100;
+            }
           }
         }
       });
@@ -1515,7 +1518,7 @@ window.RationEngine = (() => {
         carryoverSavings = roundMoneyVal(carryoverSavings + carryBase * storeFactor, cid);
       }
 
-      const unitBaseCost = boughtQty > 0
+      const unitBaseCost = (boughtQty > 0 && db)
         ? (db.pricePerUnit != null ? boughtQty * db.pricePerUnit : (boughtQty / 100) * db.pricePer100) * cFactor
         : 0;
       baseCheckoutSum += unitBaseCost;
@@ -1524,12 +1527,13 @@ window.RationEngine = (() => {
       const customUnitPrice = (userCountryPrices && userCountryPrices[item.id] != null && Number(userCountryPrices[item.id]) > 0)
         ? Number(userCountryPrices[item.id])
         : null;
+      const isPerUnit = db ? (db.pricePerUnit != null) : (item.unit === 'шт');
 
       const regularCheckoutPrice = customUnitPrice != null
-        ? roundMoneyVal(boughtQty > 0 ? (db.pricePerUnit != null ? boughtQty * customUnitPrice : (boughtQty / 100) * customUnitPrice) : 0, cid)
+        ? roundMoneyVal(boughtQty > 0 ? (isPerUnit ? boughtQty * customUnitPrice : (boughtQty / 100) * customUnitPrice) : 0, cid)
         : roundMoneyVal(unitBaseCost * storeFactor, cid);
       const regularEatenPrice = customUnitPrice != null
-        ? roundMoneyVal((db.pricePerUnit != null ? neededQty * customUnitPrice : (neededQty / 100) * customUnitPrice), cid)
+        ? roundMoneyVal((isPerUnit ? neededQty * customUnitPrice : (neededQty / 100) * customUnitPrice), cid)
         : roundMoneyVal(item.basePriceRegular * cFactor * periodFactor * storeFactor, cid);
 
       const discountPct = (boughtQty > 0 && promos && promos[item.id]) ? promos[item.id] : 0;
