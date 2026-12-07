@@ -2468,18 +2468,18 @@
           <div style="font-weight:800; font-size:13.5px; color:var(--ink);">🏪 Мои магазины</div>
           <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:12px; padding:0;">+ Выбрать несколько</button>
         </div>
-        <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; -webkit-overflow-scrolling:touch;">
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
           ${(summary.favoriteStoresSummary || []).map(fs => `
-            <button type="button" class="custom-period-chip ${fs.isCurrent && !state.cartSplitMode ? 'active' : ''}" data-switch-store="${fs.id}" style="white-space:nowrap; flex-shrink:0;">
+            <button type="button" class="custom-period-chip ${fs.isCurrent && !state.cartSplitMode ? 'active' : ''}" data-switch-store="${fs.id}" style="flex:1 1 auto; justify-content:center; text-align:center;">
               ${fs.name} · <strong>${window.RationEngine.formatRub(fs.price)}</strong>
             </button>
           `).join('')}
-          ${summary.multiStoreSplit ? `
-            <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="white-space:nowrap; flex-shrink:0; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
-              ✨ Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
-            </button>
-          ` : ''}
         </div>
+        ${summary.multiStoreSplit ? `
+          <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; margin-top:7px; padding:8px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
+            ✨ Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
+          </button>
+        ` : ''}
         ${state.cartSplitMode && summary.multiStoreSplit ? `
           <div style="font-size:12px; color:var(--brand-hover); font-weight:700; margin-top:7px;" class="tabular">
             ✨ Корзина разложена по лучшим ценам среди твоих магазинов${summary.multiStoreSplit.savingsVsCurrent > 0 ? ` · экономия ${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}` : ''}
