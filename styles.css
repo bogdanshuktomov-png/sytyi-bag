@@ -5562,3 +5562,35 @@ html.theme-dark .recipe-per100-banner {
   background: rgba(34, 197, 94, 0.12);
   border-color: rgba(34, 197, 94, 0.28);
 }
+
+/* ===== Прямой ввод граммов/штук в степпере ингредиентов рецепта ===== */
+.ing-qty-edit-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ing-qty-inp {
+  width: 48px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  padding: 2px;
+}
+
+.ing-qty-inp:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.ing-qty-unit {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  min-width: 18px;
+}

@@ -4241,15 +4241,20 @@
               return `
                 <div class="panel" style="margin:0; padding:12px;">
                   <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px;">
-                    <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(r.name)}</div>
-                    <button type="button" class="icon-btn" data-book-del="${escapeHtml(r.id)}" title="Удалить рецепт" style="width:30px; height:30px; font-size:13px; flex-shrink:0;">🗑️</button>
+                    <button type="button" data-book-edit="${escapeHtml(r.id)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; flex:1; min-width:0;">
+                      <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(r.name)}</div>
+                      <div class="tabular" style="font-size:12.5px; font-weight:700; color:var(--brand); margin-top:3px;">
+                        ${Math.round(r.kcal || 0)} ккал · Б ${Math.round(r.p || 0)} / Ж ${Math.round(r.f || 0)} / У ${Math.round(r.c || 0)}
+                        ${r.eatenG ? `<span style="color:var(--ink-muted); font-weight:500;"> (порция ${r.eatenG} г)</span>` : ''}
+                      </div>
+                      ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.4; margin-top:4px;">${escapeHtml(ingPreview)}</div>` : ''}
+                    </button>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                      <button type="button" class="icon-btn" data-book-edit="${escapeHtml(r.id)}" title="Редактировать состав и граммовки" style="width:30px; height:30px; font-size:13px;">✎</button>
+                      <button type="button" class="icon-btn" data-book-del="${escapeHtml(r.id)}" title="Удалить рецепт" style="width:30px; height:30px; font-size:13px;">🗑️</button>
+                    </div>
                   </div>
-                  <div class="tabular" style="font-size:12.5px; font-weight:700; color:var(--brand); margin-bottom:5px;">
-                    ${Math.round(r.kcal || 0)} ккал · Б ${Math.round(r.p || 0)} / Ж ${Math.round(r.f || 0)} / У ${Math.round(r.c || 0)}
-                    ${r.eatenG ? `<span style="color:var(--ink-muted); font-weight:500;"> (порция ${r.eatenG} г)</span>` : ''}
-                  </div>
-                  ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">${escapeHtml(ingPreview)}</div>` : ''}
-                  <div style="display:grid; grid-template-columns:1.35fr 1fr; gap:6px;">
+                  <div style="display:grid; grid-template-columns:1.35fr 1fr; gap:6px; margin-top:9px;">
                     <button type="button" class="btn-primary" data-book-to-plan="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">📅 В план + корзину</button>
                     <button type="button" class="btn-secondary" data-book-to-diary="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">🔥 В дневник</button>
                   </div>
@@ -4322,6 +4327,12 @@
             f: p100.f,
             c: p100.c,
           }, eaten);
+        });
+      });
+      document.querySelectorAll('[data-book-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.bookEdit;
+          openExtraModal(targetDay, { initialMode: 'recipe', targetMeal, editRecipeId: rid });
         });
       });
       document.querySelectorAll('[data-book-del]').forEach(btn => {
@@ -4684,12 +4695,47 @@
     let aiParseStage = '';
     let aiParseError = '';
     let aiParseResult = null;
-    let crName = '';
+    const editingRec = opts.editRecipeId
+      ? (state.customRecipes || []).find(x => x.id === opts.editRecipeId) || null
+      : null;
+    if (editingRec) {
+      document.getElementById('modal-title').textContent = 'Редактировать рецепт';
+      document.getElementById('modal-subtitle').textContent = 'Поменяй граммовки, замени бренд/продукт и сохрани в книгу';
+    }
+    let crName = editingRec ? (editingRec.name || '') : '';
     let crIngQuery = '';
     let crIngCat = 'all';
-    let crItems = [];
-    let crCookedG = '';
-    let crEatenG = 250;
+    let crItems = editingRec
+      ? (Array.isArray(editingRec.rawItems) && editingRec.rawItems.length > 0
+          ? editingRec.rawItems.map(x => ({ ...x }))
+          : (editingRec.ingredients || []).map(ing => {
+              const db = window.INGREDIENTS_DB[ing.id];
+              if (db) {
+                return {
+                  id: `ing_${ing.id}`,
+                  name: db.name,
+                  unit: db.unit || 'г',
+                  qty: ing.qty || 100,
+                  kcal: db.kcal || 0,
+                  p: db.p || 0,
+                  f: db.f || 0,
+                  c: db.c || 0,
+                };
+              }
+              return {
+                id: ing.id,
+                name: ing.customName || ing.id,
+                unit: ing.customUnit || 'г',
+                qty: ing.qty || 100,
+                kcal: ing.customKcal || 0,
+                p: ing.customP || 0,
+                f: ing.customF || 0,
+                c: ing.customC || 0,
+              };
+            }))
+      : [];
+    let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
+    let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
 
     const mapPerekFood = (f, idx = 0) => {
       const p100 = f.per100 || {};
@@ -5366,6 +5412,11 @@
                 </div>
               </div>
             </div>
+            ${editingRec ? `
+              <button type="button" id="btn-save-recipe-book-only" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-size:14px; font-weight:800; margin-bottom:10px;">
+                💾 Сохранить изменения в книгу
+              </button>
+            ` : ''}
             <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:10px;">
               <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">📅 ПОСТАВИТЬ В ПЛАН МЕНЮ И КОРЗИНУ</div>
               <div class="grid-2" style="margin-bottom:8px;">
@@ -5517,7 +5568,7 @@
             });
           }
         }
-        const newRecId = `ur_plan_${Date.now()}`;
+        const newRecId = editingRec ? editingRec.id : `ur_plan_${Date.now()}`;
         return {
           id: newRecId,
           name: title,
@@ -5537,7 +5588,9 @@
           f: planF,
           c: planC,
           per100: finalCalc.per100,
+          cookedG: finalCalc.finalCookedG,
           eatenG: eaten,
+          rawItems: crItems.map(i => ({ ...i })),
           ingredients: recipeIngs,
           steps: [
             `Подготовь все ингредиенты (${crItems.map(i => `${i.name} ${i.qty} ${i.unit}`).join(', ')}).`,
@@ -5546,14 +5599,32 @@
         };
       };
 
+      const upsertCustomRecipe = (rec) => {
+        if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
+        const idx = state.customRecipes.findIndex(x => x.id === rec.id);
+        if (idx >= 0) state.customRecipes[idx] = rec;
+        else state.customRecipes.unshift(rec);
+      };
+
+      document.getElementById('btn-save-recipe-book-only')?.addEventListener('click', () => {
+        const title = (document.getElementById('cr-name')?.value || crName || '').trim() || 'Мой рецепт';
+        const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
+        const eaten = Math.max(10, Number(document.getElementById('cr-eaten-g')?.value || crEatenG) || 250);
+        const updatedRec = buildCustomRecipeRecord(title, finalCalc, eaten);
+        upsertCustomRecipe(updatedRec);
+        saveState();
+        render();
+        openMyRecipesBookModal();
+        showToast(`✅ Рецепт «${title}» обновлён в книге (и в плане/корзине)!`);
+      });
+
       document.getElementById('btn-save-recipe-to-plan')?.addEventListener('click', () => {
         const title = (document.getElementById('cr-name')?.value || crName || '').trim() || 'Мой рецепт';
         const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
         const eaten = Math.max(10, Number(document.getElementById('cr-eaten-g')?.value || crEatenG) || 250);
         const newPlanRecipe = buildCustomRecipeRecord(title, finalCalc, eaten);
 
-        if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
-        state.customRecipes.unshift(newPlanRecipe);
+        upsertCustomRecipe(newPlanRecipe);
 
         if (!Array.isArray(state.customFoods)) state.customFoods = [];
         state.customFoods.unshift({
@@ -5595,8 +5666,7 @@
         const finalCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(document.getElementById('cr-cooked-g')?.value || crCookedG) || 0);
         const eaten = Math.max(10, Number(document.getElementById('cr-eaten-g')?.value || crEatenG) || 250);
         const newPlanRecipe = buildCustomRecipeRecord(title, finalCalc, eaten);
-        if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
-        state.customRecipes.unshift(newPlanRecipe);
+        upsertCustomRecipe(newPlanRecipe);
 
         const savedRecipeFood = {
           id: `ur_${Date.now()}`,
@@ -5852,7 +5922,9 @@
       const isFromCarry = !db.isCustom && carrySet.has(ing.id);
       const displayQty = ing.qty <= 0
         ? 0
-        : (db.unit === 'шт' ? Math.max(1, Math.round(ing.qty * cookMult)) : Math.round((ing.qty * cookMult) / 5) * 5);
+        : (db.unit === 'шт'
+          ? Math.max(1, Math.round(ing.qty * cookMult))
+          : Math.max(1, Math.round(ing.qty * cookMult)));
       const ingM = ing.qty > 0
         ? (db.isCustom
           ? {
@@ -5892,7 +5964,10 @@
             </div>
             <div class="ing-stepper tabular">
               <button type="button" class="ing-step-btn" data-ing-step="-1" data-ing-idx="${idx}" aria-label="Уменьшить">−</button>
-              <strong class="ing-qty-val">${ing.qty <= 0 ? 'убрано' : window.RationEngine.formatQty(displayQty, db.unit)}</strong>
+              <div class="ing-qty-edit-wrap">
+                <input type="number" class="ing-qty-inp" min="0" max="5000" step="${db.unit === 'шт' ? '1' : '5'}" value="${displayQty}" data-ing-direct="${idx}" aria-label="Количество ${escapeHtml(db.name)}" />
+                <span class="ing-qty-unit">${ing.qty <= 0 ? 'убр.' : db.unit}</span>
+              </div>
               <button type="button" class="ing-step-btn" data-ing-step="1" data-ing-idx="${idx}" aria-label="Увеличить">+</button>
             </div>
           </div>
@@ -6085,22 +6160,39 @@
       });
     });
 
+    const applyIngredientDisplayQty = (idx, nextDisplay) => {
+      const curIng = r.ingredients[idx];
+      if (!curIng) return;
+      const safeDisp = Math.max(0, Math.min(5000, Math.round(Number(nextDisplay) || 0)));
+      const nextBaseQty = safeDisp === 0 ? 0 : Number((safeDisp / Math.max(0.01, cookMult)).toFixed(4));
+      if (!state.recipeEdits) state.recipeEdits = {};
+      if (!state.recipeEdits[r.id]) state.recipeEdits[r.id] = {};
+      state.recipeEdits[r.id][idx] = { id: curIng.id, qty: nextBaseQty };
+      render();
+      openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+    };
+
     document.querySelectorAll('[data-ing-step]').forEach(btn => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.ingIdx);
         const dir = Number(btn.dataset.ingStep);
         const curIng = r.ingredients[idx];
-        const origIng = rawR.ingredients[idx];
-        if (!curIng || !origIng) return;
+        if (!curIng) return;
         const db = window.INGREDIENTS_DB[curIng.id];
-        const step = db?.unit === 'шт' ? 1 : (origIng.qty <= 25 ? 5 : (origIng.qty <= 80 ? 15 : 25));
-        const nextQty = Math.max(0, curIng.qty + dir * step);
-        if (!state.recipeEdits) state.recipeEdits = {};
-        if (!state.recipeEdits[r.id]) state.recipeEdits[r.id] = {};
-        state.recipeEdits[r.id][idx] = { id: curIng.id, qty: nextQty };
-        render();
-        openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+        const unit = db ? db.unit : (curIng.customUnit || 'г');
+        const curDisp = curIng.qty <= 0 ? 0 : Math.max(1, Math.round(curIng.qty * cookMult));
+        const step = unit === 'шт' ? 1 : (curDisp <= 30 ? 5 : 10);
+        applyIngredientDisplayQty(idx, curDisp + dir * step);
       });
+    });
+
+    document.querySelectorAll('[data-ing-direct]').forEach(inp => {
+      const commitDirect = () => {
+        const idx = Number(inp.dataset.ingDirect);
+        applyIngredientDisplayQty(idx, inp.value);
+      };
+      inp.addEventListener('change', commitDirect);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitDirect(); } });
     });
 
     document.getElementById('btn-reset-recipe-edits')?.addEventListener('click', () => {
