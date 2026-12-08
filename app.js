@@ -2415,9 +2415,10 @@
         <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:48px; padding:12px 18px; font-size:15.5px; font-weight:800; box-shadow:0 6px 16px rgba(22,138,86,0.22); justify-content:center;">
           🛍️ Я в магазине — начать покупки
         </button>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <button id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 11px; font-size:12.5px; justify-content:center;">🔗 Поделиться</button>
-          <button id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 10px; font-size:12.5px; justify-content:center;">🧂 Специи дома</button>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
+          <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">📋 Список</button>
+          <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">🔗 Ссылка</button>
+          <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">🧂 Специи</button>
         </div>
       </div>
 
@@ -4396,7 +4397,7 @@
 
       <div class="stat-field" style="margin-bottom:14px;">
         <label for="fb-contact-inp">Контакт для обратной связи <span style="font-weight:500; color:var(--ink-muted);">(необязательно)</span></label>
-        <input id="fb-contact-inp" type="text" maxlength="120" value="${escapeHtml(defaultContact)}" placeholder="@твой_ник в Telegram или имя (можно оставить пустым)" />
+        <input id="fb-contact-inp" type="text" maxlength="120" value="${escapeHtml(defaultContact)}" placeholder="@ник в Telegram или имя" />
       </div>
 
       <button type="button" id="btn-submit-feedback" class="btn-primary" style="width:100%; justify-content:center; min-height:46px; font-weight:800;">
@@ -5149,7 +5150,7 @@
 
         ${mode === 'search' ? `
           <div class="search-scan-wrap" style="margin-bottom:8px;">
-            <input id="extra-search-inp" class="text-input" type="text" placeholder="Поиск: творог, сыр, Snickers, капучино, Bombbar..." value="${escapeHtml(query)}" />
+            <input id="extra-search-inp" class="text-input" type="text" placeholder="Поиск: творог, сыр, батончик..." value="${escapeHtml(query)}" />
             <button type="button" id="btn-search-jump-scan" class="search-scan-inline-btn" title="Сканировать штрихкод камерой" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
           </div>
           <div class="extras-suggest-chips" style="margin-bottom:10px;">
@@ -5178,7 +5179,7 @@
           </div>
           <div style="display:flex; gap:8px; margin-bottom:10px;">
             <div class="search-scan-wrap">
-              <input id="off-search-inp" class="text-input" type="text" placeholder="Название, бренд или штрихкод..." value="${escapeHtml(offQuery)}" />
+              <input id="off-search-inp" class="text-input" type="text" placeholder="Название, бренд, код..." value="${escapeHtml(offQuery)}" />
               <button type="button" id="btn-off-scan-barcode" class="search-scan-inline-btn ${scannerOpen && scannerTarget === 'off' ? 'active' : ''}" title="Сканировать штрихкод камерой" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
             </div>
             <button type="button" id="btn-off-search" class="btn-primary" style="width:auto; min-height:42px; padding:8px 14px;" ${offLoading ? 'disabled' : ''}>${offLoading ? '...' : 'Найти'}</button>
@@ -5231,7 +5232,7 @@
               Опиши приём пищи словами или сфоткай тарелку — КБЖУ посчитается автоматически.
             </div>
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
-              <input id="ai-parse-inp" class="text-input" style="flex:1; min-width:0;" type="text" placeholder="Напр: 200 г гречки и 2 яйца" value="${escapeHtml(aiParseText)}" ${aiParseLoading ? 'disabled' : ''} />
+              <input id="ai-parse-inp" class="text-input" style="flex:1; min-width:0;" type="text" placeholder="200 г гречки и 2 яйца" value="${escapeHtml(aiParseText)}" ${aiParseLoading ? 'disabled' : ''} />
               <label for="ai-parse-photo" class="btn-secondary" style="width:auto; min-height:42px; padding:8px 11px; margin:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;" title="Сфотографировать тарелку">📷</label>
               <input id="ai-parse-photo" type="file" accept="image/*" capture="environment" style="display:none;" ${aiParseLoading ? 'disabled' : ''} />
               <button type="button" id="btn-ai-parse" class="btn-primary" style="width:auto; min-height:42px; padding:8px 12px; flex-shrink:0;" ${aiParseLoading ? 'disabled' : ''}>${aiParseLoading ? '...' : '✨'}</button>
@@ -5304,11 +5305,11 @@
           return `
             ${savedList.length > 0 ? `
               <div class="pill-group" style="margin-bottom:12px; gap:6px;">
-                <button type="button" class="pill-btn ${showSavedList ? 'active' : ''}" id="btn-cr-sub-list" style="flex:1; justify-content:center;">
-                  📖 Мои созданные (${savedList.length})
+                <button type="button" class="pill-btn ${showSavedList ? 'active' : ''}" id="btn-cr-sub-list" style="flex:1; justify-content:center; white-space:nowrap;">
+                  📖 Мои (${savedList.length})
                 </button>
-                <button type="button" class="pill-btn ${!showSavedList ? 'active' : ''}" id="btn-cr-sub-new" style="flex:1; justify-content:center;">
-                  ${editingRec ? '✎ Редактирование' : '➕ Новый рецепт'}
+                <button type="button" class="pill-btn ${!showSavedList ? 'active' : ''}" id="btn-cr-sub-new" style="flex:1; justify-content:center; white-space:nowrap;">
+                  ${editingRec ? '✎ Правка' : '➕ Новый рецепт'}
                 </button>
               </div>
             ` : ''}
@@ -6107,7 +6108,7 @@
           <div class="recipe-ing-main">
             <div class="recipe-ing-left-col">
               <div class="recipe-ing-name-wrap">
-                <span class="recipe-ing-name">${db.name}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}${isFromCarry ? ' <span class="fridge-pill-soft">🧊 Из остатков</span>' : (isFromFridge ? ' <span class="fridge-pill-soft">🧊 Из холодильника</span>' : '')}</span>
+                <span class="recipe-ing-name">${escapeHtml(db.name)}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}${isFromCarry ? ' <span class="fridge-pill-soft">🧊 Из остатков</span>' : (isFromFridge ? ' <span class="fridge-pill-soft">🧊 Из холодильника</span>' : '')}</span>
                 ${swaps.length > 0 ? `<button type="button" class="ing-swap-trigger ${isExpanded ? 'active' : ''}" data-expand-swap="${idx}" title="Заменить продукт">⇄ Заменить</button>` : ''}
               </div>
               <div class="recipe-ing-macros tabular">
@@ -6151,7 +6152,7 @@
     const stepsHtml = r.steps.map((s, i) => `
       <li class="recipe-step-item" data-step-toggle>
         <span class="recipe-step-num">${i + 1}</span>
-        <span class="recipe-step-text">${s}</span>
+        <span class="recipe-step-text">${escapeHtml(s)}</span>
       </li>
     `).join('');
     const plates = window.RationEngine.calcMemberPlateBreakdown(r, entry, state.profile);
@@ -6169,7 +6170,7 @@
               </div>
               <div class="plate-macros">Б ${pl.mealP} / Ж ${pl.mealF} / У ${pl.mealC}</div>
               <ul class="plate-ings">
-                ${pl.items.map(it => `<li><span>${it.name}</span><strong>${window.RationEngine.formatQty(it.qty, it.unit)}</strong></li>`).join('')}
+                ${pl.items.map(it => `<li><span>${escapeHtml(it.name)}</span><strong>${window.RationEngine.formatQty(it.qty, it.unit)}</strong></li>`).join('')}
               </ul>
             </div>
           `).join('')}

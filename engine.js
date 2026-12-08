@@ -1260,38 +1260,45 @@ window.RationEngine = (() => {
       const summary = computePlanSummary(plan, profile, {}, { usePromos, customRecipes });
       if (summary.totalCost <= budget) break;
 
-      // Считаем, какие продукты уже в корзине (повторное использование экономит целые упаковки!)
       const cartIngs = new Set((summary.shoppingList || []).map(i => i.id));
-      const allowRepeats = Boolean(profile.allowRepeats);
-      const usedWeekIds = new Set();
-      plan.days.forEach(d => Object.values(d.meals || {}).forEach(e => { if (e && e.recipeId) usedWeekIds.add(e.recipeId); }));
-      let bestSwap = null;
-      let bestGain = 0;
+      const tryPass = (allowRep) => {
+        const usedWeekIds = new Set();
+        plan.days.forEach(d => Object.values(d.meals || {}).forEach(e => { if (e && e.recipeId) usedWeekIds.add(e.recipeId); }));
+        let foundSwap = null;
+        let foundGain = 0;
 
-      plan.days.forEach((day, dIdx) => {
-        Object.entries(day.meals).forEach(([mealKey, entry]) => {
-          if (entry.skipped) return;
-          const curRecipe = findRecipe(entry.recipeId, customRecipes);
-          if (!curRecipe) return;
-          const curCost = calcRecipeBaseCost(curRecipe, storeFactor, promos) * entry.portionFactor * entry.calScale;
-          const curLux = (curRecipe.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
-          const pool = getCandidatePool(mealKey, profile);
+        plan.days.forEach((day, dIdx) => {
+          Object.entries(day.meals).forEach(([mealKey, entry]) => {
+            if (entry.skipped) return;
+            const curRecipe = findRecipe(entry.recipeId, customRecipes);
+            if (!curRecipe) return;
+            const curCost = calcRecipeBaseCost(curRecipe, storeFactor, promos) * entry.portionFactor * entry.calScale;
+            const curLux = (curRecipe.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
+            const pool = getCandidatePool(mealKey, profile);
 
-          for (const cand of pool) {
-            if (cand.id === curRecipe.id) continue;
-            if (!allowRepeats && usedWeekIds.has(cand.id)) continue;
-            const candCost = calcRecipeBaseCost(cand, storeFactor, promos) * entry.portionFactor * entry.calScale;
-            const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
-            const reusedIngs = (cand.ingredients || []).filter(i => cartIngs.has(i.id)).length;
-            const newIngs = Math.max(0, (cand.ingredients || []).length - reusedIngs);
-            const gain = (curCost - candCost) + (curLux - candLux) * (45 * storeFactor) + (reusedIngs - newIngs) * (18 * storeFactor);
-            if (gain > bestGain && candCost <= curCost * 1.02) {
-              bestGain = gain;
-              bestSwap = { dIdx, mealKey, recipeId: cand.id };
+            for (const cand of pool) {
+              if (cand.id === curRecipe.id) continue;
+              if (!allowRep && usedWeekIds.has(cand.id)) continue;
+              const candCost = calcRecipeBaseCost(cand, storeFactor, promos) * entry.portionFactor * entry.calScale;
+              const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
+              const reusedIngs = (cand.ingredients || []).filter(i => cartIngs.has(i.id)).length;
+              const newIngs = Math.max(0, (cand.ingredients || []).length - reusedIngs);
+              const gain = (curCost - candCost) + (curLux - candLux) * (45 * storeFactor) + (reusedIngs - newIngs) * (18 * storeFactor);
+              if (gain > foundGain && candCost < curCost * 0.99) {
+                foundGain = gain;
+                foundSwap = { dIdx, mealKey, recipeId: cand.id };
+              }
             }
-          }
+          });
         });
-      });
+        return foundSwap;
+      };
+
+      // Сначала пробуем без повторов, а если бюджет всё равно превышен — разрешаем повторы ради экономии
+      let bestSwap = tryPass(Boolean(profile.allowRepeats));
+      if (!bestSwap && !profile.allowRepeats) {
+        bestSwap = tryPass(true);
+      }
 
       if (!bestSwap) break;
       const prev = plan.days[bestSwap.dIdx].meals[bestSwap.mealKey];
@@ -2501,6 +2508,9 @@ window.RationEngine = (() => {
 
   // ===== КОЭФФИЦИЕНТЫ УЖАРКИ / РАЗВАРКИ ДЛЯ СВОИХ РЕЦЕПТОВ (сырое -> готовое) =====
   const COOK_YIELD_BY_ID = {
+    // Жидкости и мука — НЕ развариваются как крупы (×1.0)
+    plant_milk: 1.0, milk: 1.0, milk_05: 1.0, kefir: 1.0, ryazhenka: 1.0, coconut_milk: 1.0, cream: 1.0,
+    flour: 1.0, rice_flour: 1.0,
     pasta: 2.5, oats: 3.0, buckwheat: 2.6, rice: 2.6, bulgur: 2.5, couscous: 2.4, pearl_barley: 2.8, millet: 2.9, quinoa: 2.6,
     lentils: 2.3, dry_peas: 2.4, chickpeas: 2.2,
     chicken_breast: 0.74, chicken_thigh: 0.72, chicken_drumstick: 0.68, chicken_liver: 0.76, turkey_fillet: 0.75,
@@ -2516,6 +2526,7 @@ window.RationEngine = (() => {
     const rawId = String(item.id || '').replace(/^ing_/, '');
     if (COOK_YIELD_BY_ID[rawId] != null) return COOK_YIELD_BY_ID[rawId];
     const name = String(item.name || '').toLowerCase();
+    if (name.includes('молок') || name.includes('кефир') || name.includes('ряженк') || name.includes('сливк') || name.includes('мука') || name.includes('йогурт') || name.includes('соус')) return 1.0;
     if (name.includes('макарон') || name.includes('лапш') || name.includes('спагетти')) return 2.5;
     if (name.includes('гречк') || name.includes('рис') || name.includes('булгур') || name.includes('киноа') || name.includes('перлов') || name.includes('пшен')) return 2.6;
     if (name.includes('овсян')) return 3.0;
@@ -2635,6 +2646,8 @@ window.RationEngine = (() => {
       };
     }
 
+    const rName = String(recipe.name || '').toLowerCase();
+    const isNoBoilDish = /смузи|коктейл|пудинг|йогурт|овсяноблин|блин|панкейк|оладь|кекс|сырник|запеканк|тост|сэндвич|салат|рулет/.test(rName);
     let cookedG = 0;
     for (const ing of (recipe.ingredients || [])) {
       const qty = Math.max(0, Number(ing.qty) || 0);
@@ -2643,11 +2656,11 @@ window.RationEngine = (() => {
       const unit = db ? db.unit : (ing.customUnit || 'г');
       const name = db ? db.name : (ing.customName || '');
       const rawG = unit === 'шт' ? qty * 55 : qty;
-      const yld = getIngredientYield({ id: ing.id, name, unit });
+      let yld = getIngredientYield({ id: ing.id, name, unit });
+      if (isNoBoilDish && yld > 1.0) yld = 1.0;
       cookedG += rawG * yld;
     }
-    // Для супов и каш на воде добавляем воду/бульон к готовому весу
-    const rName = String(recipe.name || '').toLowerCase();
+    // Для супов добавляем бульон к готовому весу
     if (/суп|борщ|щи|уха|солянк|рассольник|бульон|окрошк|свекольник/.test(rName)) {
       cookedG += 180;
     }

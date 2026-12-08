@@ -472,8 +472,8 @@ img {
 .wizard-hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.28) 100%);
-  padding: 14px 16px;
+  background: linear-gradient(100deg, rgba(15, 23, 42, 0.86) 0%, rgba(15, 23, 42, 0.34) 100%);
+  padding: 14px 86px 14px 16px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -4972,6 +4972,11 @@ textarea::placeholder {
     backdrop-filter: blur(12px);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-xs);
+  }
+
+  html.theme-dark .tab-bar {
+    background: rgba(20, 29, 25, 0.96);
+    border-color: var(--border);
   }
 
   .tab-btn {
