@@ -968,7 +968,11 @@ window.RationEngine = (() => {
     step(0);
   }
 
-  function generateWeekPlan(profile, { usePromos = true } = {}) {
+  function generateWeekPlan(profile, { usePromos = true, startDow } = {}) {
+    const now = new Date();
+    const baseDow = typeof startDow === 'number' ? ((startDow % 7) + 7) % 7 : (now.getDay() + 6) % 7;
+    const pad2 = n => String(n).padStart(2, '0');
+    const startDate = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
@@ -1159,16 +1163,19 @@ window.RationEngine = (() => {
         };
       }
 
+      const dow = (baseDow + d) % 7;
       days.push({
         dayIndex: d,
-        dayName: DAYS[d],
-        dayShort: DAYS_SHORT[d],
+        dayName: DAYS[dow],
+        dayShort: DAYS_SHORT[dow],
         meals: dayMeals,
       });
     }
 
     const generatedPlan = {
       generatedAt: Date.now(),
+      startDate,
+      startDow: baseDow,
       storeId: store.id,
       targets,
       calScale: baseCalScale,

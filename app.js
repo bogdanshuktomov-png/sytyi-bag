@@ -144,10 +144,34 @@
 
   const getTodayWeekIndex = () => (new Date().getDay() + 6) % 7;
 
-  const getDayDateInfo = (idx) => {
+  const getTodayPlanIndex = (plan) => {
+    if (!plan || !Array.isArray(plan.days) || plan.days.length === 0) return 0;
+    if (plan.startDate) {
+      const [y, m, dayNum] = String(plan.startDate).split('-').map(Number);
+      if (y && m && dayNum) {
+        const now = new Date();
+        const startMs = new Date(y, m - 1, dayNum).getTime();
+        const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const diff = Math.round((todayMs - startMs) / 86400000);
+        if (diff >= 0 && diff < plan.days.length) return diff;
+        return 0;
+      }
+    }
+    return Math.min(plan.days.length - 1, getTodayWeekIndex());
+  };
+
+  const getDayDateInfo = (idx, plan) => {
     const now = new Date();
-    const todayDow = (now.getDay() + 6) % 7;
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayDow + idx);
+    let d;
+    if (plan && plan.startDate) {
+      const [y, m, dayNum] = String(plan.startDate).split('-').map(Number);
+      d = (y && m && dayNum)
+        ? new Date(y, m - 1, dayNum + idx)
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate() + idx);
+    } else {
+      const todayDow = (now.getDay() + 6) % 7;
+      d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayDow + idx);
+    }
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
@@ -159,7 +183,7 @@
   const renderDayPills = (plan, summary, dayIdx, relMult) => `
     <div class="day-pills">
       ${plan.days.map((d, idx) => {
-        const info = getDayDateInfo(idx);
+        const info = getDayDateInfo(idx, plan);
         return `
           <button class="day-pill ${idx === dayIdx ? 'active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}">
             <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
@@ -181,7 +205,7 @@
     view: 'wizard',
     step: 1,
     activeTab: 'menu',
-    activeDay: getTodayWeekIndex(),
+    activeDay: 0,
     weekNumber: 1,
     usePromos: false,
     reminderHour: 8,
@@ -732,7 +756,7 @@
     if (!state.plan || !Array.isArray(state.plan.days) || !state.plan.days.length) return [];
     const cfg = getRemindersConfig();
     const now = new Date();
-    const todayIdx = getTodayWeekIndex();
+    const todayIdx = getTodayPlanIndex(state.plan);
     const out = [];
     for (let offset = 0; offset < 7; offset++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
@@ -1674,7 +1698,7 @@
         (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
         state.view = 'dashboard';
         state.activeTab = 'menu';
-        state.activeDay = Math.min(state.plan.days.length - 1, getTodayWeekIndex());
+        state.activeDay = 0;
         state.isSharedView = false;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3169,7 +3193,7 @@
         ${(() => {
           const remCfg = getRemindersConfig();
           const hasTgBot = Boolean(isTelegramEnv && tg?.initData);
-          const nextIdx = (getTodayWeekIndex() + 1) % plan.days.length;
+          const nextIdx = (getTodayPlanIndex(plan) + 1) % plan.days.length;
           const previewInfo = window.RationEngine.buildDayReminderSummary(
             plan.days[nextIdx],
             state.profile,
@@ -3606,6 +3630,7 @@
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
       (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeDay = 0;
       state.activeTab = 'menu';
       render();
       showToast(`Обновили блюда в меню на цикл ${state.weekNumber}`);
@@ -3616,6 +3641,7 @@
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
       (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeDay = 0;
       render();
       showToast(e.target.checked
         ? '🍲 Супы теперь планируются кастрюлей на 2 дня.'
@@ -3627,6 +3653,7 @@
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
       (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeDay = 0;
       render();
       showToast(e.target.checked
         ? '🔁 Повторы блюд разрешены — меню может повторять выгодные блюда.'
@@ -5234,7 +5261,7 @@
     document.getElementById('btn-confirm-reset-yes')?.addEventListener('click', () => {
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       state = JSON.parse(JSON.stringify(defaultState));
-      state.activeDay = getTodayWeekIndex();
+      state.activeDay = 0;
       try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('warning'); } catch (_) {}
       closeRecipeModal();
       applyTheme();
