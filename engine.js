@@ -1735,9 +1735,16 @@ window.RationEngine = (() => {
 
       const userCountryPrices = (profile.priceOverrides && profile.priceOverrides[cid]) || null;
       const crowdUnitPrice = getCrowdPrice(cid, store.id, item.id);
+      const storeJsonPrice = getStoreJsonPrice(cid, store.id, item.id);
+      const isUserOrCrowdPrice = Boolean(
+        (userCountryPrices && userCountryPrices[item.id] != null && Number(userCountryPrices[item.id]) > 0) ||
+        (crowdUnitPrice != null && crowdUnitPrice > 0)
+      );
       const customUnitPrice = (userCountryPrices && userCountryPrices[item.id] != null && Number(userCountryPrices[item.id]) > 0)
         ? Number(userCountryPrices[item.id])
-        : (crowdUnitPrice != null && crowdUnitPrice > 0 ? crowdUnitPrice : null);
+        : (crowdUnitPrice != null && crowdUnitPrice > 0
+            ? crowdUnitPrice
+            : (storeJsonPrice != null && storeJsonPrice > 0 ? storeJsonPrice : null));
       const isPerUnit = priceDb ? (priceDb.pricePerUnit != null) : (item.unit === 'шт');
 
       const regularCheckoutPrice = customUnitPrice != null
@@ -1787,7 +1794,7 @@ window.RationEngine = (() => {
         oldPrice: regularCheckoutPrice,
         eatenPrice: finalEatenPrice,
         discountPct,
-        hasCustomPrice: customUnitPrice != null,
+        hasCustomPrice: isUserOrCrowdPrice,
         fromFridge: isFromFridge,
         owned: isOwned,
       };
@@ -2463,6 +2470,14 @@ window.RationEngine = (() => {
   const BASE_FX_PER_RUB = { RSD: 1.15, EUR: 0.0097, USD: 0.0105 };
   let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, fxUpdatedAt: null, fxSource: '', crowdCount: 0, updatedCount: 0, directCount: 0, source: '' };
   const crowdPricesCache = {};
+  const STORE_PRICES_RU_KEY = 'sytyi_store_prices_ru_v1';
+  let storePricesRuCache = {};
+  const STORE_JSON_KG_PRICED_IDS = new Set([
+    'garlic', 'broccoli', 'lemon', 'mushrooms', 'eggs',
+    'cheese', 'milk', 'milk_05', 'kefir', 'plant_milk', 'flour',
+    'chicken_breast', 'turkey_fillet', 'shrimp', 'salmon', 'chicken_mince',
+    'pollock', 'chicken_thigh', 'beef_mince', 'mackerel', 'beef', 'pork_loin', 'chicken_liver',
+  ]);
 
   const ROSSTAT_RULES = [
     ['chicken_breast', 'куры охлажденные и мороженые', 10, 1.48, 'meat'],
@@ -2640,6 +2655,44 @@ window.RationEngine = (() => {
     return (item && Number(item.price) > 0) ? Number(item.price) : null;
   }
 
+  function applyStorePricesRuPayload(rawJson) {
+    if (!rawJson || typeof rawJson !== 'object') return 0;
+    const storeByName = {};
+    for (const s of (window.STORES_DATA || [])) {
+      if (s && s.country === 'ru' && s.name) storeByName[s.name] = s.id;
+    }
+    const ingByName = {};
+    for (const [id, db] of Object.entries(window.INGREDIENTS_DB || {})) {
+      if (db && db.name) ingByName[db.name] = id;
+    }
+    const next = {};
+    let count = 0;
+    for (const [storeName, items] of Object.entries(rawJson)) {
+      const storeId = storeByName[storeName];
+      if (!storeId || !items || typeof items !== 'object') continue;
+      const storeMap = {};
+      for (const [ingName, rawPrice] of Object.entries(items)) {
+        if (rawPrice == null || !(Number(rawPrice) > 0)) continue;
+        const ingId = ingByName[ingName];
+        const db = ingId && window.INGREDIENTS_DB[ingId];
+        if (!ingId || !db) continue;
+        const isKgOr10 = Boolean(db.soldByWeight) || STORE_JSON_KG_PRICED_IDS.has(ingId) || !db.packQty;
+        const divisor = isKgOr10 ? 10 : (db.packQty / 100);
+        storeMap[ingId] = Number((Number(rawPrice) / divisor).toFixed(2));
+        count++;
+      }
+      next[storeId] = storeMap;
+    }
+    storePricesRuCache = next;
+    return count;
+  }
+
+  function getStoreJsonPrice(country, storeId, ingId) {
+    if (country !== 'ru' || !storeId || !ingId) return null;
+    const val = storePricesRuCache?.[storeId]?.[ingId];
+    return (val != null && Number(val) > 0) ? Number(val) : null;
+  }
+
   async function syncCrowdPrices(country = 'ru', storeId = 'pyaterochka', { force = false } = {}) {
     if (!country || !storeId) return 0;
     const cacheKey = `${country}:${storeId}`;
@@ -2735,6 +2788,13 @@ window.RationEngine = (() => {
             applyFxPayload(cachedFx);
           }
         }
+        const rawStoreRu = localStorage.getItem(STORE_PRICES_RU_KEY);
+        if (rawStoreRu) {
+          const cachedStoreRu = JSON.parse(rawStoreRu);
+          if (cachedStoreRu && cachedStoreRu.updatedAt && (Date.now() - cachedStoreRu.updatedAt) < LIVE_TTL_MS && cachedStoreRu.data) {
+            applyStorePricesRuPayload(cachedStoreRu.data);
+          }
+        }
       }
     } catch (_) {}
 
@@ -2789,6 +2849,18 @@ window.RationEngine = (() => {
         try {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem(LIVE_PRICES_KEY, JSON.stringify(payload));
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (force || Object.keys(storePricesRuCache).length === 0) {
+      const storeJson = (await fetchJson('./store-prices-ru.json', 3500)) || (await fetchJson('./data/store-prices-ru.json', 3500));
+      if (storeJson && typeof storeJson === 'object') {
+        applyStorePricesRuPayload(storeJson);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(STORE_PRICES_RU_KEY, JSON.stringify({ updatedAt: Date.now(), data: storeJson }));
           }
         } catch (_) {}
       }
