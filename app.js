@@ -1817,9 +1817,10 @@
           </div>
         ` : ''}
 
-        ${!isStoreFocus ? `
+        ${!isStoreFocus && !state.hideDashHero ? `
           <div class="dash-hero">
             <img class="dash-hero-bg" src="brand_banner.jpg" alt="" decoding="async" fetchpriority="high" />
+            <button id="btn-hide-hero" class="dash-hero-close" type="button" aria-label="Скрыть верхнюю плашку" title="Скрыть плашку">✕</button>
             <div class="dash-hero-content">
               <div>
                 <div class="brand-mark">
@@ -1835,7 +1836,9 @@
               </div>
             </div>
           </div>
+        ` : ''}
 
+        ${!isStoreFocus ? `
           <div class="tab-bar tab-bar-6">
             <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><span>📅</span><span>Меню</span></button>
             <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><span>🔥</span><span>Дневник</span></button>
@@ -3003,6 +3006,17 @@
           </label>
         </div>
 
+        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div>
+            <div style="font-weight:800; font-size:14.5px;">🏷️ Показывать верхнюю плашку с циклом</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Зелёный баннер «Сытый Бэг» с магазином и бюджетом над вкладками</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="show-dash-hero-toggle" ${!state.hideDashHero ? 'checked' : ''} />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+
         <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div style="font-weight:800; font-size:14.5px; margin-bottom:8px;">🌓 Тема оформления</div>
           <div class="pill-group" style="gap:6px;">
@@ -3218,6 +3232,21 @@
       });
       render();
       showToast('Блюда оптимизированы под твой бюджет.');
+    });
+
+    document.getElementById('btn-hide-hero')?.addEventListener('click', () => {
+      state.hideDashHero = true;
+      saveState();
+      haptic('light');
+      render();
+      showToast('Плашка скрыта. Вернуть можно в «Настроить».');
+    });
+
+    document.getElementById('show-dash-hero-toggle')?.addEventListener('change', e => {
+      state.hideDashHero = !e.target.checked;
+      saveState();
+      haptic('light');
+      render();
     });
 
     document.getElementById('btn-replay-tour')?.addEventListener('click', () => {

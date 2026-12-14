@@ -1435,12 +1435,41 @@ img {
   position: relative;
   z-index: 2;
   background: linear-gradient(105deg, rgba(16, 46, 33, 0.94) 0%, rgba(16, 46, 33, 0.76) 58%, rgba(22, 138, 86, 0.34) 100%);
-  padding: 14px 18px;
+  padding: 14px 44px 14px 18px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.dash-hero-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 35, 27, 0.58);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.dash-hero-close:hover {
+  background: rgba(15, 35, 27, 0.85);
+}
+
+.dash-hero-close:active {
+  transform: scale(0.92);
 }
 
 .dash-hero .brand-mark {
@@ -4953,7 +4982,7 @@ textarea::placeholder {
   }
 
   .dash-hero-content {
-    padding: 16px;
+    padding: 16px 42px 16px 16px;
   }
 
   .kpi-value {
