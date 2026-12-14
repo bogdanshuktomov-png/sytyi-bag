@@ -2463,7 +2463,7 @@ window.RationEngine = (() => {
   const LIVE_FX_KEY = 'sytyi_live_fx_v1';
   const CROWD_PRICES_PREFIX = 'sytyi_crowd_prices_v1_';
   const CROWD_WORKER_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
-  const LIVE_TTL_MS = 12 * 3600 * 1000;
+  const LIVE_TTL_MS = 2 * 3600 * 1000;
   const CROWD_TTL_MS = 6 * 3600 * 1000;
   const ROSCHART_GROUP_URL = 'https://roschart.ru/api/catalog?group=d1c7734ab9f0a9c2&limit=1';
   const ROSCHART_FALLBACK_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o';
@@ -2815,18 +2815,21 @@ window.RationEngine = (() => {
     if (!haveRosstatFromCache || force) {
       let payload = null;
 
-      // 1) При обычной загрузке сначала берём быстрый еженедельный кэш из репозитория (0 лимитов API)
-      if (!force) {
-        const cachedRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
-        if (cachedRepo && cachedRepo.overrides && Object.keys(cachedRepo.overrides).length >= 10) {
-          const ageDays = cachedRepo.updatedAt ? (Date.now() - cachedRepo.updatedAt) / (86400 * 1000) : 999;
-          if (ageDays <= 10) {
-            payload = cachedRepo;
-          }
+      // 1) Читаем файл из репозитория (при force — с cache-busting ?t=..., чтобы сразу видеть свежий коммит)
+      const bust = force ? `?t=${Date.now()}` : '';
+      const repoPayload = (await fetchJson(`./live-prices-ru.json${bust}`, 3500)) || (await fetchJson(`./data/live-prices-ru.json${bust}`, 3500));
+      const validRepo = (repoPayload && repoPayload.overrides && Object.keys(repoPayload.overrides).length >= 10)
+        ? repoPayload
+        : null;
+
+      if (!force && validRepo) {
+        const ageDays = validRepo.updatedAt ? (Date.now() - validRepo.updatedAt) / (86400 * 1000) : 999;
+        if (ageDays <= 10) {
+          payload = validRepo;
         }
       }
 
-      // 2) Прямой запрос в открытый API roschart.ru по group_key (всегда самый свежий выпуск!)
+      // 2) При force или устаревшем репозиторном файле проверяем roschart.ru, но не затираем более свежий/полный JSON
       if (!payload) {
         let dsUrl = ROSCHART_FALLBACK_URL;
         const catJson = await fetchJson(ROSCHART_GROUP_URL, 5500);
@@ -2835,13 +2838,23 @@ window.RationEngine = (() => {
           dsUrl = `https://roschart.ru/api/dataset/${encodeURIComponent(latestDsId)}`;
         }
         const rawRoschart = await fetchJson(dsUrl, 8000);
-        payload = parseRoschartPayload(rawRoschart);
-      }
+        const roschartPayload = parseRoschartPayload(rawRoschart);
 
-      // 3) Фолбэк на локальный JSON из репозитория, если roschart временно недоступен
-      if (!payload) {
-        const fallbackRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
-        if (fallbackRepo && fallbackRepo.overrides) payload = fallbackRepo;
+        if (validRepo && roschartPayload) {
+          const parsePeriodTs = (lbl) => {
+            const m = String(lbl || '').toLowerCase().match(/(\d{1,2})\s+([а-яё]+)\s+(\d{4})/);
+            if (!m) return 0;
+            const months = ['январ', 'феврал', 'март', 'апрел', 'ма', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
+            const mi = months.findIndex(pfx => m[2].startsWith(pfx));
+            return mi >= 0 ? Date.UTC(Number(m[3]), mi, Number(m[1])) : 0;
+          };
+          const repoP = parsePeriodTs(validRepo.periodLabel);
+          const rosP = parsePeriodTs(roschartPayload.periodLabel);
+          const repoMoreOrEqual = Object.keys(validRepo.overrides).length >= Object.keys(roschartPayload.overrides).length;
+          payload = (repoP > rosP || (repoP === rosP && repoMoreOrEqual)) ? validRepo : roschartPayload;
+        } else {
+          payload = roschartPayload || validRepo;
+        }
       }
 
       if (payload) {
