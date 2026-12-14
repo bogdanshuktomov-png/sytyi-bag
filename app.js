@@ -20,12 +20,12 @@
   ];
 
   const FRIDGE_CAT_TABS = [
-    { id: 'popular', label: '🔥 Частое' },
-    { id: 'Мясо и рыба', label: '🥩 Мясо/рыба' },
-    { id: 'Молочка и яйца', label: '🥛 Молочка' },
-    { id: 'крупы_хлеб', label: '🌾 Крупы/хлеб' },
-    { id: 'Овощи и фрукты', label: '🥦 Овощи/фрукты' },
-    { id: 'прочее', label: '🧂 Соусы/орехи' },
+    { id: 'popular', label: `${uiIcon('flame')} Частое` },
+    { id: 'Мясо и рыба', label: `${uiIcon('diet_omnivore')} Мясо/рыба` },
+    { id: 'Молочка и яйца', label: `${uiIcon('dairy')} Молочка` },
+    { id: 'крупы_хлеб', label: `${uiIcon('carbs_wheat')} Крупы/хлеб` },
+    { id: 'Овощи и фрукты', label: `${uiIcon('veggies')} Овощи/фрукты` },
+    { id: 'прочее', label: `${uiIcon('spices')} Соусы/орехи` },
   ];
 
   const INGREDIENT_SEARCH_ALIASES = {
@@ -741,7 +741,7 @@
           <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" loading="lazy" decoding="async" />
           <div class="mascot-tip-text">
             <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда ${uiIcon('thumb_up')} и убери нелюбимые ${uiIcon('thumb_down')} — мы пересчитаем чек и остатки автоматически.
-            <div style="margin-top:6px; font-size:12.5px; color:var(--ink-muted);">🚫 Выбор аллергий и исключение продуктов из рациона — <a href="#adv-filters-details" onclick="event.preventDefault(); const d=document.getElementById('adv-filters-details'); if(d){d.open=true; d.scrollIntoView({behavior:'smooth', block:'start'});}" style="color:var(--green-600); font-weight:700; text-decoration:underline;">внизу страницы</a>.</div>
+            <div style="margin-top:6px; font-size:12.5px; color:var(--ink-muted); display:flex; align-items:center; gap:5px; flex-wrap:wrap;">${uiIcon('allergy_shield')} Выбор аллергий и исключение продуктов из рациона — <a href="#adv-filters-details" onclick="event.preventDefault(); const d=document.getElementById('adv-filters-details'); if(d){d.open=true; d.scrollIntoView({behavior:'smooth', block:'start'});}" style="color:var(--green-600); font-weight:700; text-decoration:underline;">внизу страницы</a>.</div>
           </div>
         </div>
         <div class="section-caption" style="margin-top:0;">ТИП ПИТАНИЯ</div>
@@ -752,7 +752,7 @@
         ${renderLegacyBlock(9)}
         <details id="adv-filters-details" class="adv-filters-box" ${state.advFiltersOpen ? 'open' : ''}>
           <summary>
-            <span>🚫 Аллергии и стоп-лист ${stopsCount > 0 ? `<span class="carry-pill">${stopsCount}</span>` : ''}</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">${uiIcon('allergy_shield')} Аллергии и стоп-лист ${stopsCount > 0 ? `<span class="carry-pill">${stopsCount}</span>` : ''}</span>
             <span class="adv-filters-meta tabular">${matchInfo.matched}/${matchInfo.total} блюд</span>
           </summary>
           <div class="adv-filters-body">
@@ -1961,7 +1961,7 @@
       <div id="menu-swipe-area" class="menu-swipe-area ${swipeDirCls}">
         <div class="menu-day-header-row">
           <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
-          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">✨ Хочу блюдо</button>
+          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
           План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}: ${Math.round(daySum.dKcal * relMult)} ккал · Б ${Math.round(daySum.dP * relMult)} / Ж ${Math.round(daySum.dF * relMult)} / У ${Math.round(daySum.dC * relMult)} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
@@ -2049,7 +2049,7 @@
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
                   <div style="display:flex; gap:6px;">
-                    <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">👨‍🍳 Рецепт</button>
+                    <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${uiIcon('chef_hat')} Рецепт</button>
                     <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>
                   </div>
                 </div>
@@ -2447,8 +2447,8 @@
         </button>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
           <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('checklist')} Список</button>
-          <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">🔗 Ссылка</button>
-          <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">🧂 Специи</button>
+          <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('link')} Ссылка</button>
+          <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
         </div>
       </div>
 
@@ -2800,7 +2800,7 @@
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="btn-download-ics" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📆 В Календарь (.ics)</button>
-            <button id="btn-test-notify" class="btn-secondary">🔔 Тест уведомления</button>
+            <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест уведомления</button>
           </div>
           <details class="ics-help">
             <summary>ℹ️ Что такое файл .ics и как его открыть?</summary>
@@ -3033,8 +3033,8 @@
           <div class="pill-group" style="gap:6px;">
             ${[
               { id: 'auto', label: 'Авто' },
-              { id: 'light', label: '☀️ Светлая' },
-              { id: 'dark', label: '🌙 Тёмная' },
+              { id: 'light', label: `${uiIcon('theme_light')} Светлая` },
+              { id: 'dark', label: `${uiIcon('theme_dark')} Тёмная` },
             ].map(t => `<button type="button" class="pill-btn ${(state.themeMode || 'auto') === t.id ? 'active' : ''}" data-theme-mode="${t.id}" style="flex:1; justify-content:center;">${t.label}</button>`).join('')}
           </div>
         </div>
@@ -3042,29 +3042,29 @@
 
       <div class="panel feedback-settings-panel" style="margin-top:12px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-          <div style="font-weight:800; font-size:15.5px; color:var(--ink);">💡 Идеи и отзывы</div>
+          <div style="font-weight:800; font-size:15.5px; color:var(--ink); display:flex; align-items:center; gap:7px;">${uiIcon('idea', 'ui-icon-md')} Идеи и отзывы</div>
           <span class="feedback-pill-tag">Читаем лично</span>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); line-height:1.42; margin-bottom:12px;">
           Мы стараемся сделать реально крутое и удобное приложение для еды и покупок. Если у тебя есть идея, не хватает любимого магазина или что-то сработало не так — напиши прямо сюда!
         </div>
-        <button type="button" class="btn-primary" data-open-feedback style="width:100%; justify-content:center; min-height:44px; font-weight:800;">
-          ✍️ Написать идею или отзыв
+        <button type="button" class="btn-primary" data-open-feedback style="width:100%; justify-content:center; min-height:44px; font-weight:800; gap:7px;">
+          ${uiIcon('feedback')} Написать идею или отзыв
         </button>
       </div>
 
       <div class="panel donate-stars-panel" style="margin-top:12px; background:linear-gradient(135deg, #FFFBF3 0%, #FFF6E6 100%); border-color:#F2DFC0;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-          <div style="font-weight:800; font-size:15.5px; color:var(--ink);">☕ Поддержать проект</div>
+          <div style="font-weight:800; font-size:15.5px; color:var(--ink); display:flex; align-items:center; gap:7px;">${uiIcon('gift_star', 'ui-icon-md')} Поддержать проект</div>
           <span style="font-size:11.5px; font-weight:800; color:#B45309; background:#FEF3C7; padding:3px 8px; border-radius:999px;">Telegram Stars</span>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); line-height:1.4; margin-bottom:12px;">
           «Сытый Бэг» полностью бесплатный и без рекламы. Если приложение помогает экономить время и бюджет — можно угостить автора кофе!
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
-          <button type="button" class="btn-secondary" data-donate-stars="50" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px;">50 ⭐</button>
-          <button type="button" class="btn-secondary" data-donate-stars="100" style="justify-content:center; font-weight:800; background:#fff; border-color:#E67E22; color:#B45309; min-height:42px;">100 ⭐</button>
-          <button type="button" class="btn-secondary" data-donate-stars="250" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px;">250 ⭐</button>
+          <button type="button" class="btn-secondary" data-donate-stars="50" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">50 ${uiIcon('star')}</button>
+          <button type="button" class="btn-secondary" data-donate-stars="100" style="justify-content:center; font-weight:800; background:#fff; border-color:#E67E22; color:#B45309; min-height:42px; gap:5px;">100 ${uiIcon('star')}</button>
+          <button type="button" class="btn-secondary" data-donate-stars="250" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">250 ${uiIcon('star')}</button>
         </div>
       </div>
     `;
@@ -5225,9 +5225,9 @@
       document.getElementById('modal-body').innerHTML = `
         <div class="pill-group modal-tabs-4" style="margin-bottom:12px; gap:4px;">
           <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
-          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">🌐 Онлайн</button>
+          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
           <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe">${uiIcon('recipe_book')} Рецепт</button>
-          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">➕ Своё</button>
+          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
         </div>
 
         ${mode === 'search' ? `
@@ -5275,7 +5275,7 @@
               <div class="barcode-scanner-bar">
                 <div class="barcode-scanner-status" id="barcode-status">Открываем камеру…</div>
                 <div class="barcode-scanner-actions">
-                  <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">📸 По фото</label>
+                  <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">${uiIcon('camera')} По фото</label>
                   <input id="barcode-photo-fallback" type="file" accept="image/*" capture="environment" style="display:none;" />
                   <button type="button" id="btn-barcode-close" class="barcode-bar-btn">✕ Закрыть</button>
                 </div>
@@ -5455,7 +5455,7 @@
                 <input id="cr-ing-search" class="text-input" type="text" placeholder="Поиск продукта, бренда или штрихкода..." value="${escapeHtml(crIngQuery)}" />
                 <button type="button" id="btn-cr-scan-barcode" class="search-scan-inline-btn ${scannerOpen && scannerTarget === 'recipe' ? 'active' : ''}" title="Сканировать штрихкод упаковки в рецепт" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
               </div>
-              <button type="button" id="btn-cr-online-search" class="btn-secondary" style="width:auto; min-height:42px; padding:8px 11px; flex-shrink:0; font-weight:800;" title="Искать в онлайн-базе 77 800+" ${crOnlineLoading ? 'disabled' : ''}>${crOnlineLoading ? '…' : '🌐'}</button>
+              <button type="button" id="btn-cr-online-search" class="btn-secondary" style="width:auto; min-height:42px; padding:8px 11px; flex-shrink:0; font-weight:800;" title="Искать в онлайн-базе 77 800+" ${crOnlineLoading ? 'disabled' : ''}>${crOnlineLoading ? '…' : uiIcon('globe')}</button>
             </div>
             ${scannerOpen && scannerTarget === 'recipe' ? `
               <div class="barcode-scanner-box" id="barcode-scanner-box">
@@ -5466,7 +5466,7 @@
                 <div class="barcode-scanner-bar">
                   <div class="barcode-scanner-status" id="barcode-status">Открываем камеру…</div>
                   <div class="barcode-scanner-actions">
-                    <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">📸 По фото</label>
+                    <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">${uiIcon('camera')} По фото</label>
                     <input id="barcode-photo-fallback" type="file" accept="image/*" capture="environment" style="display:none;" />
                     <button type="button" id="btn-barcode-close" class="barcode-bar-btn">✕ Закрыть</button>
                   </div>
