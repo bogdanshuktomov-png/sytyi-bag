@@ -3555,6 +3555,16 @@
           <button type="button" class="btn-secondary" data-donate-stars="500" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">500 ${uiIcon('star')}</button>
         </div>
       </div>
+
+      <div class="panel" style="margin-top:12px;">
+        <div style="font-weight:800; font-size:15px; color:var(--ink); margin-bottom:4px;">🗑️ Начать с чистого листа</div>
+        <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">
+          Сбросит профиль, магазин, меню, корзину, стоп-лист и дневник — откроется первый шаг настройки, как при первом запуске.
+        </div>
+        <button type="button" id="btn-reset-all-data" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; color:#DC2626; border-color:rgba(220,38,38,0.3);">
+          🔄 Сбросить всё и начать заново
+        </button>
+      </div>
     `;
   }
 
@@ -3586,6 +3596,10 @@
 
     document.getElementById('btn-open-stoplist')?.addEventListener('click', () => {
       openStopListModal();
+    });
+
+    document.getElementById('btn-reset-all-data')?.addEventListener('click', () => {
+      openResetAllConfirmModal();
     });
 
     document.getElementById('btn-regen-week')?.addEventListener('click', () => {
@@ -5179,6 +5193,46 @@
     };
 
     renderBody();
+    document.getElementById('recipe-modal').classList.remove('hidden');
+  }
+
+  function openResetAllConfirmModal() {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '🔄';
+    document.getElementById('modal-title').textContent = 'Начать всё заново?';
+    document.getElementById('modal-subtitle').textContent = 'Полный сброс данных приложения';
+
+    document.getElementById('modal-body').innerHTML = `
+      <div style="font-size:13.5px; color:var(--ink-muted); line-height:1.48; margin-bottom:16px;">
+        Все текущие настройки, профиль, выбранный магазин, меню, корзина, стоп-лист, остатки и дневник будут удалены. Приложение откроется с первого шага, как при первом запуске.
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button type="button" id="btn-confirm-reset-cancel" class="btn-secondary" style="justify-content:center; min-height:44px; font-weight:800;">
+          Отмена
+        </button>
+        <button type="button" id="btn-confirm-reset-yes" class="btn-primary" style="justify-content:center; min-height:44px; font-weight:800; background:#DC2626; border-color:#DC2626;">
+          Да, сбросить
+        </button>
+      </div>
+    `;
+
+    document.getElementById('btn-confirm-reset-cancel')?.addEventListener('click', () => {
+      closeRecipeModal();
+    });
+
+    document.getElementById('btn-confirm-reset-yes')?.addEventListener('click', () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      state = JSON.parse(JSON.stringify(defaultState));
+      state.activeDay = getTodayWeekIndex();
+      try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('warning'); } catch (_) {}
+      closeRecipeModal();
+      applyTheme();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('🔄 Всё сброшено — можно настроить с чистого листа!');
+    });
+
     document.getElementById('recipe-modal').classList.remove('hidden');
   }
 
