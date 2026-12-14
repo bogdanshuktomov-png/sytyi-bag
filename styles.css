@@ -3422,6 +3422,29 @@ textarea::placeholder {
   color: #fff;
 }
 
+.ing-stop-trigger {
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.06);
+  color: #B91C1C;
+  border-radius: var(--radius-pill);
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ing-stop-trigger:hover {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+html.theme-dark .ing-stop-trigger {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.12);
+  color: #FCA5A5;
+}
+
 .ing-stepper {
   display: flex;
   align-items: center;

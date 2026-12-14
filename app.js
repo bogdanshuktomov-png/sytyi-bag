@@ -3448,6 +3448,16 @@
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
           </button>
 
+          <button id="btn-open-stoplist" class="settings-action-card" type="button">
+            <div>
+              <div class="settings-action-title">🚫 Стоп-лист продуктов и аллергии${((p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0)) > 0 ? ` <span class="carry-pill" style="margin-left:6px;">${(p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0)}</span>` : ''}</div>
+              <div class="settings-action-sub">${(p.customStops?.length || 0) > 0
+                ? `Исключено: ${escapeHtml(p.customStops.slice(0, 3).join(', '))}${p.customStops.length > 3 ? ` и ещё ${p.customStops.length - 3}` : ''}`
+                : 'Убрать нелюбимые продукты (чечевица, нут и др.) и аллергены в 1 клик'}</div>
+            </div>
+            <span style="font-size:18px; color:var(--ink-muted);">›</span>
+          </button>
+
           <button id="btn-regen-week" class="settings-action-card" type="button">
             <div>
               <div class="settings-action-title">🎲 Обновить блюда в меню</div>
@@ -3572,6 +3582,10 @@
 
     document.getElementById('btn-edit-quiz')?.addEventListener('click', () => {
       state.view = 'wizard'; state.step = 1; render();
+    });
+
+    document.getElementById('btn-open-stoplist')?.addEventListener('click', () => {
+      openStopListModal();
     });
 
     document.getElementById('btn-regen-week')?.addEventListener('click', () => {
@@ -4994,6 +5008,178 @@
     renderBook();
     document.getElementById('recipe-modal').classList.remove('hidden');
     syncTgBackButton();
+  }
+
+  function getCleanStopLabel(rawName) {
+    let s = String(rawName || '').split(' (')[0].trim();
+    s = s.replace(/\s+\d+(?:[.,]\d+)?%$/i, '').trim();
+    s = s.replace(/\s+(?:конс\.|консервированный|консервированная|зам\.|замороженные|замороженная|свежие|свежий|свежая|свежемороженая|длиннозёрный|классический|натуральный|дижонская|цельнозерновой|цельнозерновые|тонкий|очищенные|колотый|сезонные)$/i, '').trim();
+    if (/^чечевица\s+красная$/i.test(s)) s = 'Чечевица';
+    return s || String(rawName || '').trim();
+  }
+
+  function pluralizeDishes(n) {
+    const abs = Math.abs(n) % 100;
+    const mod10 = abs % 10;
+    if (abs > 10 && abs < 20) return 'блюд';
+    if (mod10 === 1) return 'блюдо';
+    if (mod10 >= 2 && mod10 <= 4) return 'блюда';
+    return 'блюд';
+  }
+
+  function excludeIngredientEverywhere(rawName) {
+    const stopLabel = getCleanStopLabel(rawName);
+    if (!stopLabel) return;
+    if (!Array.isArray(state.profile.customStops)) state.profile.customStops = [];
+    const norm = stopLabel.toLowerCase();
+    const exists = state.profile.customStops.some(x => String(x || '').trim().toLowerCase() === norm);
+    if (!exists) {
+      state.profile.customStops.push(stopLabel);
+    }
+    const res = window.RationEngine.replaceStopListMeals(state.plan, state.profile, state.customRecipes);
+    try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light'); } catch (_) {}
+    closeRecipeModal();
+    render();
+    if (res.replacedCount > 0) {
+      showToast(`🚫 Исключили «${stopLabel}» — заменили ${res.replacedCount} ${pluralizeDishes(res.replacedCount)} в меню`);
+    } else {
+      showToast(`🚫 «${stopLabel}» добавлен в стоп-лист — больше не попадёт в меню`);
+    }
+  }
+
+  function openStopListModal() {
+    const p = state.profile;
+    if (!Array.isArray(p.allergies)) p.allergies = [];
+    if (!Array.isArray(p.dislikes)) p.dislikes = [];
+    if (!Array.isArray(p.customStops)) p.customStops = [];
+
+    const ingNames = Array.from(new Set(
+      Object.values(window.INGREDIENTS_DB).map(i => getCleanStopLabel(i.name))
+    ));
+
+    const renderBody = () => {
+      const matchInfo = window.RationEngine.countMatchingRecipes(p);
+      const isLowPool = matchInfo.matched < 25;
+      const hasAnyStop = p.allergies.length > 0 || p.dislikes.length > 0 || p.customStops.length > 0;
+
+      document.getElementById('modal-hero').classList.add('hidden');
+      document.getElementById('modal-header-std').classList.remove('hidden');
+      document.getElementById('modal-emoji').textContent = '🚫';
+      document.getElementById('modal-title').textContent = 'Стоп-лист и аллергии';
+      document.getElementById('modal-subtitle').textContent = 'Исключённые продукты больше не попадут в меню и корзину';
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="section-caption" style="margin-top:0;">ИСКЛЮЧИТЬ КОНКРЕТНЫЙ ПРОДУКТ</div>
+        <div class="input-row">
+          <input id="modal-stop-input" class="text-input" type="text" list="modal-stop-ing-list" placeholder="Например: чечевица, нут, брокколи..." />
+          <datalist id="modal-stop-ing-list">
+            ${ingNames.map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}
+          </datalist>
+          <button id="modal-stop-add" class="add-btn" type="button" aria-label="Добавить">+</button>
+        </div>
+        ${p.customStops.length > 0 ? `
+          <div class="tags-wrap">
+            ${p.customStops.map((s, idx) => `
+              <span class="chip-tag">${escapeHtml(s)} <button type="button" data-modal-remove-stop="${idx}" aria-label="Удалить">×</button></span>
+            `).join('')}
+          </div>
+        ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">Пока ничего не добавлено — введи продукт выше или нажми «🚫 Не ем» прямо в рецепте.</div>`}
+
+        <div class="section-caption">✕ НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
+        <div class="grid-4">
+          ${window.DISLIKES_LIST.map(d => `
+            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected-warn' : ''}" data-modal-dislike="${d.id}" style="padding:11px 6px;">
+              <span class="check-dot warn">✕</span>
+              <span class="emoji-md">${d.icon}</span>
+              <div class="card-label" style="font-size:12px;">${d.label}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="section-caption">🚫 АЛЛЕРГИИ (СТРОГО ИСКЛЮЧАЕМ)</div>
+        <div class="grid-4">
+          ${window.ALLERGIES_LIST.map(a => `
+            <div class="select-card ${p.allergies.includes(a.id) ? 'selected-danger' : ''}" data-modal-allergy="${a.id}" style="padding:11px 6px;">
+              <span class="check-dot danger">🚫</span>
+              <span class="emoji-md">${a.icon}</span>
+              <div class="card-label" style="font-size:12px;">${a.label}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="callout ${isLowPool ? 'warn' : 'good'}" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="tabular" style="font-size:13px;">
+            ${isLowPool
+              ? `<strong>⚠️ Осталось ${matchInfo.matched} из ${matchInfo.total} блюд</strong> — если снять пару ограничений, меню будет разнообразнее.`
+              : `<strong>✅ Под твои фильтры подходит ${matchInfo.matched} из ${matchInfo.total} блюд</strong>`}
+          </div>
+          ${hasAnyStop ? '<button type="button" id="btn-modal-reset-stops" class="link-btn" style="font-size:12.5px;">Сбросить всё</button>' : ''}
+        </div>
+
+        <button type="button" id="btn-modal-apply-stops" class="btn-primary" style="width:100%; justify-content:center; margin-top:14px; min-height:46px; font-weight:800;">
+          🔄 Применить и обновить блюда в меню
+        </button>
+      `;
+
+      const addStop = () => {
+        const inp = document.getElementById('modal-stop-input');
+        const val = (inp?.value || '').trim();
+        if (!val) return;
+        const norm = val.toLowerCase();
+        if (!p.customStops.some(x => String(x || '').trim().toLowerCase() === norm)) {
+          p.customStops.push(val);
+        }
+        render();
+        renderBody();
+      };
+
+      document.getElementById('modal-stop-add')?.addEventListener('click', addStop);
+      document.getElementById('modal-stop-input')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); addStop(); }
+      });
+      document.querySelectorAll('[data-modal-remove-stop]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          p.customStops.splice(Number(btn.dataset.modalRemoveStop), 1);
+          render();
+          renderBody();
+        });
+      });
+      document.querySelectorAll('[data-modal-dislike]').forEach(el => {
+        el.addEventListener('click', () => {
+          toggleArr(p.dislikes, el.dataset.modalDislike);
+          render();
+          renderBody();
+        });
+      });
+      document.querySelectorAll('[data-modal-allergy]').forEach(el => {
+        el.addEventListener('click', () => {
+          toggleArr(p.allergies, el.dataset.modalAllergy);
+          render();
+          renderBody();
+        });
+      });
+      document.getElementById('btn-modal-reset-stops')?.addEventListener('click', () => {
+        p.allergies = [];
+        p.dislikes = [];
+        p.customStops = [];
+        render();
+        renderBody();
+      });
+      document.getElementById('btn-modal-apply-stops')?.addEventListener('click', () => {
+        const res = window.RationEngine.replaceStopListMeals(state.plan, p, state.customRecipes);
+        try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light'); } catch (_) {}
+        closeRecipeModal();
+        render();
+        if (res.replacedCount > 0) {
+          showToast(`🔄 Заменили ${res.replacedCount} ${pluralizeDishes(res.replacedCount)} по твоему стоп-листу`);
+        } else {
+          showToast('✅ Стоп-лист сохранён — в текущем меню конфликтов нет');
+        }
+      });
+    };
+
+    renderBody();
+    document.getElementById('recipe-modal').classList.remove('hidden');
   }
 
   function openFeedbackModal() {
@@ -7014,6 +7200,7 @@
               <div class="recipe-ing-name-wrap">
                 <span class="recipe-ing-name">${escapeHtml(db.name)}${isSwapped ? ' <span class="ing-edited-dot">изм.</span>' : ''}${isFromCarry ? ' <span class="fridge-pill-soft">🧊 Из остатков</span>' : (isFromFridge ? ' <span class="fridge-pill-soft">🧊 Из холодильника</span>' : '')}</span>
                 ${swaps.length > 0 ? `<button type="button" class="ing-swap-trigger ${isExpanded ? 'active' : ''}" data-expand-swap="${idx}" title="Заменить продукт">⇄ Заменить</button>` : ''}
+                <button type="button" class="ing-stop-trigger" data-stop-ing="${idx}" data-stop-name="${escapeHtml(db.name)}" title="Исключить все блюда с этим продуктом">🚫 Не ем</button>
               </div>
               <div class="recipe-ing-macros tabular">
                 ${ing.qty <= 0
@@ -7237,6 +7424,12 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.expandSwap);
         openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx === idx ? -1 : idx);
+      });
+    });
+
+    document.querySelectorAll('[data-stop-ing]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        excludeIngredientEverywhere(btn.dataset.stopName || '');
       });
     });
 

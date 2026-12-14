@@ -1082,6 +1082,9 @@ window.RationEngine = (() => {
       let bestCombo = null;
       let bestTotalScore = -Infinity;
       let bestDayScale = baseCalScale;
+      let bestFallbackCombo = null;
+      let bestFallbackScore = -Infinity;
+      let bestFallbackScale = baseCalScale;
 
       const fixedList = Object.values(fixedMeals);
       if (freeMeals.length === 0) {
@@ -1092,10 +1095,14 @@ window.RationEngine = (() => {
         const freeLists = freeMeals.map(m => topByMeal[m]);
         forEachCombo(freeLists, (comboItems) => {
           const chosenMap = { ...fixedMeals };
+          const dayIds = new Set(fixedList.map(r => r.id));
+          let hasSameDayDup = false;
           let prefScore = 0;
           const allRecipes = [...fixedList];
           for (let i = 0; i < freeMeals.length; i++) {
             const item = comboItems[i];
+            if (dayIds.has(item.recipe.id)) hasSameDayDup = true;
+            dayIds.add(item.recipe.id);
             chosenMap[freeMeals[i]] = item.recipe;
             prefScore += item.baseScore;
             allRecipes.push(item.recipe);
@@ -1105,17 +1112,31 @@ window.RationEngine = (() => {
           if (!ev.valid) return;
 
           const totalScore = (prefScore / freeMeals.length) - ev.macroError * 78 * macroWeight - ev.proteinRepeatPenalty;
-          if (totalScore > bestTotalScore) {
-            bestTotalScore = totalScore;
-            bestCombo = chosenMap;
-            bestDayScale = ev.optScale;
+          if (!hasSameDayDup) {
+            if (totalScore > bestTotalScore) {
+              bestTotalScore = totalScore;
+              bestCombo = chosenMap;
+              bestDayScale = ev.optScale;
+            }
+          } else if (totalScore > bestFallbackScore) {
+            bestFallbackScore = totalScore;
+            bestFallbackCombo = chosenMap;
+            bestFallbackScale = ev.optScale;
           }
         });
+        if (!bestCombo && bestFallbackCombo) {
+          bestCombo = bestFallbackCombo;
+          bestDayScale = bestFallbackScale;
+        }
       }
 
       const dayMeals = {};
+      const chosenDayIds = new Set();
       for (const m of activeMeals) {
-        const chosen = bestCombo ? bestCombo[m] : pools[m][0];
+        const chosen = (bestCombo && bestCombo[m])
+          || pools[m].find(r => !chosenDayIds.has(r.id))
+          || pools[m][0];
+        chosenDayIds.add(chosen.id);
         const isSoupRepeat = Boolean(fixedSoupSlots[m]);
         const isRepeat = Boolean(fixedMeals[m]) && !isSoupRepeat;
         if (!isRepeat && !isSoupRepeat) {
@@ -1165,7 +1186,15 @@ window.RationEngine = (() => {
   function swapMeal(plan, dayIndex, mealKey, profile) {
     const pool = getCandidatePool(mealKey, profile);
     const currentId = plan.days[dayIndex].meals[mealKey].recipeId;
-    const alternatives = pool.filter(r => r.id !== currentId);
+    const sameDayIds = new Set();
+    Object.entries(plan.days[dayIndex].meals).forEach(([mk, entry]) => {
+      if (mk !== mealKey && entry && !entry.skipped && entry.recipeId) {
+        sameDayIds.add(entry.recipeId);
+      }
+    });
+    const noCurrent = pool.filter(r => r.id !== currentId);
+    const noSameDay = noCurrent.filter(r => !sameDayIds.has(r.id));
+    const alternatives = noSameDay.length > 0 ? noSameDay : noCurrent;
     if (alternatives.length === 0) return plan;
 
     const used = {};
@@ -1233,6 +1262,36 @@ window.RationEngine = (() => {
     };
     recalcDayCalScale(plan.days[dayIndex].meals, targets);
     return plan;
+  }
+
+  function replaceStopListMeals(plan, profile, customRecipes = []) {
+    if (!plan || !Array.isArray(plan.days)) return { plan, replacedCount: 0 };
+    const customStops = (profile.customStops || []).map(s => String(s || '').trim().toLowerCase()).filter(Boolean);
+    const dislikes = profile.dislikes || [];
+    const allergies = profile.allergies || [];
+    let replacedCount = 0;
+
+    for (let dIdx = 0; dIdx < plan.days.length; dIdx++) {
+      const day = plan.days[dIdx];
+      if (!day || !day.meals) continue;
+      for (const [mk, entry] of Object.entries(day.meals)) {
+        if (!entry || entry.skipped || !entry.recipeId) continue;
+        const r = findRecipe(entry.recipeId, customRecipes);
+        if (!r) continue;
+        const hasStop =
+          hasAllergenConflict(r, allergies) ||
+          dislikes.some(d => isBlockedByDislike(r, d, true)) ||
+          hasCustomStopConflict(r, customStops);
+        if (hasStop) {
+          const prevId = entry.recipeId;
+          swapMeal(plan, dIdx, mk, profile);
+          if (plan.days[dIdx]?.meals?.[mk]?.recipeId !== prevId) {
+            replacedCount++;
+          }
+        }
+      }
+    }
+    return { plan, replacedCount };
   }
 
   // ===== 🆘 КНОПКА «УСТАЛ / ДО 12 МИН» НА ЛЮБОЙ ДЕНЬ =====
@@ -1435,9 +1494,11 @@ window.RationEngine = (() => {
               if (r2) otherDayRecipes.push(r2);
             });
             const curDayEval = evaluateDayCombo([...otherDayRecipes, curRecipe], targets);
+            const sameDayIds = new Set(otherDayRecipes.map(r2 => r2.id));
 
             for (const cand of pool) {
               if (cand.id === curRecipe.id) continue;
+              if (sameDayIds.has(cand.id)) continue;
               if (!allowRep && usedWeekIds.has(cand.id)) continue;
               const candCost = calcRecipeBaseCost(cand, storeFactor, promos) * entry.portionFactor * entry.calScale;
               if (candCost >= curCost * 0.99) continue;
@@ -3322,6 +3383,7 @@ window.RationEngine = (() => {
     getCandidatePool,
     generateWeekPlan,
     swapMeal,
+    replaceStopListMeals,
     makeLazyDay,
     detectSharedBasePrep,
     getStoreSubOptions,
