@@ -2143,7 +2143,7 @@
       <div class="diary-panel tabular">
         <div class="diary-head">
           <div>
-            <div class="diary-title">🔥 Дневник КБЖУ · ${day.dayName}${activeMember ? ` (${escapeHtml(activeMember.name)})` : ''}</div>
+            <div class="diary-title">🔥 КБЖУ${activeMember ? ` (${escapeHtml(activeMember.name)})` : ''}</div>
             <div class="diary-sub">
               Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${Math.round(daySum.dKcal * relMult)} ккал
             </div>
@@ -2205,7 +2205,7 @@
       })()}
 
       <div class="panel" style="margin-top:14px; margin-bottom:0;">
-        <div style="font-weight:800; font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} Блюда по плану — отметь съеденное</div>
+        <div style="font-weight:800; font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ОТМЕТЬ СЪЕДЕННОЕ</div>
         <div class="diary-meals-list">
           ${Object.entries(day.meals).map(([mealKey, entry]) => {
             const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);

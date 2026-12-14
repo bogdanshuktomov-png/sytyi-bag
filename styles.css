@@ -2833,6 +2833,7 @@ textarea::placeholder {
   padding: 5px 11px;
   font-size: 12px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
@@ -4737,10 +4738,18 @@ textarea::placeholder {
   margin-top: 2px;
 }
 
+.diary-meal-info {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
 .diary-meal-controls {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 6px;
+  margin-left: auto;
   flex-shrink: 0;
 }
 
