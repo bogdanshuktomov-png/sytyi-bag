@@ -909,6 +909,10 @@
         weight: p.weight || 76,
         height: p.height || 178,
         activity: p.activity || 1.375,
+        macroMode: p.macroMode || 'auto',
+        customP: p.customP || 140,
+        customF: p.customF || 65,
+        customC: p.customC || 190,
       });
     } else {
       // Синхронизируем 1-го участника с базовыми полями
@@ -921,6 +925,10 @@
         weight: p.weight,
         height: p.height,
         activity: p.activity,
+        macroMode: p.members[0].macroMode || p.macroMode || 'auto',
+        customP: p.members[0].customP ?? p.customP ?? 140,
+        customF: p.members[0].customF ?? p.customF ?? 65,
+        customC: p.members[0].customC ?? p.customC ?? 190,
       };
     }
     while (p.members.length < count) {
@@ -934,6 +942,10 @@
         weight: altFemale ? 60 : 78,
         height: altFemale ? 166 : 178,
         activity: 1.375,
+        macroMode: 'auto',
+        customP: altFemale ? 105 : 140,
+        customF: altFemale ? 55 : 65,
+        customC: altFemale ? 150 : 190,
       });
     }
     if (state.activeMemberIdx >= count) state.activeMemberIdx = 0;
@@ -1361,11 +1373,31 @@
     if (step === 5) {
       ensureMembers();
       const targets = window.RationEngine.calcDailyTargets(p);
-      const isCustom = p.macroMode === 'custom';
-      const isMulti = !isCustom && p.adults > 1;
+      const isMulti = p.adults > 1;
       const mIdx = isMulti ? Math.min(state.activeMemberIdx || 0, p.adults - 1) : 0;
       const cur = isMulti ? p.members[mIdx] : p;
+      const isCustom = (cur.macroMode || 'auto') === 'custom';
       return `
+        ${isMulti ? `
+          <div class="member-tabs">
+            ${p.members.slice(0, p.adults).map((m, idx) => {
+              const mt = window.RationEngine.calcPersonTargets(m);
+              const icon = m.gender === 'female' ? '👩' : '👨';
+              return `
+                <button type="button" class="member-tab ${idx === mIdx ? 'active' : ''}" data-member-tab="${idx}">
+                  <span class="member-tab-name">${icon} ${escapeHtml(m.name || `Человек ${idx + 1}`)}</span>
+                  <span class="member-tab-kcal tabular">${mt.isCustom ? '🎯 ' : ''}${mt.kcal} ккал</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="stat-field" style="margin-bottom:12px;">
+            <label for="inp-member-name">Имя участника ${mIdx + 1}</label>
+            <input id="inp-member-name" type="text" maxlength="24" value="${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}" placeholder="Например: Аня или Дима" />
+          </div>
+        ` : ''}
+
         <div class="pill-group" style="margin-bottom:14px;">
           <button class="pill-btn ${!isCustom ? 'active' : ''}" data-macro-mode="auto" style="flex:1; text-align:center;">⚖️ Авторасчёт</button>
           <button class="pill-btn ${isCustom ? 'active' : ''}" data-macro-mode="custom" style="flex:1; text-align:center;">🎯 Свои Б/Ж/У вручную</button>
@@ -1374,44 +1406,24 @@
         ${isCustom ? `
           <div class="panel">
             <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
-              Укажи желаемую суточную норму в граммах — алгоритм подберёт связку блюд на каждый день максимально близко к твоим цифрам (погрешность ≈ ±10%).
+              Укажи желаемую суточную норму в граммах${isMulti ? ` для <strong>${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}</strong>` : ''} — алгоритм подберёт связку блюд на каждый день максимально близко к этим цифрам (погрешность ≈ ±10%).
             </div>
             <div class="stats-grid" style="margin-top:0;">
               <div class="stat-field">
                 <label for="inp-custom-p">Белки (г)</label>
-                <input id="inp-custom-p" class="tabular" type="number" min="40" max="350" value="${p.customP || 140}" />
+                <input id="inp-custom-p" class="tabular" type="number" min="40" max="350" value="${cur.customP || 140}" />
               </div>
               <div class="stat-field">
                 <label for="inp-custom-f">Жиры (г)</label>
-                <input id="inp-custom-f" class="tabular" type="number" min="25" max="200" value="${p.customF || 65}" />
+                <input id="inp-custom-f" class="tabular" type="number" min="25" max="200" value="${cur.customF || 65}" />
               </div>
               <div class="stat-field">
                 <label for="inp-custom-c">Углеводы (г)</label>
-                <input id="inp-custom-c" class="tabular" type="number" min="30" max="550" value="${p.customC || 190}" />
+                <input id="inp-custom-c" class="tabular" type="number" min="30" max="550" value="${cur.customC || 190}" />
               </div>
             </div>
           </div>
         ` : `
-          ${isMulti ? `
-            <div class="member-tabs">
-              ${p.members.slice(0, p.adults).map((m, idx) => {
-                const mt = window.RationEngine.calcPersonTargets(m);
-                const icon = m.gender === 'female' ? '👩' : '👨';
-                return `
-                  <button type="button" class="member-tab ${idx === mIdx ? 'active' : ''}" data-member-tab="${idx}">
-                    <span class="member-tab-name">${icon} ${escapeHtml(m.name || `Человек ${idx + 1}`)}</span>
-                    <span class="member-tab-kcal tabular">${mt.kcal} ккал</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-
-            <div class="stat-field" style="margin-bottom:12px;">
-              <label for="inp-member-name">Имя участника ${mIdx + 1}</label>
-              <input id="inp-member-name" type="text" maxlength="24" value="${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}" placeholder="Например: Аня или Дима" />
-            </div>
-          ` : ''}
-
           <div class="grid-2">
             <div class="select-card ${cur.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
               <span class="check-dot">✓</span>
@@ -1956,25 +1968,6 @@
       saveState();
     });
 
-    document.querySelectorAll('[data-macro-mode]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.profile.macroMode = btn.dataset.macroMode;
-        render();
-      });
-    });
-    document.getElementById('inp-custom-p')?.addEventListener('change', e => {
-      state.profile.customP = Math.max(40, Math.min(350, Number(e.target.value) || 140));
-      render();
-    });
-    document.getElementById('inp-custom-f')?.addEventListener('change', e => {
-      state.profile.customF = Math.max(25, Math.min(200, Number(e.target.value) || 65));
-      render();
-    });
-    document.getElementById('inp-custom-c')?.addEventListener('change', e => {
-      state.profile.customC = Math.max(30, Math.min(550, Number(e.target.value) || 190));
-      render();
-    });
-
     const updateActiveMember = (field, value) => {
       ensureMembers();
       const idx = state.profile.adults > 1 ? Math.min(state.activeMemberIdx || 0, state.profile.adults - 1) : 0;
@@ -1984,6 +1977,36 @@
       }
       render();
     };
+
+    document.querySelectorAll('[data-macro-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.macroMode;
+        ensureMembers();
+        const idx = state.profile.adults > 1 ? Math.min(state.activeMemberIdx || 0, state.profile.adults - 1) : 0;
+        const m = state.profile.members[idx];
+        if (mode === 'custom' && (m.customP == null || m.customF == null || m.customC == null)) {
+          const auto = window.RationEngine.calcPersonTargets({ ...m, macroMode: 'auto' });
+          m.customP = m.customP ?? auto.p;
+          m.customF = m.customF ?? auto.f;
+          m.customC = m.customC ?? auto.c;
+          if (idx === 0) {
+            state.profile.customP = m.customP;
+            state.profile.customF = m.customF;
+            state.profile.customC = m.customC;
+          }
+        }
+        updateActiveMember('macroMode', mode);
+      });
+    });
+    document.getElementById('inp-custom-p')?.addEventListener('change', e => {
+      updateActiveMember('customP', Math.max(40, Math.min(350, Number(e.target.value) || 140)));
+    });
+    document.getElementById('inp-custom-f')?.addEventListener('change', e => {
+      updateActiveMember('customF', Math.max(25, Math.min(200, Number(e.target.value) || 65)));
+    });
+    document.getElementById('inp-custom-c')?.addEventListener('change', e => {
+      updateActiveMember('customC', Math.max(30, Math.min(550, Number(e.target.value) || 190)));
+    });
 
     document.querySelectorAll('[data-member-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -5361,7 +5384,6 @@
     };
     let crName = editingRec ? (editingRec.name || '') : '';
     let crPhoto = editingRec ? (editingRec.photo || '') : '';
-    let crPhotoGalleryOpen = false;
     let crSteps = (editingRec && Array.isArray(editingRec.steps) && editingRec.steps.length > 0)
       ? editingRec.steps.map(s => String(s))
       : [];
@@ -5371,25 +5393,6 @@
     let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
     let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
     let recipeSubView = opts.recipeSubView || ((!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder');
-
-    const CR_PHOTO_PRESETS = [
-      { label: 'Курица/мясо', src: 'assets/lunch_chicken.jpg' },
-      { label: 'Паста', src: 'assets/lunch_pasta.jpg' },
-      { label: 'Рыба', src: 'assets/lunch_fish.jpg' },
-      { label: 'Суп', src: 'assets/lunch_soup.jpg' },
-      { label: 'Салат/боул', src: 'assets/dinner_salad.jpg' },
-      { label: 'Плов', src: 'assets/plov_rice.jpg' },
-      { label: 'Котлеты/пюре', src: 'assets/cutlets_puree.jpg' },
-      { label: 'Вок/лапша', src: 'assets/asian_noodles_wok.jpg' },
-      { label: 'Яйца/омлет', src: 'assets/breakfast_eggs.jpg' },
-      { label: 'Каша', src: 'assets/breakfast_oats.jpg' },
-      { label: 'Сырники', src: 'assets/breakfast_syrniki.jpg' },
-      { label: 'Пицца', src: 'assets/lavash_pizza.jpg' },
-      { label: 'Бургер/тако', src: 'assets/burger_taco.jpg' },
-      { label: 'Шаурма/ролл', src: 'assets/streetfood_shawarma.jpg' },
-      { label: 'Овощной боул', src: 'assets/bean_chickpea_bowl.jpg' },
-      { label: 'Десерт', src: 'assets/mug_brownie.jpg' },
-    ];
 
     const compressRecipePhotoFile = (file) => new Promise((resolve, reject) => {
       if (!file) return reject(new Error('Файл не выбран'));
@@ -6154,21 +6157,10 @@
                       <input id="cr-photo-camera" type="file" accept="image/*" capture="environment" style="display:none;" />
                       <label for="cr-photo-upload" class="cr-photo-btn">🖼️ Загрузить</label>
                       <input id="cr-photo-upload" type="file" accept="image/*" style="display:none;" />
-                      <button type="button" id="btn-cr-photo-gallery" class="cr-photo-btn ${crPhotoGalleryOpen ? 'active' : ''}">🎨 Выбрать</button>
                       ${crPhoto ? `<button type="button" id="btn-cr-photo-reset" class="cr-photo-btn">✕ Сбросить</button>` : ''}
                     </div>
                   </div>
                 </div>
-                ${crPhotoGalleryOpen ? `
-                  <div class="cr-photo-gallery">
-                    ${CR_PHOTO_PRESETS.map(p => `
-                      <button type="button" class="cr-photo-pick ${crPhoto === p.src ? 'active' : ''}" data-cr-pick-photo="${escapeHtml(p.src)}">
-                        <img src="${escapeHtml(p.src)}" alt="${escapeHtml(p.label)}" loading="lazy" />
-                        <span>${escapeHtml(p.label)}</span>
-                      </button>
-                    `).join('')}
-                  </div>
-                ` : ''}
               </div>
             `;
           })()}
@@ -6329,7 +6321,6 @@
           editingRec = null;
           crName = '';
           crPhoto = '';
-          crPhotoGalleryOpen = false;
           crSteps = [];
           crItems = [];
           crCookedG = '';
@@ -6345,7 +6336,6 @@
           editingRec = rec;
           crName = rec.name || '';
           crPhoto = rec.photo || '';
-          crPhotoGalleryOpen = false;
           crSteps = Array.isArray(rec.steps) ? rec.steps.map(s => String(s)) : [];
           crItems = extractItemsFromRec(rec);
           crCookedG = rec.cookedG ? String(rec.cookedG) : '';
@@ -6427,7 +6417,6 @@
         if (!file) return;
         try {
           crPhoto = await compressRecipePhotoFile(file);
-          crPhotoGalleryOpen = false;
           renderModalBody();
           showToast('📸 Фото блюда добавлено!');
         } catch (err) {
@@ -6438,20 +6427,9 @@
       };
       document.getElementById('cr-photo-camera')?.addEventListener('change', handlePhotoInput);
       document.getElementById('cr-photo-upload')?.addEventListener('change', handlePhotoInput);
-      document.getElementById('btn-cr-photo-gallery')?.addEventListener('click', () => {
-        crPhotoGalleryOpen = !crPhotoGalleryOpen;
-        renderModalBody();
-      });
       document.getElementById('btn-cr-photo-reset')?.addEventListener('click', () => {
         crPhoto = '';
         renderModalBody();
-      });
-      document.querySelectorAll('[data-cr-pick-photo]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          crPhoto = btn.dataset.crPickPhoto || '';
-          crPhotoGalleryOpen = false;
-          renderModalBody();
-        });
       });
       document.getElementById('btn-cr-add-step')?.addEventListener('click', () => {
         crSteps.push('');

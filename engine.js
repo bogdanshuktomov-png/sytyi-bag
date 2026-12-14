@@ -342,6 +342,14 @@ window.RationEngine = (() => {
 
   // Расчёт дневной нормы КБЖУ для одного человека по Миффлину — Сан-Жеора
   function calcPersonTargets(person) {
+    if (person.macroMode === 'custom') {
+      const p = Math.max(40, Math.min(350, Number(person.customP) || 140));
+      const f = Math.max(25, Math.min(200, Number(person.customF) || 65));
+      const c = Math.max(30, Math.min(550, Number(person.customC) || 190));
+      const kcal = Math.round(p * 4 + f * 9 + c * 4);
+      return { kcal, p, f, c, isCustom: true };
+    }
+
     const age = Number(person.age) || 28;
     const weight = Number(person.weight) || (person.gender === 'male' ? 78 : 62);
     const height = Number(person.height) || (person.gender === 'male' ? 178 : 165);
@@ -365,19 +373,12 @@ window.RationEngine = (() => {
       p: Math.round((tdee * pRatio) / 4),
       f: Math.round((tdee * fRatio) / 9),
       c: Math.round((tdee * cRatio) / 4),
+      isCustom: false,
     };
   }
 
-  // Расчёт дневной нормы КБЖУ (авто по Миффлину для 1 или нескольких людей ИЛИ ручной ввод)
+  // Расчёт дневной нормы КБЖУ (авто по Миффлину или ручной ввод для 1 или нескольких людей)
   function calcDailyTargets(profile) {
-    if (profile.macroMode === 'custom') {
-      const p = Math.max(40, Math.min(350, Number(profile.customP) || 140));
-      const f = Math.max(25, Math.min(200, Number(profile.customF) || 65));
-      const c = Math.max(30, Math.min(550, Number(profile.customC) || 200));
-      const kcal = Math.round(p * 4 + f * 9 + c * 4);
-      return { kcal, p, f, c, isCustom: true, members: null, familyTotal: null };
-    }
-
     const adults = Math.max(1, Number(profile.adults) || 1);
     if (adults > 1 && Array.isArray(profile.members) && profile.members.length >= adults) {
       const perPerson = profile.members.slice(0, adults).map((m, idx) => {
@@ -402,19 +403,20 @@ window.RationEngine = (() => {
         m.sharePct = Math.round((m.kcal / totalK) * 100);
         m.relToPrimary = Number((m.kcal / Math.max(1, primary.kcal)).toFixed(2));
       });
+      const anyCustom = perPerson.some(m => m.isCustom) || profile.macroMode === 'custom';
       return {
         kcal: primary.kcal,
         p: primary.p,
         f: primary.f,
         c: primary.c,
-        isCustom: false,
+        isCustom: anyCustom,
         members: perPerson,
         familyTotal,
       };
     }
 
     const single = calcPersonTargets(profile);
-    return { ...single, isCustom: false, members: null, familyTotal: null };
+    return { ...single, members: null, familyTotal: null };
   }
 
   // Стоимость 1 базовой взрослой порции рецепта
@@ -440,7 +442,7 @@ window.RationEngine = (() => {
     const isFamilyTotal = adults > 1 || kids > 0;
     const isShared = isFamilyTotal && profile.familyMeals && profile.familyMeals[mealKey];
     if (isShared) {
-      if (profile.macroMode !== 'custom' && adults > 1 && Array.isArray(profile.members) && profile.members.length >= adults) {
+      if (adults > 1 && Array.isArray(profile.members) && profile.members.length >= adults) {
         const targets = calcDailyTargets(profile);
         if (targets.familyTotal && targets.kcal > 0) {
           const adultsRatio = targets.familyTotal.kcal / targets.kcal;
@@ -994,7 +996,7 @@ window.RationEngine = (() => {
     const usedCounts = {};
     const usedIngs = new Set();
     const days = [];
-    const macroWeight = profile.macroMode === 'custom' ? 2.6 : 1.0;
+    const macroWeight = targets.isCustom ? 2.6 : 1.0;
     const budgetCtx = {
       isTight,
       isUltraTight,
@@ -1195,7 +1197,7 @@ window.RationEngine = (() => {
       profile, store, activeMeals, targets, baseCalScale
     );
     const budgetCtx = { isTight, isUltraTight, usedIngs };
-    const macroWeight = profile.macroMode === 'custom' ? 2.6 : 1.0;
+    const macroWeight = targets.isCustom ? 2.6 : 1.0;
 
     const rank = r => {
       let s = scoreRecipe(r, profile, storeFactor, targetMealCost, used, promos, budgetCtx);
