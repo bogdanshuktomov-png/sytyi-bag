@@ -236,6 +236,24 @@
 
   let activeBarcodeStop = null;
   let zxingPromise = null;
+  let detailedStepsLoaded = false;
+  let detailedStepsPromise = null;
+
+  function loadDetailedRecipeSteps() {
+    if (detailedStepsLoaded) return Promise.resolve(true);
+    if (detailedStepsPromise) return detailedStepsPromise;
+    const isNestedData = Boolean(document.querySelector('script[src*="data/stores.js"]'));
+    const src = isNestedData ? 'data/recipes_steps_detailed.js' : 'recipes_steps_detailed.js';
+    detailedStepsPromise = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => { detailedStepsLoaded = true; resolve(true); };
+      s.onerror = () => { detailedStepsPromise = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return detailedStepsPromise;
+  }
 
   function loadZxingLib() {
     if (window.ZXing) return Promise.resolve(window.ZXing);
@@ -6269,6 +6287,43 @@
 
     document.getElementById('recipe-modal').classList.remove('hidden');
 
+    if (!detailedStepsLoaded) {
+      loadDetailedRecipeSteps().then(ok => {
+        if (!ok || !isModalOpen()) return;
+        const freshRaw = window.RationEngine.findRecipe(recipeId, state.customRecipes);
+        if (!freshRaw) return;
+        const freshR = window.RationEngine.resolveRecipe(freshRaw, state.recipeEdits, state.profile.dislikes);
+        const card = document.querySelector('#modal-body .recipe-cook-card');
+        if (!card) return;
+        const freshStepsHtml = freshR.steps.map((s, i) => `
+          <li class="recipe-step-item" data-step-toggle>
+            <span class="recipe-step-num">${i + 1}</span>
+            <span class="recipe-step-text">${escapeHtml(s)}</span>
+          </li>
+        `).join('');
+        card.innerHTML = `
+          <div class="recipe-cook-header">
+            <div class="recipe-cook-title">👨‍🍳 Как готовить</div>
+            <span class="recipe-cook-badge tabular">⏱️ ${freshR.time} мин · ${freshR.steps.length} шаг${freshR.steps.length === 1 ? '' : freshR.steps.length < 5 ? 'а' : 'ов'}</span>
+          </div>
+          <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное во время готовки</div>
+          <ol class="recipe-steps-cards">${freshStepsHtml}</ol>
+          ${freshR.tip ? `
+            <div class="recipe-chef-tip">
+              <span class="recipe-chef-tip-icon">💡</span>
+              <div><strong>Совет по готовке:</strong> ${escapeHtml(freshR.tip)}</div>
+            </div>
+          ` : ''}
+        `;
+        card.querySelectorAll('[data-step-toggle]').forEach(el => {
+          el.addEventListener('click', () => {
+            el.classList.toggle('is-done');
+            try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+          });
+        });
+      });
+    }
+
     document.querySelectorAll('[data-step-toggle]').forEach(el => {
       el.addEventListener('click', () => {
         el.classList.toggle('is-done');
@@ -6533,5 +6588,12 @@
         render();
       }
     }).catch(() => {});
+  }
+
+  // Ленивая предзагрузка подробных шагов рецептов (364 КБ) после первого рендера
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(() => { loadDetailedRecipeSteps(); }, { timeout: 3500 });
+  } else {
+    setTimeout(() => { loadDetailedRecipeSteps(); }, 2500);
   }
 })();

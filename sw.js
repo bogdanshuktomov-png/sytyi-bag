@@ -1,5 +1,5 @@
 ﻿// Лёгкий офлайн-кэш «Сытый Бэг» — HTML/JS/CSS всегда свежие (network-first), фото мгновенно из кэша
-const CACHE_NAME = 'sytyi-bag-cache-v67';
+const CACHE_NAME = 'sytyi-bag-cache-v68';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Для JS, CSS и фото — stale-while-revalidate (мгновенный старт + тихое фоновое обновление)
+  // Для фото и прочих статических ресурсов — stale-while-revalidate (мгновенный старт + тихое фоновое обновление)
   event.respondWith(
     caches.match(req).then(cached => {
       const fetchPromise = fetch(req).then(resp => {
