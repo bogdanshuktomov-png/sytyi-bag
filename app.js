@@ -3450,9 +3450,9 @@
           «Сытый Бэг» полностью бесплатный и без рекламы. Если приложение помогает экономить время и бюджет — можно угостить автора кофе!
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
-          <button type="button" class="btn-secondary" data-donate-stars="50" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">50 ${uiIcon('star')}</button>
-          <button type="button" class="btn-secondary" data-donate-stars="100" style="justify-content:center; font-weight:800; background:#fff; border-color:#E67E22; color:#B45309; min-height:42px; gap:5px;">100 ${uiIcon('star')}</button>
-          <button type="button" class="btn-secondary" data-donate-stars="250" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">250 ${uiIcon('star')}</button>
+          <button type="button" class="btn-secondary" data-donate-stars="100" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">100 ${uiIcon('star')}</button>
+          <button type="button" class="btn-secondary" data-donate-stars="250" style="justify-content:center; font-weight:800; background:#fff; border-color:#E67E22; color:#B45309; min-height:42px; gap:5px;">250 ${uiIcon('star')}</button>
+          <button type="button" class="btn-secondary" data-donate-stars="500" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">500 ${uiIcon('star')}</button>
         </div>
       </div>
     `;
@@ -3664,7 +3664,7 @@
 
     document.querySelectorAll('[data-donate-stars]').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const amount = Number(btn.dataset.donateStars) || 50;
+        const amount = Number(btn.dataset.donateStars) || 100;
         haptic('light');
         const origTxt = btn.textContent;
         btn.disabled = true;
