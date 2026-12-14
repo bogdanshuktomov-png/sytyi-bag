@@ -298,7 +298,8 @@
     const reqApps = [];
     if (isCreamSoupWithBlender) reqApps.push('blender');
     const builtSteps = steps || buildRealSteps(name, meal, time, apps, ings);
-    if (!apps.includes('stove') && builtSteps.some(s => /отвари|свари/i.test(s))) {
+    const needsStoveBoil = builtSteps.some(s => /(^|[^а-яё])(отвари|свари)/i.test(s));
+    if (needsStoveBoil && !apps.includes('multicooker') && !apps.includes('microwave')) {
       reqApps.push('stove');
     }
     return {
@@ -458,7 +459,7 @@
     ['Творог 0.5% с греческим йогуртом, ягодами и семенами чиа', 4, 'Быстрые до 5 мин', ['none'], [['cottage_cheese_05', 200], ['greek_yogurt_2', 60], ['berries', 80], ['chia', 10]]],
     ['Салат с курицей, фасолью, кукурузой и огурцом', 12, 'Сытные ужины', ['stove'], [['chicken_breast', 145], ['beans', 90], ['corn_can', 55], ['cucumber', 90], ['greek_yogurt_2', 35]]],
     ['Рыбные котлеты из минтая с салатом из огурцов и редиса/капусты', 25, 'Рыба и морепродукты', ['stove', 'oven'], [['pollock', 180], ['eggs', 1], ['oats', 20], ['cabbage', 120], ['cucumber', 80], ['olive_oil', 5]]],
-    ['Салат Греческий с увеличенной порцией феты и яйцом', 10, 'Средиземноморская', ['none'], [['feta', 75], ['eggs', 2], ['tomato', 110], ['cucumber', 110], ['bell_pepper', 70], ['olives', 25], ['olive_oil', 6]]],
+    ['Салат Греческий с увеличенной порцией феты и яйцом', 10, 'Средиземноморская', ['stove'], [['feta', 75], ['eggs', 2], ['tomato', 110], ['cucumber', 110], ['bell_pepper', 70], ['olives', 25], ['olive_oil', 6]]],
     ['Рататуй с тофу и нутом в духовке', 30, 'Веган и фитнес', ['oven'], [['zucchini', 120], ['eggplant', 120], ['tomato', 100], ['tofu', 120], ['chickpeas', 90], ['olive_oil', 6]]],
     ['Крем-суп из кабачка и шпината с креветками', 20, 'Лёгкие ужины', ['stove', 'blender'], [['zucchini', 180], ['spinach', 45], ['shrimp', 130], ['cream', 40], ['garlic', 5]]],
     ['Куриные бёдра без кожи с тушёными грибами и перцем', 25, 'Сытные ужины', ['stove'], [['chicken_thigh', 155], ['mushrooms', 120], ['bell_pepper', 100], ['onion', 40]]],
