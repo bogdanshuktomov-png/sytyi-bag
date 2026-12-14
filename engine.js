@@ -9,6 +9,12 @@ window.RationEngine = (() => {
     snack: 'Перекус',
   };
 
+  function getMealLabel(mealKey) {
+    if (MEAL_LABELS[mealKey]) return MEAL_LABELS[mealKey];
+    if (String(mealKey || '').startsWith('extra_')) return 'Доп. приём';
+    return String(mealKey || '');
+  }
+
   const PERIOD_OPTIONS = [
     { days: 7, label: '1 неделя', short: '7 дн.', genitive: 'неделю' },
     { days: 30, label: 'Месяц', short: '30 дн.', genitive: 'месяц' },
@@ -2381,7 +2387,7 @@ window.RationEngine = (() => {
       meals.push({
         mealKey: mKey,
         emoji: MEAL_EMOJI[mKey] || '🍽',
-        label: MEAL_LABELS[mKey] || mKey,
+        label: getMealLabel(mKey),
         name: r.name,
         timeLabel,
         kcal: mKcal,
@@ -3362,6 +3368,7 @@ window.RationEngine = (() => {
     DAYS,
     DAYS_SHORT,
     MEAL_LABELS,
+    getMealLabel,
     PERIOD_OPTIONS,
     TASTE_CATEGORIES,
     getRecipeTasteCategories,

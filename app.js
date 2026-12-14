@@ -2358,7 +2358,7 @@
             return `
               <div class="meal-skipped-row">
                 <div>
-                  <strong>🥂 ${window.RationEngine.MEAL_LABELS[mealKey]}: ем не дома</strong>
+                  <strong>🥂 ${window.RationEngine.getMealLabel(mealKey)}: ем не дома</strong>
                   <div style="font-size:12px; color:var(--ink-muted);">Продукты вычтены из корзины</div>
                 </div>
                 <button type="button" class="btn-secondary" style="padding:6px 12px; font-size:12.5px;" data-unskip-meal="${mealKey}" data-day-idx="${day.dayIndex}">Вернуть</button>
@@ -2393,7 +2393,7 @@
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">
                 <img src="${photo}" alt="${r.name}" loading="lazy" decoding="async" />
                 <div class="meal-photo-badges">
-                  <span class="meal-type-glass">${window.RationEngine.MEAL_LABELS[mealKey]}</span>
+                  <span class="meal-type-glass">${window.RationEngine.getMealLabel(mealKey)}</span>
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
                 </div>
                 ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || r.trend2026 || r.isEdited) ? `
@@ -2436,7 +2436,9 @@
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
                   <div style="display:flex; gap:6px;">
                     <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${uiIcon('chef_hat')} Рецепт</button>
-                    <button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>
+                    ${(entry.isExtraMeal || String(mealKey).startsWith('extra_'))
+                      ? `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px; color:#DC2626; border-color:rgba(220,38,38,0.3);" data-remove-extra-meal="${mealKey}" data-day-idx="${day.dayIndex}">✕ Убрать</button>`
+                      : `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>`}
                   </div>
                 </div>
               </div>
@@ -2629,7 +2631,7 @@
             return `
               <div class="diary-meal-row ${log.eaten ? 'is-eaten' : ''}">
                 <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
-                  <div class="diary-meal-type">${window.RationEngine.MEAL_LABELS[mealKey]}</div>
+                  <div class="diary-meal-type">${window.RationEngine.getMealLabel(mealKey)}</div>
                   <div class="diary-meal-name">${r.name}</div>
                   <div class="diary-per100-line tabular" style="margin-top:3px;">на 100 г: ${macroPills(cInfo.per100.kcal, cInfo.per100.p, cInfo.per100.f, cInfo.per100.c)}</div>
                   <div class="diary-meal-macros tabular" style="margin-top:4px; display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
@@ -4009,6 +4011,18 @@
       });
     });
 
+    document.querySelectorAll('[data-remove-extra-meal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dIdx = Number(btn.dataset.dayIdx);
+        const mk = btn.dataset.removeExtraMeal;
+        if (state.plan?.days?.[dIdx]?.meals?.[mk]) {
+          delete state.plan.days[dIdx].meals[mk];
+          render();
+          showToast('Доп. приём убран — корзина и КБЖУ пересчитаны.');
+        }
+      });
+    });
+
     document.querySelectorAll('[data-open-recipe]').forEach(el => {
       el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
     });
@@ -4919,6 +4933,41 @@
     setTimeout(() => document.getElementById('weight-log-inp')?.focus(), 80);
   }
 
+  function putRecipeIntoPlanSlot(dayIdx, mealChoice, recipeId) {
+    const day = state.plan?.days?.[dayIdx];
+    if (!day) return false;
+    if (!day.meals) day.meals = {};
+    if (mealChoice === '__extra__') {
+      let n = 1;
+      let slotKey = 'extra_1';
+      while (day.meals[slotKey]) { n++; slotKey = `extra_${n}`; }
+      day.meals[slotKey] = {
+        recipeId,
+        portionFactor: window.RationEngine.getPortionFactor('dinner', state.profile),
+        calScale: 1,
+        isExtraMeal: true,
+        isBatchRepeat: false,
+        isBatchCookDay: false,
+        isSoupPotCookDay: false,
+        isSoupPotRepeat: false,
+      };
+      return true;
+    }
+    const prevEntry = day.meals[mealChoice] || {
+      portionFactor: window.RationEngine.getPortionFactor(mealChoice, state.profile),
+      calScale: state.plan.calScale || 1,
+    };
+    day.meals[mealChoice] = {
+      ...prevEntry,
+      recipeId,
+      isBatchRepeat: false,
+      isBatchCookDay: false,
+      isSoupPotCookDay: false,
+      isSoupPotRepeat: false,
+    };
+    return true;
+  }
+
   function openMyRecipesBookModal() {
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
@@ -4947,6 +4996,7 @@
               </select>
               <select id="book-plan-meal" class="select-field" style="min-height:36px; padding:5px 9px; font-size:13px;">
                 ${availMeals.map(m => `<option value="${m}" ${m === targetMeal ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
+                <option value="__extra__" ${targetMeal === '__extra__' ? 'selected' : ''}>➕ Доп. приём (поверх меню)</option>
               </select>
             </div>
           </div>
@@ -5008,18 +5058,7 @@
           const rid = btn.dataset.bookToPlan;
           const rec = (state.customRecipes || []).find(x => x.id === rid);
           if (!rec || !state.plan?.days?.[targetDay]) return;
-          const prevEntry = state.plan.days[targetDay].meals[targetMeal] || {
-            portionFactor: window.RationEngine.getPortionFactor(targetMeal, state.profile),
-            calScale: state.plan.calScale || 1,
-          };
-          state.plan.days[targetDay].meals[targetMeal] = {
-            ...prevEntry,
-            recipeId: rec.id,
-            isBatchRepeat: false,
-            isBatchCookDay: false,
-            isSoupPotCookDay: false,
-            isSoupPotRepeat: false,
-          };
+          putRecipeIntoPlanSlot(targetDay, targetMeal, rec.id);
           state.activeDay = targetDay;
           state.activeTab = 'menu';
           closeRecipeModal();
@@ -6586,6 +6625,7 @@
                 </select>
                 <select id="cr-plan-meal" class="select-field" style="min-height:38px; padding:6px 10px; font-size:13px;">
                   ${activePlanMeals.map(m => `<option value="${m}" ${m === crPlanMeal ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
+                  <option value="__extra__" ${crPlanMeal === '__extra__' ? 'selected' : ''}>➕ Доп. приём (поверх меню)</option>
                 </select>
               </div>
               <button type="button" id="btn-save-recipe-to-plan" class="btn-primary" style="min-height:40px; font-size:13.5px;">📅 Сохранить и поставить в план + корзину</button>
@@ -6992,18 +7032,7 @@
         });
 
         if (state.plan?.days?.[crPlanDay]) {
-          const prevEntry = state.plan.days[crPlanDay].meals[crPlanMeal] || {
-            portionFactor: window.RationEngine.getPortionFactor(crPlanMeal, state.profile),
-            calScale: state.plan.calScale || 1,
-          };
-          state.plan.days[crPlanDay].meals[crPlanMeal] = {
-            ...prevEntry,
-            recipeId: newPlanRecipe.id,
-            isBatchRepeat: false,
-            isBatchCookDay: false,
-            isSoupPotCookDay: false,
-            isSoupPotRepeat: false,
-          };
+          putRecipeIntoPlanSlot(crPlanDay, crPlanMeal, newPlanRecipe.id);
           state.activeDay = crPlanDay;
           state.activeTab = 'menu';
         }
