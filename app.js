@@ -3678,7 +3678,7 @@
     });
 
     document.getElementById('btn-copy-tg')?.addEventListener('click', () => {
-      copyText(buildTelegramExportText(), 'Список покупок и меню скопированы для Telegram.');
+      copyText(buildTelegramExportText(), 'Список покупок скопирован.');
     });
 
     document.getElementById('btn-download-txt')?.addEventListener('click', () => {
@@ -6525,38 +6525,51 @@
       customRecipes: state.customRecipes,
       recipeEdits: state.recipeEdits,
     });
+
+    const formatItemLine = i => {
+      let qtyTxt = '';
+      if (i.packsCount) {
+        qtyTxt = /^1\s*шт\b/i.test(i.packLabel || '')
+          ? `${i.packsCount} шт`
+          : `${i.packsCount} уп.`;
+      } else if (i.boughtQty) {
+        qtyTxt = window.RationEngine.formatQty(i.boughtQty, i.unit);
+      }
+      return qtyTxt ? `${i.name} ${qtyTxt}` : i.name;
+    };
+
+    const appendStoreBlock = (lines, storeName, items, totalRub) => {
+      lines.push(`Нужно купить в ${storeName}`);
+      if (!items.length) {
+        lines.push('всё уже есть дома');
+      } else {
+        items.forEach(i => lines.push(formatItemLine(i)));
+      }
+      lines.push(`будет стоить ~ ${window.RationEngine.formatRub(totalRub)}`);
+    };
+
     const lines = [];
-    lines.push(`СЫТЫЙ БЭГ — Цикл ${state.weekNumber} (${summary.periodMeta.label}, ${summary.periodDays} дн.)`);
-    lines.push(`Магазин: ${summary.store.name}`);
-    lines.push(`Чек на кассе (${summary.periodMeta.short}): ${window.RationEngine.formatRub(summary.totalCost)} (докупить: ${window.RationEngine.formatRub(summary.remainingToBuyTotal)})`);
-    lines.push(`Останется в запас на Неделю ${state.weekNumber + 1}: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}`);
-    lines.push(`Среднее КБЖУ: ${summary.avgDayKcal} ккал (Б ${summary.avgDayP} / Ж ${summary.avgDayF} / У ${summary.avgDayC})`);
-    lines.push('');
-    lines.push('СПИСОК ПОКУПОК:');
+    if (state.cartSplitMode && summary.multiStoreSplit?.groups?.length) {
+      const nonEmptyGroups = summary.multiStoreSplit.groups
+        .map(grp => ({
+          storeName: grp.store.name,
+          items: grp.items.filter(i => !i.owned),
+          remainingSubtotal: grp.remainingSubtotal,
+        }))
+        .filter(g => g.items.length > 0);
 
-    const grouped = {};
-    summary.shoppingList.filter(i => !i.owned).forEach(i => {
-      if (!grouped[i.cat]) grouped[i.cat] = [];
-      grouped[i.cat].push(i);
-    });
-
-    Object.entries(grouped).forEach(([cat, items]) => {
-      lines.push(`\n— ${cat}:`);
-      items.forEach(i => {
-        const promoTxt = i.discountPct > 0 ? ` [−${i.discountPct}%]` : '';
-        const buyTxt = i.packsCount ? `${i.packsCount} × ${i.packLabel}` : window.RationEngine.formatQty(i.boughtQty, i.unit);
-        lines.push(`[ ] ${i.name} — ${buyTxt} (нужно ${window.RationEngine.formatQty(i.qty, i.unit)}) · ≈ ${window.RationEngine.formatRub(i.price)}${promoTxt}`);
-      });
-    });
-
-    lines.push('\nМЕНЮ ПО ДНЯМ:');
-    state.plan.days.forEach(d => {
-      lines.push(`\n${d.dayName}:`);
-      Object.entries(d.meals).forEach(([mKey, entry]) => {
-        const r = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
-        if (r) lines.push(`- ${window.RationEngine.MEAL_LABELS[mKey]}: ${r.name}`);
-      });
-    });
+      if (!nonEmptyGroups.length) {
+        appendStoreBlock(lines, summary.store.name, [], 0);
+      } else {
+        nonEmptyGroups.forEach((g, idx) => {
+          if (idx > 0) lines.push('');
+          appendStoreBlock(lines, g.storeName, g.items, g.remainingSubtotal);
+        });
+      }
+    } else {
+      const toBuy = summary.shoppingList.filter(i => !i.owned);
+      appendStoreBlock(lines, summary.store.name, toBuy, summary.remainingToBuyTotal);
+    }
 
     return lines.join('\n');
   }
