@@ -859,8 +859,8 @@
             const isUnavail = avail && !info?.available;
             const isFav = Array.isArray(p.favoriteStoreIds) && p.favoriteStoreIds.includes(s.id);
             return `
-            <div class="select-card ${p.storeId === s.id ? 'selected' : ''} ${isUnavail ? 'unavailable' : ''}" data-store="${s.id}" style="position:relative;">
-              <button type="button" data-toggle-fav-store="${s.id}" title="Добавить в мои частые магазины" style="position:absolute; top:6px; left:6px; width:24px; height:24px; border-radius:999px; border:1px solid ${isFav ? '#F59E0B' : 'var(--border)'}; background:${isFav ? '#FEF3C7' : 'rgba(255,255,255,0.9)'}; font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2; padding:0;">${isFav ? '⭐' : '☆'}</button>
+            <div class="select-card ${p.storeId === s.id ? 'selected' : ''} ${isFav ? 'is-fav-store' : ''} ${isUnavail ? 'unavailable' : ''}" data-store="${s.id}" style="position:relative;">
+              <button type="button" data-toggle-fav-store="${s.id}" aria-pressed="${isFav ? 'true' : 'false'}" title="Выбрать магазин для сравнения" style="position:absolute; top:6px; left:6px; width:24px; height:24px; border-radius:7px; border:1.5px solid ${isFav ? '#168A56' : 'var(--border)'}; background:${isFav ? '#168A56' : 'var(--surface)'}; color:${isFav ? '#fff' : 'transparent'}; font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2; padding:0;">✓</button>
               <span class="check-dot">✓</span>
               <div class="store-logo-svg">${window.Visuals.getStoreLogoSvg(s.id)}</div>
               <div class="card-label">${s.name}</div>
@@ -873,7 +873,7 @@
           <span>🏪</span>
           <div>
             <strong>${store.name}</strong> — ${store.tier}.<br/>
-            <span style="color:var(--ink-muted); font-size:13px;">Жми <strong>☆</strong> на 2–3 магазинах, если закупаешься в нескольких сетях сразу — сравним чек по каждой.</span>
+            <span style="color:var(--ink-muted); font-size:13px;">Отметь галочкой <strong>✓</strong> слева 2–3 магазина, если закупаешься в нескольких сетях сразу — сравним чек по каждой.</span>
           </div>
         </div>
       `;
