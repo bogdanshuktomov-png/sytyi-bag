@@ -5005,7 +5005,7 @@ textarea::placeholder {
   margin-top: 18px;
   padding: 16px;
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, var(--brand-soft) 0%, #FAF8F4 100%);
+  background: linear-gradient(180deg, var(--brand-soft) 0%, var(--bg) 100%);
   border: 1.5px solid rgba(22, 138, 86, 0.28);
   box-shadow: var(--shadow-xs);
 }
@@ -6195,8 +6195,9 @@ html.theme-dark .search-scan-inline-btn.active {
 }
 
 html.theme-dark .recipe-chef-tip {
-  background: rgba(245, 158, 11, 0.12);
-  border-color: rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--ink);
 }
 
 /* ===== КБЖУ на 100 г готового и ввод граммов в Дневнике ===== */

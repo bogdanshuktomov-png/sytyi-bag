@@ -5703,6 +5703,8 @@
       : `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или поиск продукта`;
 
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
+    let editingCustomFoodId = null;
+    let cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
     let crPlanDay = Number.isInteger(dayIdx) ? dayIdx : (state.activeDay || 0);
     const activePlanMeals = Object.keys(state.plan?.days[crPlanDay]?.meals || { breakfast: true, lunch: true, dinner: true });
     let crPlanMeal = (opts.targetMeal && activePlanMeals.includes(opts.targetMeal))
@@ -6432,7 +6434,13 @@
             ${filtered.map(item => `
               <div class="extra-picker-row">
                 <div class="extra-picker-info">
-                  <div class="extra-picker-name">${item.emoji || '🍽️'} ${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</div>
+                  <div class="extra-picker-name" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span>${item.emoji || '🍽️'} ${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</span>
+                    ${item.isUser ? `
+                      <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(item.id)}" title="Редактировать продукт" style="width:24px; height:24px; font-size:12px;">✎</button>
+                      <button type="button" class="icon-btn" data-del-cf="${escapeHtml(item.id)}" title="Удалить продукт" style="width:24px; height:24px; font-size:12px;">🗑️</button>
+                    ` : ''}
+                  </div>
                   <div class="extra-picker-meta tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
                 </div>
                 <div class="extra-picker-actions">
@@ -6535,38 +6543,65 @@
             ` : ''}
           </div>
         ` : mode === 'custom' ? `
-          <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px;">
-            Укажи название и КБЖУ на 100 г — продукт сохранится в твоей личной базе и добавится в дневник.
+          <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span>${editingCustomFoodId ? '✏️ <strong>Редактирование продукта</strong> — поправь название, граммы или КБЖУ.' : 'Укажи название и КБЖУ на 100 г — продукт сохранится в твоей личной базе и добавится в дневник.'}</span>
+            ${editingCustomFoodId ? `<button type="button" id="btn-cancel-edit-cf" class="link-btn" style="font-size:12.5px; flex-shrink:0;">Отмена</button>` : ''}
           </div>
           <div class="stat-field" style="margin-bottom:10px;">
             <label for="cf-name">Название продукта</label>
-            <input id="cf-name" type="text" placeholder="Например: Мармелад Haribo или Батончик Bombbar" />
+            <input id="cf-name" type="text" placeholder="Например: Мармелад Haribo или Батончик Bombbar" value="${escapeHtml(cfDraft.name)}" />
           </div>
           <div class="stats-grid" style="margin-top:0; margin-bottom:10px;">
             <div class="stat-field">
               <label for="cf-qty">Съедено (г)</label>
-              <input id="cf-qty" class="tabular" type="number" min="1" max="2000" value="40" />
+              <input id="cf-qty" class="tabular" type="number" min="1" max="2000" value="${cfDraft.qty}" />
             </div>
             <div class="stat-field">
               <label for="cf-kcal">Ккал / 100г</label>
-              <input id="cf-kcal" class="tabular" type="number" min="0" max="950" value="320" />
+              <input id="cf-kcal" class="tabular" type="number" min="0" max="950" value="${cfDraft.kcal}" />
             </div>
             <div class="stat-field">
               <label for="cf-p">Белки / 100г</label>
-              <input id="cf-p" class="tabular" type="number" min="0" max="100" step="0.5" value="0" />
+              <input id="cf-p" class="tabular" type="number" min="0" max="100" step="0.5" value="${cfDraft.p}" />
             </div>
           </div>
           <div class="grid-2" style="margin-bottom:14px;">
             <div class="stat-field">
               <label for="cf-f">Жиры / 100г</label>
-              <input id="cf-f" class="tabular" type="number" min="0" max="100" step="0.5" value="0" />
+              <input id="cf-f" class="tabular" type="number" min="0" max="100" step="0.5" value="${cfDraft.f}" />
             </div>
             <div class="stat-field">
               <label for="cf-c">Углеводы / 100г</label>
-              <input id="cf-c" class="tabular" type="number" min="0" max="100" step="0.5" value="78" />
+              <input id="cf-c" class="tabular" type="number" min="0" max="100" step="0.5" value="${cfDraft.c}" />
             </div>
           </div>
-          <button type="button" id="btn-save-custom-food" class="btn-primary">Сохранить и добавить в день</button>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${editingCustomFoodId ? `
+              <button type="button" id="btn-save-custom-food-only" class="btn-primary">💾 Сохранить изменения</button>
+              <button type="button" id="btn-save-custom-food" class="btn-secondary" style="justify-content:center;">Сохранить и добавить в день</button>
+            ` : `
+              <button type="button" id="btn-save-custom-food" class="btn-primary">Сохранить и добавить в день</button>
+            `}
+          </div>
+          ${(state.customFoods || []).length > 0 ? `
+            <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">⭐ МОИ СОХРАНЁННЫЕ ПРОДУКТЫ</div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${state.customFoods.map(cf => `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border);">
+                    <div style="min-width:0; flex:1;">
+                      <div style="font-weight:700; font-size:13px; color:var(--ink);">${cf.emoji || '⭐'} ${escapeHtml(cf.name)}</div>
+                      <div class="tabular" style="font-size:11.5px; color:var(--ink-muted);">на 100 г: ${Math.round(cf.kcal)} ккал · Б ${cf.p} / Ж ${cf.f} / У ${cf.c}</div>
+                    </div>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                      <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(cf.id)}" title="Редактировать" style="width:28px; height:28px; font-size:13px;">✎</button>
+                      <button type="button" class="icon-btn" data-del-cf="${escapeHtml(cf.id)}" title="Удалить" style="width:28px; height:28px; font-size:13px;">🗑️</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         ` : ''}
 
         ${mode === 'recipe' ? (() => {
@@ -7383,7 +7418,47 @@
         });
       });
 
-      document.getElementById('btn-save-custom-food')?.addEventListener('click', () => {
+      document.querySelectorAll('[data-edit-cf]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cfId = btn.dataset.editCf;
+          const found = (state.customFoods || []).find(x => x.id === cfId);
+          if (!found) return;
+          editingCustomFoodId = cfId;
+          cfDraft = {
+            name: found.name || '',
+            qty: found.defaultQty || 40,
+            kcal: Math.round(found.kcal || 0),
+            p: found.p || 0,
+            f: found.f || 0,
+            c: found.c || 0,
+          };
+          mode = 'custom';
+          renderModalBody();
+        });
+      });
+
+      document.querySelectorAll('[data-del-cf]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cfId = btn.dataset.delCf;
+          const found = (state.customFoods || []).find(x => x.id === cfId);
+          state.customFoods = (state.customFoods || []).filter(x => x.id !== cfId);
+          if (editingCustomFoodId === cfId) {
+            editingCustomFoodId = null;
+            cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
+          }
+          saveState();
+          renderModalBody();
+          if (found) showToast(`Продукт «${found.name}» удалён`);
+        });
+      });
+
+      document.getElementById('btn-cancel-edit-cf')?.addEventListener('click', () => {
+        editingCustomFoodId = null;
+        cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
+        renderModalBody();
+      });
+
+      const saveCustomFoodRecord = (andAddToDay) => {
         const name = (document.getElementById('cf-name')?.value || '').trim();
         if (!name) { showToast('Введи название продукта.'); return; }
         const qty = Math.max(1, Number(document.getElementById('cf-qty')?.value) || 40);
@@ -7393,20 +7468,41 @@
         const rawKcal = Number(document.getElementById('cf-kcal')?.value);
         const kcal = rawKcal > 0 ? rawKcal : Math.round(p * 4 + f * 9 + c * 4);
 
-        const newFood = {
-          id: `cf_${Date.now()}`,
-          name,
-          emoji: '⭐',
-          cat: 'Мои продукты',
-          unit: 'г',
-          defaultQty: qty,
-          kcal, p, f, c,
-        };
         if (!Array.isArray(state.customFoods)) state.customFoods = [];
-        state.customFoods.unshift(newFood);
-        document.getElementById('recipe-modal').classList.add('hidden');
-        addExtraToDay(dayIdx, newFood, qty);
-      });
+        let savedFood;
+        if (editingCustomFoodId) {
+          const idx = state.customFoods.findIndex(x => x.id === editingCustomFoodId);
+          if (idx >= 0) {
+            savedFood = { ...state.customFoods[idx], name, defaultQty: qty, kcal, p, f, c };
+            state.customFoods[idx] = savedFood;
+          }
+        }
+        if (!savedFood) {
+          savedFood = {
+            id: `cf_${Date.now()}`,
+            name,
+            emoji: '⭐',
+            cat: 'Мои продукты',
+            unit: 'г',
+            defaultQty: qty,
+            kcal, p, f, c,
+          };
+          state.customFoods.unshift(savedFood);
+        }
+        editingCustomFoodId = null;
+        cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
+        saveState();
+        if (andAddToDay) {
+          document.getElementById('recipe-modal').classList.add('hidden');
+          addExtraToDay(dayIdx, savedFood, qty);
+        } else {
+          showToast(`✅ Продукт «${savedFood.name}» обновлён`);
+          renderModalBody();
+        }
+      };
+
+      document.getElementById('btn-save-custom-food-only')?.addEventListener('click', () => saveCustomFoodRecord(false));
+      document.getElementById('btn-save-custom-food')?.addEventListener('click', () => saveCustomFoodRecord(true));
       if (modalBodyEl && prevScrollTop > 0) {
         modalBodyEl.scrollTop = prevScrollTop;
       }
