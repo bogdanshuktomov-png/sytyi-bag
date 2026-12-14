@@ -706,6 +706,16 @@
         date: `${yyyy}-${mm}-${dd}`,
         dayName: info.dayName,
         kcal: info.kcal,
+        p: info.p,
+        f: info.f,
+        c: info.c,
+        meals: info.meals,
+        defrostItems: info.defrostItems.map(x => ({
+          name: x.name,
+          qtyStr: window.RationEngine.formatQty(x.qty, x.unit),
+          inFridge: Boolean(x.inFridge),
+          isBought: Boolean(x.isBought),
+        })),
         morningText: info.morningText,
         defrostText: info.defrostText,
       });
@@ -789,6 +799,25 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           initData: tg.initData,
+          todayDay: {
+            dayName: todayInfo.dayName,
+            kcal: todayInfo.kcal,
+            p: todayInfo.p,
+            f: todayInfo.f,
+            c: todayInfo.c,
+            meals: todayInfo.meals,
+            morningText: todayInfo.morningText,
+          },
+          nextDay: {
+            dayName: nextInfo.dayName,
+            defrostItems: nextInfo.defrostItems.map(x => ({
+              name: x.name,
+              qtyStr: window.RationEngine.formatQty(x.qty, x.unit),
+              inFridge: Boolean(x.inFridge),
+              isBought: Boolean(x.isBought),
+            })),
+            defrostText: nextInfo.defrostText,
+          },
           morningText: todayInfo.morningText,
           defrostText: nextInfo.defrostText,
           sundayPrepText: cfg.sundayPrepEnabled ? buildSundayPrepText() : '',

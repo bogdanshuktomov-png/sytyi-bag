@@ -2262,6 +2262,13 @@ window.RationEngine = (() => {
       .sort((a, b) => Number(a.isPlant) - Number(b.isPlant) || b.qty - a.qty);
   }
 
+  const MEAL_EMOJI = {
+    breakfast: '🍳',
+    lunch: '🍲',
+    dinner: '🍽',
+    snack: '🥜',
+  };
+
   function buildDayReminderSummary(day, profile = {}, ownedIngredients = {}, customRecipes = [], recipeEdits = null, includeFrozenVeg = false) {
     if (!day || !day.meals) {
       return { dayName: '', kcal: 0, p: 0, f: 0, c: 0, meals: [], morningText: '', defrostItems: [], defrostText: '' };
@@ -2284,9 +2291,10 @@ window.RationEngine = (() => {
       p += mP;
       f += mF;
       c += mC;
-      const timeLabel = entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time} мин`;
+      const timeLabel = entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`;
       meals.push({
         mealKey: mKey,
+        emoji: MEAL_EMOJI[mKey] || '🍽',
         label: MEAL_LABELS[mKey] || mKey,
         name: r.name,
         timeLabel,
@@ -2294,15 +2302,15 @@ window.RationEngine = (() => {
       });
     });
 
-    const mealLines = meals.map(m => `• ${m.label}: ${m.name} (${m.timeLabel}, ${m.kcal} ккал)`);
+    const mealLines = meals.map(m => `${m.emoji} ${m.label}: ${m.name} (${m.timeLabel}, ${m.kcal} ккал)`);
     const macroLine = `Итого за день: ${kcal} ккал · Б ${p}г / Ж ${f}г / У ${c}г`;
     const morningText = mealLines.length > 0 ? `${mealLines.join('\n')}\n\n${macroLine}` : '';
 
     const defrostItems = analyzeDayDefrost(day, profile, ownedIngredients, customRecipes, recipeEdits, includeFrozenVeg);
     const defrostLines = defrostItems.map(item => {
       const qtyStr = formatQty(item.qty, item.unit);
-      const statusTag = item.inFridge ? ' — уже дома' : (item.isBought ? ' — куплено' : '');
-      return `• ${item.name} (${qtyStr})${statusTag}`;
+      const statusTag = item.inFridge ? ' (уже дома)' : (item.isBought ? ' (куплено)' : '');
+      return `• ${item.name} — ${qtyStr}${statusTag}`;
     });
     const defrostText = defrostLines.length > 0
       ? `Переложи из морозилки в холодильник на завтра:\n${defrostLines.join('\n')}`
