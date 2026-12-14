@@ -258,7 +258,10 @@
     // 11. Салаты и боулы с готовкой белка/гарнира
     if (low.includes('салат') || low.includes('боул') || low.includes('поке')) {
       if (grains.length || potatoes.length) {
-        steps.push(`Отвари ${joinNames([...grains, ...potatoes])} до готовности (15–18 мин) и слегка остуди.`);
+        const useBake = !appSet.has('stove') && (appSet.has('oven') || appSet.has('airfryer')) && grains.length === 0;
+        steps.push(useBake
+          ? `Запеки ${joinNames(potatoes)} до мягкости (18–20 мин при 195 °C) и слегка остуди.`
+          : `Отвари ${joinNames([...grains, ...potatoes])} до готовности (15–18 мин) и слегка остуди.`);
       }
       if (meats.length || fishes.length || has('eggs')) {
         steps.push(`Приготовь ${joinNames([...meats, ...fishes, ...(has('eggs') ? ['eggs'] : [])])}: ${has('eggs') && !meats.length && !fishes.length ? 'свари яйца вкрутую (8 мин) и очисти' : 'обжарь на сковороде-гриль или запеки 7–10 мин до румяности, затем нарежь ломтиками'}.`);
@@ -292,6 +295,12 @@
     const meta = detectMeta(ings);
     const isCreamSoupWithBlender = apps.includes('blender') && apps.includes('stove') && !apps.includes('none');
     const cleanApps = isCreamSoupWithBlender ? apps.filter(a => a !== 'blender') : apps;
+    const reqApps = [];
+    if (isCreamSoupWithBlender) reqApps.push('blender');
+    const builtSteps = steps || buildRealSteps(name, meal, time, apps, ings);
+    if (!apps.includes('stove') && builtSteps.some(s => /отвари|свари/i.test(s))) {
+      reqApps.push('stove');
+    }
     return {
       id: `ext_${meal[0]}_${idx + 1}`,
       name,
@@ -301,14 +310,14 @@
       allergens: meta.allergens,
       dislikes: meta.dislikes,
       appliances: cleanApps,
-      ...(isCreamSoupWithBlender ? { requiredAppliances: ['blender'] } : {}),
+      ...(reqApps.length ? { requiredAppliances: reqApps } : {}),
       time,
       kidFriendly: !meta.dislikes.includes('mushrooms') && !meta.dislikes.includes('olives'),
       batchFriendly: meal === 'lunch' || meal === 'dinner',
       tasteGroup,
       ...macros,
       ingredients: ings.map(([id, qty]) => ({ id, qty })),
-      steps: steps || buildRealSteps(name, meal, time, apps, ings),
+      steps: builtSteps,
     };
   }
 
@@ -341,7 +350,7 @@
     ['Чиа-пудинг на овсяном молоке с бананом', 5, 'Веган и фитнес', ['none'], [['chia', 25], ['plant_milk', 200], ['banana', 90], ['berries', 60]]],
     ['Смузи-боул ягодный с овсянкой и семечками', 6, 'Быстрые до 5 мин', ['blender'], [['berries', 120], ['banana', 100], ['greek_yogurt_2', 120], ['oats', 30], ['seeds', 15]]],
     ['Протеиновый смузи-завтрак с арахисовой пастой', 5, 'Масснабор', ['blender'], [['milk', 250], ['banana', 120], ['oats', 45], ['peanut_butter', 20], ['cottage_cheese_05', 100]]],
-    ['Тосты с тунцом, яйцом и свежим огурцом', 8, 'Высокобелковые', ['none', 'stove'], [['bread', 65], ['tuna_can', 80], ['eggs', 1], ['cucumber', 70], ['greek_yogurt_2', 20]]],
+    ['Тосты с тунцом, яйцом и свежим огурцом', 8, 'Высокобелковые', ['stove'], [['bread', 65], ['tuna_can', 80], ['eggs', 1], ['cucumber', 70], ['greek_yogurt_2', 20]]],
     ['Тосты с хумусом из нута, авокадо и кунжутом', 8, 'Веган и фитнес', ['blender', 'none'], [['bread', 70], ['chickpeas', 90], ['avocado', 50], ['lemon', 15], ['sesame', 5]]],
     ['Фриттата с шампиньонами, перцем и сыром', 15, 'Яйца и сытные', ['oven', 'stove'], [['eggs', 3], ['mushrooms', 80], ['bell_pepper', 70], ['cheese_light', 30], ['olive_oil', 5]]],
     ['Запечённый авокадо с яйцом и зеленью', 15, 'Кето и низкоуглеводные', ['oven', 'airfryer'], [['avocado', 120], ['eggs', 2], ['cheese_light', 20], ['greens', 10]]],
@@ -427,7 +436,7 @@
     ['Минтай запечённый в фольге с кабачком и лимоном', 22, 'Рыба и морепродукты', ['oven', 'airfryer'], [['pollock', 185], ['zucchini', 150], ['carrot', 60], ['lemon', 20], ['olive_oil', 5]]],
     ['Сёмга на гриле с салатом из шпината и огурца', 18, 'Рыба и морепродукты', ['grill_pan', 'oven'], [['salmon', 140], ['spinach', 60], ['cucumber', 100], ['tomato', 80], ['lemon', 15]]],
     ['Креветки с чесноком, кабачком и зеленью на сковороде', 12, 'Быстрые до 15 мин', ['stove'], [['shrimp', 150], ['zucchini', 160], ['garlic', 6], ['olive_oil', 6], ['lemon', 15]]],
-    ['Салат с тунцом, авокадо, яйцом и шпинатом', 10, 'Быстрые до 15 мин', ['none', 'stove'], [['tuna_can', 130], ['avocado', 60], ['eggs', 2], ['spinach', 55], ['cucumber', 80]]],
+    ['Салат с тунцом, авокадо, яйцом и шпинатом', 10, 'Быстрые до 15 мин', ['stove'], [['tuna_can', 130], ['avocado', 60], ['eggs', 2], ['spinach', 55], ['cucumber', 80]]],
     ['Куриное филе запечённое под шапкой из томата и моцареллы', 25, 'Духовка и аэрогриль', ['oven', 'airfryer'], [['chicken_breast', 165], ['tomato', 90], ['mozzarella', 40], ['cucumber', 90]]],
     ['Куриные рубленые котлеты с тушёной капустой', 25, 'Эконом и сытно', ['stove'], [['chicken_breast', 155], ['eggs', 1], ['cabbage', 200], ['carrot', 50], ['tomato_paste', 40], ['olive_oil', 5]]],
     ['Тёплый салат с индейкой, шампиньонами и стручковой фасолью', 18, 'Лёгкие ужины', ['stove'], [['turkey_fillet', 150], ['mushrooms', 100], ['green_beans', 110], ['spinach', 40], ['olive_oil', 6]]],
