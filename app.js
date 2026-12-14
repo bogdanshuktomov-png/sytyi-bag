@@ -21,7 +21,7 @@
     { id: 'popular', label: '🔥 Частое' },
     { id: 'Мясо и рыба', label: '🥩 Мясо/рыба' },
     { id: 'Молочка и яйца', label: '🥛 Молочка' },
-    { id: ' крупы_хлеб', label: '🌾 Крупы/хлеб' },
+    { id: 'крупы_хлеб', label: '🌾 Крупы/хлеб' },
     { id: 'Овощи и фрукты', label: '🥦 Овощи/фрукты' },
     { id: 'прочее', label: '🧂 Соусы/орехи' },
   ];
@@ -126,7 +126,7 @@
 
     return Object.entries(window.INGREDIENTS_DB)
       .filter(([, db]) => {
-        if (activeCat === ' крупы_хлеб') return db.cat === 'Бакалея и крупы' || db.cat === 'Хлеб и выпечка';
+        if (activeCat === 'крупы_хлеб') return db.cat === 'Бакалея и крупы' || db.cat === 'Хлеб и выпечка';
         if (activeCat === 'прочее') return db.cat === 'Масла и соусы' || db.cat === 'Орехи и снеки';
         return db.cat === activeCat;
       })
@@ -860,8 +860,8 @@
             const isFav = Array.isArray(p.favoriteStoreIds) && p.favoriteStoreIds.includes(s.id);
             return `
             <div class="select-card ${p.storeId === s.id ? 'selected' : ''} ${isFav ? 'is-fav-store' : ''} ${isUnavail ? 'unavailable' : ''}" data-store="${s.id}" style="position:relative;">
-              <button type="button" data-toggle-fav-store="${s.id}" aria-pressed="${isFav ? 'true' : 'false'}" title="Выбрать магазин для сравнения" style="position:absolute; top:6px; left:6px; width:24px; height:24px; border-radius:7px; border:1.5px solid ${isFav ? '#168A56' : 'var(--border)'}; background:${isFav ? '#168A56' : 'var(--surface)'}; color:${isFav ? '#fff' : 'transparent'}; font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2; padding:0;">✓</button>
-              <span class="check-dot">✓</span>
+              <button type="button" data-toggle-fav-store="${s.id}" aria-pressed="${isFav ? 'true' : 'false'}" title="Выбрать магазин для сравнения" style="position:absolute; top:6px; left:6px; width:24px; height:24px; border-radius:7px; border:1.5px solid ${isFav ? 'var(--brand)' : 'var(--border-strong)'}; background:${isFav ? 'var(--brand)' : 'var(--surface)'}; color:${isFav ? '#fff' : 'transparent'}; font-size:13px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2; padding:0;">✓</button>
+              <span class="store-primary-badge">Осн.</span>
               <div class="store-logo-svg">${window.Visuals.getStoreLogoSvg(s.id)}</div>
               <div class="card-label">${s.name}</div>
               ${info?.reason ? `<div class="store-dist-badge tabular">${info.reason}</div>` : (isUnavail ? `<div style="font-size:10.5px; color:var(--ink-muted);">нет рядом</div>` : '')}
