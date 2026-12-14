@@ -55,7 +55,7 @@
     if (ids.includes('olives')) dislikes.push('olives');
     if (ids.includes('eggplant')) dislikes.push('eggplant');
     if (ids.some(i => ['pork_loin', 'pork_neck', 'pork_mince'].includes(i))) dislikes.push('pork');
-    if (ids.some(i => ['beef', 'beef_mince', 'pork_mince'].includes(i))) dislikes.push('red_meat');
+    if (ids.some(i => ['beef', 'beef_mince', 'pork_mince', 'pork_loin', 'pork_neck'].includes(i))) dislikes.push('red_meat');
     if (ids.includes('tofu')) dislikes.push('tofu');
 
     return { diets, allergens, dislikes };

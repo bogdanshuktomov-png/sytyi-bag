@@ -524,6 +524,22 @@ window.RationEngine = (() => {
     return true;
   }
 
+  function hasCustomStopConflict(r, customStops) {
+    if (!Array.isArray(customStops) || customStops.length === 0) return false;
+    const haystack = [
+      (r.name || '').toLowerCase(),
+      ...(r.ingredients || []).map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase()),
+      ...(r.steps || []).map(s => String(s || '').toLowerCase()),
+      String(r.tip || '').toLowerCase(),
+    ].join(' ');
+    const effAllergens = getEffectiveAllergens(r);
+    for (const stop of customStops) {
+      if (haystack.includes(stop)) return true;
+      if (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(stop) && effAllergens.has('nuts')) return true;
+    }
+    return false;
+  }
+
   function filterRecipes(mealKey, profile, { ignoreTime = false, ignoreSwipeDislikes = false, allowSoftSwap = false } = {}) {
     const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
     const selectedAppliances = getSelectedAppliancesSet(profile);
@@ -538,19 +554,7 @@ window.RationEngine = (() => {
         if (isBlockedByDislike(r, d, allowSoftSwap)) return false;
       }
 
-      if (customStops.length > 0) {
-        const haystack = [
-          (r.name || '').toLowerCase(),
-          ...(r.ingredients || []).map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase()),
-          ...(r.steps || []).map(s => String(s || '').toLowerCase()),
-          String(r.tip || '').toLowerCase(),
-        ].join(' ');
-        const effAllergens = getEffectiveAllergens(r);
-        for (const stop of customStops) {
-          if (haystack.includes(stop)) return false;
-          if (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(stop) && effAllergens.has('nuts')) return false;
-        }
-      }
+      if (hasCustomStopConflict(r, customStops)) return false;
 
       if (!hasRequiredAppliances(r, selectedAppliances)) return false;
 
@@ -575,15 +579,7 @@ window.RationEngine = (() => {
       if (hasAllergenConflict(r, profile.allergies)) continue;
       if (!hasRequiredAppliances(r, selectedAppliances)) continue;
       if ((profile.dislikes || []).some(d => isBlockedByDislike(r, d, true))) continue;
-      if (customStops.length > 0) {
-        const hay = [
-          (r.name || '').toLowerCase(),
-          ...(r.ingredients || []).map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase()),
-          ...(r.steps || []).map(s => String(s || '').toLowerCase()),
-        ].join(' ');
-        const effAllergens = getEffectiveAllergens(r);
-        if (customStops.some(st => hay.includes(st) || (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(st) && effAllergens.has('nuts')))) continue;
-      }
+      if (hasCustomStopConflict(r, customStops)) continue;
       matched++;
     }
     return { matched, total: window.RECIPES_DB.length };
@@ -596,12 +592,21 @@ window.RationEngine = (() => {
     if (pool.length < 2) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true, ignoreTime: true, ignoreSwipeDislikes: true });
 
     const selectedAppliances = getSelectedAppliancesSet(profile);
+    const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
     if (pool.length === 0) {
-      // Даже при ослаблении диеты НИКОГДА не пропускаем аллергии и соблюдаем технику дома
+      // Даже при ослаблении диеты НИКОГДА не пропускаем аллергии, технику и стоп-лист
       pool = window.RECIPES_DB.filter(r =>
         r.meal === mealKey &&
         !hasAllergenConflict(r, profile.allergies) &&
-        hasRequiredAppliances(r, selectedAppliances)
+        hasRequiredAppliances(r, selectedAppliances) &&
+        !hasCustomStopConflict(r, customStops)
+      );
+    }
+    if (pool.length === 0) {
+      pool = window.RECIPES_DB.filter(r =>
+        !hasAllergenConflict(r, profile.allergies) &&
+        hasRequiredAppliances(r, selectedAppliances) &&
+        !hasCustomStopConflict(r, customStops)
       );
     }
     if (pool.length === 0) {
@@ -2743,6 +2748,7 @@ window.RationEngine = (() => {
     calcRecipeBaseCost,
     getPortionFactor,
     countMatchingRecipes,
+    filterRecipes,
     getCandidatePool,
     generateWeekPlan,
     swapMeal,

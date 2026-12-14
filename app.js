@@ -639,7 +639,10 @@
 
   function getSwipeDeck() {
     const p = state.profile;
-    return window.RECIPES_DB.filter(r => r.diets.includes(p.diet) && r.meal !== 'snack').slice(0, 18);
+    const pool = ['breakfast', 'lunch', 'dinner'].flatMap(m =>
+      window.RationEngine.filterRecipes(m, p, { ignoreTime: true, ignoreSwipeDislikes: true, allowSoftSwap: true })
+    );
+    return (pool.length ? pool : window.RECIPES_DB.filter(r => r.diets.includes(p.diet) && r.meal !== 'snack')).slice(0, 18);
   }
 
   function render() {
