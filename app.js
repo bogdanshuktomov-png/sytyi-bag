@@ -4,6 +4,13 @@
   const TG_APP_SHORT_NAME = 'app'; // Короткое имя Mini App из /newapp
 
   const uiIcon = (name, cls = 'ui-icon-sm') => `<img class="${cls}" src="icon_${name}.png" alt="" decoding="async" />`;
+  const macroPills = (kcal, p, f, c, { showKcal = true, large = false, unit = '' } = {}) => {
+    const cls = large ? 'macro-pill lg' : 'macro-pill';
+    const u = unit ? ` ${unit}` : '';
+    return `<span class="macro-pills tabular">${
+      showKcal ? `<span class="${cls} k">${Math.round(kcal)} ккал</span>` : ''
+    }<span class="${cls} p">Б ${Math.round(p)}${u}</span><span class="${cls} f">Ж ${Math.round(f)}${u}</span><span class="${cls} c">У ${Math.round(c)}${u}</span></span>`;
+  };
 
   const STEP_META = [
     { name: 'Магазин', title: 'Выбери свой магазин', sub: 'Подстроим цены и упаковки под твой магазин' },
@@ -1147,15 +1154,15 @@
 
         ${isMulti && targets.members ? `
           <div class="callout good" style="margin-top:16px; flex-direction:column; gap:6px;">
-            <div class="tabular" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+            <div class="tabular" style="display:flex; align-items:center; justify-content:space-between; width:100%; flex-wrap:wrap; gap:6px;">
               <strong>${uiIcon('goal_lose')} Всего на ${p.adults} чел.: ${targets.familyTotal.kcal} ккал / день</strong>
-              <span style="font-size:12px; color:var(--brand-hover); font-weight:700;">Б ${targets.familyTotal.p} · Ж ${targets.familyTotal.f} · У ${targets.familyTotal.c}</span>
+              ${macroPills(0, targets.familyTotal.p, targets.familyTotal.f, targets.familyTotal.c, { showKcal: false, unit: 'г' })}
             </div>
             <div class="member-summary-list tabular">
               ${targets.members.map(m => `
                 <div class="member-summary-row">
                   <span>${uiIcon(m.gender === 'female' ? 'gender_female' : 'gender_male')} <strong>${escapeHtml(m.name)}</strong> (${m.sharePct}% порции)</span>
-                  <span>${m.kcal} ккал · Б ${m.p} / Ж ${m.f} / У ${m.c}</span>
+                  ${macroPills(m.kcal, m.p, m.f, m.c)}
                 </div>
               `).join('')}
             </div>
@@ -1164,8 +1171,8 @@
           <div class="callout good" style="margin-top:16px;">
             <span>${uiIcon('goal_lose', 'ui-icon-md')}</span>
             <div class="tabular">
-              <strong>Цель на день: ${targets.kcal} ккал</strong><br/>
-              <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г (допуск ±10%)</span>
+              <strong>Цель на день: ${targets.kcal} ккал</strong>
+              <div style="margin-top:5px;">${macroPills(0, targets.p, targets.f, targets.c, { showKcal: false, unit: 'г' })} <span style="font-size:12px; color:var(--ink-muted); margin-left:4px;">(±10%)</span></div>
             </div>
           </div>
         `}
@@ -1892,7 +1899,7 @@
             </div>
             <div class="kpi-card">
               <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('macro_pie')} Баланс Б / Ж / У</div>
-              <div class="kpi-value" style="font-size:18px;">${kpiP} / ${kpiF} / ${kpiC} г</div>
+              <div class="kpi-value" style="font-size:14px; margin-top:4px;">${macroPills(0, kpiP, kpiF, kpiC, { showKcal: false, large: true, unit: 'г' })}</div>
               <div class="kpi-sub">в среднем за день</div>
             </div>
           </div>
@@ -1963,8 +1970,10 @@
           <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
           <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
         </div>
-        <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px;" class="tabular">
-          План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}: ${Math.round(daySum.dKcal * relMult)} ккал · Б ${Math.round(daySum.dP * relMult)} / Ж ${Math.round(daySum.dF * relMult)} / У ${Math.round(daySum.dC * relMult)} · ≈ ${window.RationEngine.formatRub(daySum.dCost)}
+        <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;" class="tabular">
+          <span>План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}:</span>
+          ${macroPills(daySum.dKcal * relMult, daySum.dP * relMult, daySum.dF * relMult, daySum.dC * relMult)}
+          <span>· ≈ ${window.RationEngine.formatRub(daySum.dCost)}</span>
         </div>
 
         <div class="meals-grid">
@@ -2031,12 +2040,13 @@
                       <button type="button" class="vote-btn" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
                     </div>
                   </div>
-                  <div class="meal-meta-row tabular">
-                    <span><strong>на 100 г:</strong> ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}</span>
+                  <div class="meal-meta-row tabular" style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+                    <strong>на 100 г:</strong> ${macroPills(cInfo.per100.kcal, cInfo.per100.p, cInfo.per100.f, cInfo.per100.c)}
                   </div>
-                  <div class="meal-meta-sub tabular">
-                    <span>Твоя порция ~${cInfo.portionCookedG} г: ${kcal} ккал · Б ${p}/${f}/${c}</span>
-                    <span>${portionLabel}</span>
+                  <div class="meal-meta-sub tabular" style="display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:4px;">
+                    <span>Порция ~${cInfo.portionCookedG} г:</span>
+                    ${macroPills(kcal, p, f, c)}
+                    <span>· ${portionLabel}</span>
                   </div>
                   ${sharedHint ? `
                     <div class="shared-base-hint">
@@ -2154,17 +2164,17 @@
         </div>
         <div class="diary-bars">
           <div class="diary-bar-item">
-            <div class="diary-bar-top"><span>Белки</span><strong>${fact.eaten.p} / ${targets.p} г</strong></div>
+            <div class="diary-bar-top"><span><span class="macro-dot p"></span>Белки</span><strong>${fact.eaten.p} / ${targets.p} г</strong></div>
             <div class="diary-bar-track"><div class="diary-bar-fill p" style="width:${pct(fact.eaten.p, targets.p)}%"></div></div>
             <div class="diary-bar-rem">${remLabel(fact.remaining.p)}</div>
           </div>
           <div class="diary-bar-item">
-            <div class="diary-bar-top"><span>Жиры</span><strong>${fact.eaten.f} / ${targets.f} г</strong></div>
+            <div class="diary-bar-top"><span><span class="macro-dot f"></span>Жиры</span><strong>${fact.eaten.f} / ${targets.f} г</strong></div>
             <div class="diary-bar-track"><div class="diary-bar-fill f" style="width:${pct(fact.eaten.f, targets.f)}%"></div></div>
             <div class="diary-bar-rem">${remLabel(fact.remaining.f)}</div>
           </div>
           <div class="diary-bar-item">
-            <div class="diary-bar-top"><span>Углеводы</span><strong>${fact.eaten.c} / ${targets.c} г</strong></div>
+            <div class="diary-bar-top"><span><span class="macro-dot c"></span>Углеводы</span><strong>${fact.eaten.c} / ${targets.c} г</strong></div>
             <div class="diary-bar-track"><div class="diary-bar-fill c" style="width:${pct(fact.eaten.c, targets.c)}%"></div></div>
             <div class="diary-bar-rem">${remLabel(fact.remaining.c)}</div>
           </div>
@@ -2236,8 +2246,11 @@
                 <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
                   <div class="diary-meal-type">${window.RationEngine.MEAL_LABELS[mealKey]}</div>
                   <div class="diary-meal-name">${r.name}</div>
-                  <div class="diary-per100-line tabular">на 100 г готового: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}</div>
-                  <div class="diary-meal-macros tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `Твоя порция ~${cInfo.portionCookedG} г`}: <strong>${kcal} ккал</strong> · Б ${p} / Ж ${f} / У ${c}</div>
+                  <div class="diary-per100-line tabular" style="margin-top:3px;">на 100 г: ${macroPills(cInfo.per100.kcal, cInfo.per100.p, cInfo.per100.f, cInfo.per100.c)}</div>
+                  <div class="diary-meal-macros tabular" style="margin-top:4px; display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+                    <span>${log.eaten ? `Съедено ${eatenGrams} г` : `Порция ~${cInfo.portionCookedG} г`}:</span>
+                    ${macroPills(kcal, p, f, c)}
+                  </div>
                 </div>
                 <div class="diary-meal-controls">
                   <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
@@ -2280,7 +2293,7 @@
                   <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
                   <strong>${escapeHtml(ex.name)}</strong>
                   <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
-                  <div class="extra-macros">${Math.round(ex.kcal)} ккал · Б ${Math.round(ex.p)} / Ж ${Math.round(ex.f)} / У ${Math.round(ex.c)}</div>
+                  <div class="extra-macros" style="margin-top:4px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
                 </div>
                 <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить">✕</button>
               </div>
@@ -6293,21 +6306,16 @@
     document.getElementById('modal-body').innerHTML = `
       <div class="recipe-per100-banner tabular">
         <div class="recipe-per100-title">⚖️ Базовая мерка · на 100 г готового</div>
-        <div class="recipe-per100-vals">
-          <strong>${cookedInfo.per100.kcal} ккал</strong>
-          <span>Б ${cookedInfo.per100.p} г</span>
-          <span>Ж ${cookedInfo.per100.f} г</span>
-          <span>У ${cookedInfo.per100.c} г</span>
-        </div>
+        <div class="recipe-per100-vals">${macroPills(cookedInfo.per100.kcal, cookedInfo.per100.p, cookedInfo.per100.f, cookedInfo.per100.c)}</div>
       </div>
       <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em; margin:8px 0 5px;">
         ТВОЯ ЛИЧНАЯ ПОРЦИЯ (~${cookedInfo.portionCookedG} г готового)
       </div>
       <div class="recipe-macro-bar tabular">
-        <div class="recipe-macro-cell"><span>Ккал</span><strong>${totalKcal}</strong></div>
-        <div class="recipe-macro-cell"><span>Белки</span><strong style="color:var(--brand);">${totalP} г</strong></div>
-        <div class="recipe-macro-cell"><span>Жиры</span><strong style="color:var(--accent);">${totalF} г</strong></div>
-        <div class="recipe-macro-cell"><span>Углеводы</span><strong>${totalC} г</strong></div>
+        <div class="recipe-macro-cell"><span>Ккал</span><strong style="color:#C2410C;">${totalKcal}</strong></div>
+        <div class="recipe-macro-cell"><span>Белки</span><strong style="color:#059669;">${totalP} г</strong></div>
+        <div class="recipe-macro-cell"><span>Жиры</span><strong style="color:#D97706;">${totalF} г</strong></div>
+        <div class="recipe-macro-cell"><span>Углеводы</span><strong style="color:#0284C7;">${totalC} г</strong></div>
       </div>
       ${adaptedBannerHtml}
       <div class="meal-plan-controls">

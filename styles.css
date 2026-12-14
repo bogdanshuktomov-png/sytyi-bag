@@ -5749,3 +5749,52 @@ html.theme-dark .recipe-per100-banner {
   align-items: center;
   gap: 5px;
 }
+
+/* Читаемые цветные метки КБЖУ */
+.macro-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.macro-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  line-height: 1.25;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+.macro-pill.lg {
+  font-size: 12.5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+}
+
+.macro-pill.k { background: #FFF1E6; color: #C2410C; }
+.macro-pill.p { background: #E6F7F0; color: #047857; }
+.macro-pill.f { background: #FEF3C7; color: #B45309; }
+.macro-pill.c { background: #E0F2FE; color: #0369A1; }
+
+html.theme-dark .macro-pill.k { background: rgba(251, 146, 60, 0.16); color: #FB923C; }
+html.theme-dark .macro-pill.p { background: rgba(52, 211, 153, 0.16); color: #34D399; }
+html.theme-dark .macro-pill.f { background: rgba(251, 191, 36, 0.16); color: #FBBF24; }
+html.theme-dark .macro-pill.c { background: rgba(56, 189, 248, 0.16); color: #38BDF8; }
+
+.macro-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.macro-dot.p { background: #059669; }
+.macro-dot.f { background: #D97706; }
+.macro-dot.c { background: #0284C7; }
