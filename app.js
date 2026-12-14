@@ -745,7 +745,7 @@
         ${renderLegacyBlock(6)}
         <div class="step-section-divider">${uiIcon('heart', 'ui-icon-md')} Вкусовая карта</div>
         ${renderLegacyBlock(7)}
-        <div class="step-section-divider">🍳 Техника дома и время готовки</div>
+        <div class="step-section-divider">${uiIcon('app_stove', 'ui-icon-md')} Техника дома и время готовки</div>
         ${renderLegacyBlock(9)}
         <details id="adv-filters-details" class="adv-filters-box" ${state.advFiltersOpen ? 'open' : ''}>
           <summary>
@@ -1292,9 +1292,9 @@
       return `
         <div class="grid-2">
           ${window.APPLIANCES_LIST.map(a => `
-            <div class="select-card ${p.appliances.includes(a.id) ? 'selected' : ''}" data-appliance="${a.id}" style="padding:16px 10px;">
+            <div class="select-card ${p.appliances.includes(a.id) ? 'selected' : ''}" data-appliance="${a.id}" style="padding:14px 10px;">
               <span class="check-dot">✓</span>
-              <span class="emoji-md">${a.icon}</span>
+              ${uiIcon('app_' + a.id, 'ui-icon-lg')}
               <div class="card-label">${a.label}</div>
             </div>
           `).join('')}
@@ -1302,16 +1302,19 @@
 
         <div class="section-caption">ВРЕМЯ НА ГОТОВКУ БЛЮДА</div>
         <div class="pill-group">
-          <button class="pill-btn ${p.maxCookTime === 20 ? 'active' : ''}" data-cooktime="20">⚡ До 20 мин</button>
-          <button class="pill-btn ${p.maxCookTime === 35 ? 'active' : ''}" data-cooktime="35">🍳 До 35 мин</button>
-          <button class="pill-btn ${p.maxCookTime === 99 ? 'active' : ''}" data-cooktime="99">🍽️ Не важно</button>
+          <button class="pill-btn ${p.maxCookTime === 20 ? 'active' : ''}" data-cooktime="20">${uiIcon('cook_fast')} До 20 мин</button>
+          <button class="pill-btn ${p.maxCookTime === 35 ? 'active' : ''}" data-cooktime="35">${uiIcon('cook_medium')} До 35 мин</button>
+          <button class="pill-btn ${p.maxCookTime === 99 ? 'active' : ''}" data-cooktime="99">${uiIcon('cook_any')} Не важно</button>
         </div>
 
         <div class="panel" style="margin-top:14px;">
           <div class="toggle-row">
-            <div>
-              <div style="font-weight:800; font-size:14.5px;">Готовка на 2 дня</div>
-              <div style="font-size:12.5px; color:var(--ink-muted);">Обед и ужин сразу на 2 дня — экономит до 3 часов в неделю</div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              ${uiIcon('batch_cooking', 'ui-icon-md')}
+              <div>
+                <div style="font-weight:800; font-size:14.5px;">Готовка на 2 дня</div>
+                <div style="font-size:12.5px; color:var(--ink-muted);">Обед и ужин сразу на 2 дня — экономит до 3 часов в неделю</div>
+              </div>
             </div>
             <label class="switch">
               <input type="checkbox" id="batch-toggle" ${p.batchCooking ? 'checked' : ''} />
