@@ -2299,7 +2299,7 @@
               <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
             </div>
           ` : ''}
-        ` : (state.activeTab === 'menu' || state.activeTab === 'diary' || state.activeTab === 'analytics') ? `
+        ` : (state.activeTab === 'menu' || state.activeTab === 'analytics') ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
               <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('kcal_gauge')} Среднее КБЖУ / день${memberTag}</div>
@@ -2599,29 +2599,25 @@
       ` : ''}
 
       <div class="diary-panel tabular">
-        <div class="diary-head">
-          <div>
-            <div class="diary-title">🔥 КБЖУ${activeMember ? ` (${escapeHtml(activeMember.name)})` : ''}</div>
-            <div class="diary-sub">
-              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План: ${Math.round(daySum.dKcal * relMult)} ккал
-            </div>
-          </div>
-          <div class="diary-kcal-badge ${fact.eaten.kcal > targets.kcal * 1.08 ? 'is-over' : ''}">
-            <strong>${fact.eaten.kcal}</strong> <span>/ ${targets.kcal} ккал</span>
+        <div class="diary-head diary-head-compact">
+          <div class="diary-title">🔥 КБЖУ${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
+          <div class="diary-head-pills">
+            <span class="diary-head-chip">${fact.mealsEaten} из ${fact.mealsTotal} блюд${fact.extras.count > 0 ? ` · +${fact.extras.count}` : ''}</span>
+            <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
           </div>
         </div>
 
         ${(() => {
-          const size = 136;
+          const size = 128;
           const cx = size / 2;
           const cy = size / 2;
-          const r = 54;
+          const r = 51;
           const circ = 2 * Math.PI * r;
           const gap = 13;
           const segLen = (circ - 3 * gap) / 3;
           const gapDeg = (gap / circ) * 360;
 
-          const rIn = 40;
+          const rIn = 37;
           const circIn = 2 * Math.PI * rIn;
           const kcalPctRaw = Math.round((fact.eaten.kcal / Math.max(1, targets.kcal)) * 100);
           const kcalFill = circIn * Math.min(1, Math.max(0, fact.eaten.kcal / Math.max(1, targets.kcal)));
@@ -2643,8 +2639,8 @@
                     const ratio = Math.min(1, Math.max(0, m.eaten / Math.max(1, m.target)));
                     const fillLen = segLen * ratio;
                     return `
-                      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-opacity="0.16" stroke-width="11" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" />
-                      ${fillLen > 0.5 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${fillLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" class="diary-ring-arc" />` : ''}
+                      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-opacity="0.16" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" />
+                      ${fillLen > 0.5 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${fillLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" class="diary-ring-arc" />` : ''}
                     `;
                   }).join('')}
                 </svg>
@@ -2662,10 +2658,13 @@
                     <div class="diary-bar-item">
                       <div class="diary-bar-top">
                         <span><span class="macro-dot ${m.key}"></span>${m.label}</span>
-                        <strong>${m.eaten} / ${m.target} г <span class="diary-bar-pct">(${pVal}%)</span></strong>
+                        <strong>${m.eaten} / ${m.target} г</strong>
                       </div>
                       <div class="diary-bar-track"><div class="diary-bar-fill ${m.key}" style="width:${pVal}%"></div></div>
-                      <div class="diary-bar-rem">${remLabel(m.rem)}</div>
+                      <div class="diary-bar-rem-row">
+                        <span>${remLabel(m.rem)}</span>
+                        <span>${pVal}%</span>
+                      </div>
                     </div>
                   `;
                 }).join('')}
