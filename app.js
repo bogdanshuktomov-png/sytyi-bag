@@ -2603,30 +2603,76 @@
           <div>
             <div class="diary-title">🔥 КБЖУ${activeMember ? ` (${escapeHtml(activeMember.name)})` : ''}</div>
             <div class="diary-sub">
-              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План дня: ${Math.round(daySum.dKcal * relMult)} ккал
+              Отмечено блюд: <strong>${fact.mealsEaten} из ${fact.mealsTotal}</strong>${fact.extras.count > 0 ? ` · доборов: ${fact.extras.count}` : ''} · План: ${Math.round(daySum.dKcal * relMult)} ккал
             </div>
           </div>
-          <div class="diary-kcal-badge">
+          <div class="diary-kcal-badge ${fact.eaten.kcal > targets.kcal * 1.08 ? 'is-over' : ''}">
             <strong>${fact.eaten.kcal}</strong> <span>/ ${targets.kcal} ккал</span>
           </div>
         </div>
-        <div class="diary-bars">
-          <div class="diary-bar-item">
-            <div class="diary-bar-top"><span><span class="macro-dot p"></span>Белки</span><strong>${fact.eaten.p} / ${targets.p} г</strong></div>
-            <div class="diary-bar-track"><div class="diary-bar-fill p" style="width:${pct(fact.eaten.p, targets.p)}%"></div></div>
-            <div class="diary-bar-rem">${remLabel(fact.remaining.p)}</div>
-          </div>
-          <div class="diary-bar-item">
-            <div class="diary-bar-top"><span><span class="macro-dot f"></span>Жиры</span><strong>${fact.eaten.f} / ${targets.f} г</strong></div>
-            <div class="diary-bar-track"><div class="diary-bar-fill f" style="width:${pct(fact.eaten.f, targets.f)}%"></div></div>
-            <div class="diary-bar-rem">${remLabel(fact.remaining.f)}</div>
-          </div>
-          <div class="diary-bar-item">
-            <div class="diary-bar-top"><span><span class="macro-dot c"></span>Углеводы</span><strong>${fact.eaten.c} / ${targets.c} г</strong></div>
-            <div class="diary-bar-track"><div class="diary-bar-fill c" style="width:${pct(fact.eaten.c, targets.c)}%"></div></div>
-            <div class="diary-bar-rem">${remLabel(fact.remaining.c)}</div>
-          </div>
-        </div>
+
+        ${(() => {
+          const size = 136;
+          const cx = size / 2;
+          const cy = size / 2;
+          const r = 54;
+          const circ = 2 * Math.PI * r;
+          const gap = 13;
+          const segLen = (circ - 3 * gap) / 3;
+          const gapDeg = (gap / circ) * 360;
+
+          const rIn = 40;
+          const circIn = 2 * Math.PI * rIn;
+          const kcalPctRaw = Math.round((fact.eaten.kcal / Math.max(1, targets.kcal)) * 100);
+          const kcalFill = circIn * Math.min(1, Math.max(0, fact.eaten.kcal / Math.max(1, targets.kcal)));
+          const isOverKcal = fact.eaten.kcal > targets.kcal * 1.08;
+
+          const macros = [
+            { key: 'p', label: 'Белки', color: '#059669', eaten: fact.eaten.p, target: targets.p, rem: fact.remaining.p, angle: -90 + gapDeg / 2 },
+            { key: 'f', label: 'Жиры', color: '#D97706', eaten: fact.eaten.f, target: targets.f, rem: fact.remaining.f, angle: 30 + gapDeg / 2 },
+            { key: 'c', label: 'Углеводы', color: '#0284C7', eaten: fact.eaten.c, target: targets.c, rem: fact.remaining.c, angle: 150 + gapDeg / 2 },
+          ];
+
+          return `
+            <div class="diary-kbju-grid">
+              <div class="diary-ring-wrap">
+                <svg class="diary-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-label="Круговая диаграмма КБЖУ">
+                  <circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="var(--surface-soft)" stroke-width="4" />
+                  ${kcalFill > 0 ? `<circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="${isOverKcal ? 'var(--accent)' : 'var(--brand)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${kcalFill.toFixed(2)} ${circIn.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" class="diary-ring-arc" />` : ''}
+                  ${macros.map(m => {
+                    const ratio = Math.min(1, Math.max(0, m.eaten / Math.max(1, m.target)));
+                    const fillLen = segLen * ratio;
+                    return `
+                      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-opacity="0.16" stroke-width="11" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" />
+                      ${fillLen > 0.5 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${fillLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" class="diary-ring-arc" />` : ''}
+                    `;
+                  }).join('')}
+                </svg>
+                <div class="diary-ring-center">
+                  <div class="diary-ring-kcal">${fact.eaten.kcal}</div>
+                  <div class="diary-ring-target">из ${targets.kcal}</div>
+                  <div class="diary-ring-pct ${isOverKcal ? 'is-over' : ''}">${kcalPctRaw}%</div>
+                </div>
+              </div>
+
+              <div class="diary-bars">
+                ${macros.map(m => {
+                  const pVal = pct(m.eaten, m.target);
+                  return `
+                    <div class="diary-bar-item">
+                      <div class="diary-bar-top">
+                        <span><span class="macro-dot ${m.key}"></span>${m.label}</span>
+                        <strong>${m.eaten} / ${m.target} г <span class="diary-bar-pct">(${pVal}%)</span></strong>
+                      </div>
+                      <div class="diary-bar-track"><div class="diary-bar-fill ${m.key}" style="width:${pVal}%"></div></div>
+                      <div class="diary-bar-rem">${remLabel(m.rem)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        })()}
       </div>
 
       ${(() => {
@@ -2663,12 +2709,16 @@
       })()}
 
       <div class="panel" style="margin-top:14px; margin-bottom:0;">
-        <div style="font-weight:800; font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ОТМЕТЬ СЪЕДЕННОЕ</div>
+        <div class="diary-section-head">
+          <div style="font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ОТМЕТЬ СЪЕДЕННОЕ</div>
+          <span class="diary-eaten-counter tabular">${fact.mealsEaten} / ${fact.mealsTotal}</span>
+        </div>
         <div class="diary-meals-list">
           ${Object.entries(day.meals).map(([mealKey, entry]) => {
             const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
             if (!rawR) return '';
             const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
+            const photo = window.Visuals.getRecipePhoto(r);
             const scale = (entry.calScale || 1) * relMult;
             const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
             const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
@@ -2690,34 +2740,42 @@
               : Math.round(r.c * scale * mult);
 
             return `
-              <div class="diary-meal-row ${log.eaten ? 'is-eaten' : ''}">
-                <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
-                  <div class="diary-meal-type">${window.RationEngine.getMealLabel(mealKey)}</div>
-                  <div class="diary-meal-name">${r.name}</div>
-                  <div class="diary-per100-line tabular" style="margin-top:3px;">на 100 г: ${macroPills(cInfo.per100.kcal, cInfo.per100.p, cInfo.per100.f, cInfo.per100.c)}</div>
-                  <div class="diary-meal-macros tabular" style="margin-top:4px; display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
-                    <span>${log.eaten ? `Съедено ${eatenGrams} г` : `Порция ~${cInfo.portionCookedG} г`}:</span>
-                    ${macroPills(kcal, p, f, c)}
+              <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''}">
+                <div class="diary-meal-top">
+                  <div class="diary-meal-thumb" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
+                    <img src="${photo}" alt="${escapeHtml(r.name)}" loading="lazy" decoding="async" />
+                    ${log.eaten ? '<span class="diary-meal-thumb-check" aria-hidden="true">✓</span>' : ''}
                   </div>
-                </div>
-                <div class="diary-meal-controls">
-                  <button type="button" class="eaten-toggle-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
+                  <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
+                    <div class="diary-meal-meta">
+                      <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
+                      <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
+                    </div>
+                    <div class="diary-meal-name">${escapeHtml(r.name)}</div>
+                    <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
+                  </div>
+                  <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
                     ${log.eaten ? '✓ Съел' : '○ Съел'}
                   </button>
-                  ${log.eaten ? `
-                    <div class="diary-grams-input-wrap tabular">
-                      <input type="number" class="diary-grams-inp" min="10" max="2000" step="10" value="${eatenGrams}" data-eaten-grams="${mealKey}" data-day-idx="${day.dayIndex}" aria-label="Граммы готового блюда" />
-                      <span>г</span>
-                    </div>
-                    <div class="portion-mult-pills tabular">
-                      ${[0.5, 1, 1.5].map(m => {
-                        const targetG = Math.max(10, Math.round((cInfo.portionCookedG * m) / 5) * 5);
-                        const isAct = Math.abs(eatenGrams - targetG) <= 5;
-                        return `<button type="button" class="mult-pill ${isAct ? 'active' : ''}" data-eaten-mult="${m}" data-target-grams="${targetG}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m === 0.5 ? '½' : `${m}×`}</button>`;
-                      }).join('')}
-                    </div>
-                  ` : ''}
                 </div>
+                ${log.eaten ? `
+                  <div class="diary-meal-controls-bar tabular">
+                    <div class="diary-per100-line">на 100 г: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} · Ж ${cInfo.per100.f} · У ${cInfo.per100.c}</div>
+                    <div class="diary-meal-adjust">
+                      <div class="diary-grams-input-wrap">
+                        <input type="number" class="diary-grams-inp" min="10" max="2000" step="10" value="${eatenGrams}" data-eaten-grams="${mealKey}" data-day-idx="${day.dayIndex}" aria-label="Граммы готового блюда" />
+                        <span>г</span>
+                      </div>
+                      <div class="portion-mult-pills">
+                        ${[0.5, 1, 1.5].map(m => {
+                          const targetG = Math.max(10, Math.round((cInfo.portionCookedG * m) / 5) * 5);
+                          const isAct = Math.abs(eatenGrams - targetG) <= 5;
+                          return `<button type="button" class="mult-pill ${isAct ? 'active' : ''}" data-eaten-mult="${m}" data-target-grams="${targetG}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m === 0.5 ? '½' : `${m}×`}</button>`;
+                        }).join('')}
+                      </div>
+                    </div>
+                  </div>
+                ` : ''}
               </div>
             `;
           }).join('')}
@@ -5175,28 +5233,137 @@
 
   function openWeightModal() {
     const wHist = Array.isArray(state.weightHistory) ? state.weightHistory : [];
-    const curW = wHist.length > 0 ? wHist[wHist.length - 1].kg : (state.profile.weight || 70);
+    const curW = wHist.length > 0 ? Number(wHist[wHist.length - 1].kg) : (Number(state.profile.weight) || 70);
+    const firstW = wHist.length > 0 ? Number(wHist[0].kg) : null;
+    const diffW = (firstW != null && wHist.length > 1) ? Number((curW - firstW).toFixed(1)) : null;
+    const minW = wHist.length > 0 ? Math.min(...wHist.map(e => Number(e.kg))) : curW;
+    const maxW = wHist.length > 0 ? Math.max(...wHist.map(e => Number(e.kg))) : curW;
 
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '⚖️';
-    document.getElementById('modal-title').textContent = 'Записать вес';
-    document.getElementById('modal-subtitle').textContent = 'Фиксируй прогресс — история сохраняется локально';
+    document.getElementById('modal-title').textContent = 'Динамика веса';
+    document.getElementById('modal-subtitle').textContent = 'Фиксируй замеры — график строится автоматически';
 
-    const recentHtml = wHist.slice(-6).reverse().map(e => `
-      <div style="display:flex; justify-content:space-between; font-size:13px; padding:6px 0; border-bottom:1px solid var(--border);" class="tabular">
-        <span style="color:var(--ink-muted);">${e.date}</span>
-        <strong>${e.kg} кг</strong>
-      </div>
-    `).join('');
+    const renderWeightChart = () => {
+      const pts = wHist.slice(-24);
+      if (pts.length === 0) {
+        return `
+          <div class="weight-chart-empty">
+            <div style="font-size:26px; margin-bottom:4px;">📈</div>
+            <div style="font-weight:700; font-size:13.5px; color:var(--ink);">Пока нет замеров</div>
+            <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Сохрани первый вес ниже — здесь появится график прогресса.</div>
+          </div>
+        `;
+      }
+      const W = 320;
+      const H = 152;
+      const padL = 36;
+      const padR = 14;
+      const padT = 18;
+      const padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const vals = pts.map(p => Number(p.kg));
+      const rawMin = Math.min(...vals);
+      const rawMax = Math.max(...vals);
+      const span = Math.max(1.2, rawMax - rawMin);
+      const yMin = Number((rawMin - span * 0.22).toFixed(1));
+      const yMax = Number((rawMax + span * 0.22).toFixed(1));
+      const yMid = Number(((yMin + yMax) / 2).toFixed(1));
+
+      const xFor = i => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
+      const yFor = v => padT + plotH - ((v - yMin) / Math.max(0.1, yMax - yMin)) * plotH;
+
+      const coords = pts.map((p, i) => ({ x: xFor(i), y: yFor(Number(p.kg)), kg: Number(p.kg), date: p.date }));
+      const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const areaPath = coords.length > 1
+        ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+        : '';
+
+      const lastPt = coords[coords.length - 1];
+      const firstDate = pts[0].date;
+      const midDate = pts.length >= 3 ? pts[Math.floor((pts.length - 1) / 2)].date : '';
+      const lastDate = pts[pts.length - 1].date;
+
+      return `
+        <div class="weight-chart-card">
+          <div class="weight-kpi-row tabular">
+            <div class="weight-kpi-item">
+              <span class="weight-kpi-lbl">Сейчас</span>
+              <strong class="weight-kpi-val">${curW} кг</strong>
+            </div>
+            <div class="weight-kpi-item">
+              <span class="weight-kpi-lbl">Изменение</span>
+              <strong class="weight-kpi-val" style="color:${diffW == null || diffW === 0 ? 'var(--ink)' : (diffW < 0 ? 'var(--brand)' : 'var(--accent)')};">
+                ${diffW == null ? '—' : (diffW > 0 ? `+${diffW} кг` : `${diffW} кг`)}
+              </strong>
+            </div>
+            <div class="weight-kpi-item">
+              <span class="weight-kpi-lbl">Мин / Макс</span>
+              <strong class="weight-kpi-val">${minW}–${maxW}</strong>
+            </div>
+          </div>
+
+          <svg class="weight-chart-svg" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMidYMid meet" aria-label="График изменения веса">
+            <defs>
+              <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--brand)" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="var(--brand)" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            ${[yMax, yMid, yMin].map(v => {
+              const yy = yFor(v).toFixed(1);
+              return `
+                <line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3 3" stroke-width="1" />
+                <text x="${padL - 6}" y="${Number(yy) + 3.5}" text-anchor="end" class="weight-axis-lbl">${v.toFixed(1)}</text>
+              `;
+            }).join('')}
+
+            ${areaPath ? `<path d="${areaPath}" fill="url(#weightAreaGrad)" />` : ''}
+            ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="var(--brand)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+
+            ${coords.map((c, i) => {
+              const isLast = i === coords.length - 1;
+              return isLast
+                ? `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="6" fill="var(--brand)" fill-opacity="0.2" />
+                   <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.6" fill="var(--brand)" stroke="var(--surface)" stroke-width="1.6" />`
+                : `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.6" fill="var(--surface)" stroke="var(--brand)" stroke-width="1.8" />`;
+            }).join('')}
+
+            <text x="${Math.min(W - padR - 4, Math.max(padL + 16, lastPt.x)).toFixed(1)}" y="${Math.max(11, lastPt.y - 9).toFixed(1)}" text-anchor="middle" class="weight-point-lbl">${lastPt.kg}</text>
+
+            <text x="${padL}" y="${H - 6}" text-anchor="start" class="weight-axis-lbl">${escapeHtml(firstDate)}</text>
+            ${midDate ? `<text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="weight-axis-lbl">${escapeHtml(midDate)}</text>` : ''}
+            ${pts.length > 1 ? `<text x="${W - padR}" y="${H - 6}" text-anchor="end" class="weight-axis-lbl">${escapeHtml(lastDate)}</text>` : ''}
+          </svg>
+          ${pts.length === 1 ? `<div style="font-size:11.5px; color:var(--ink-muted); text-align:center; margin-top:2px;">Добавь ещё замер в другой день — появится линия тренда.</div>` : ''}
+        </div>
+      `;
+    };
+
+    const recentHtml = wHist.slice(-6).reverse().map((e, revIdx) => {
+      const origIdx = wHist.length - 1 - revIdx;
+      return `
+        <div class="weight-hist-row tabular">
+          <span style="color:var(--ink-muted);">${escapeHtml(e.date)}</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <strong>${e.kg} кг</strong>
+            <button type="button" class="weight-del-btn" data-del-weight="${origIdx}" aria-label="Удалить замер" title="Удалить">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
 
     document.getElementById('modal-body').innerHTML = `
-      <div class="stat-field" style="margin-bottom:12px;">
-        <label for="weight-log-inp">Текущий вес (кг)</label>
+      ${renderWeightChart()}
+      <div class="stat-field" style="margin-top:12px; margin-bottom:10px;">
+        <label for="weight-log-inp">Новый замер (кг)</label>
         <input id="weight-log-inp" class="tabular" type="number" step="0.1" min="30" max="250" value="${curW}" />
       </div>
       <button type="button" id="btn-save-weight-log" class="btn-primary">💾 Сохранить вес</button>
-      ${recentHtml ? `<div style="margin-top:14px;"><div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px;">ПОСЛЕДНИЕ ЗАМЕРЫ</div>${recentHtml}</div>` : ''}
+      ${recentHtml ? `<div style="margin-top:14px;"><div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:4px;">ПОСЛЕДНИЕ ЗАМЕРЫ</div>${recentHtml}</div>` : ''}
     `;
 
     document.getElementById('btn-save-weight-log')?.addEventListener('click', () => {
@@ -5214,6 +5381,19 @@
       closeRecipeModal();
       render();
       showToast(`Вес ${kg} кг записан!`);
+    });
+
+    document.querySelectorAll('[data-del-weight]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.delWeight);
+        if (!Array.isArray(state.weightHistory) || idx < 0 || idx >= state.weightHistory.length) return;
+        state.weightHistory.splice(idx, 1);
+        if (state.weightHistory.length > 0) {
+          state.profile.weight = Number(state.weightHistory[state.weightHistory.length - 1].kg);
+        }
+        openWeightModal();
+        render();
+      });
     });
 
     document.getElementById('recipe-modal').classList.remove('hidden');
