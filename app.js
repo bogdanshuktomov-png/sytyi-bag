@@ -1903,7 +1903,7 @@
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
-              <div class="kpi-label">Чек на кассе (${summary.periodMeta.short})</div>
+              <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('budget_wallet')} Чек на кассе (${summary.periodMeta.short})</div>
               <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
               <div class="kpi-sub">${ownedSavings > 0
                 ? `уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
@@ -2489,8 +2489,9 @@
       <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
         <summary class="cart-home-summary">
           <div>
-            <div style="font-weight:800; font-size:14.5px; color:var(--ink);">
-              🏠 Добавить вручную, что уже лежит дома
+            <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <img class="ui-icon-sm" src="tab_fridge.png" alt="" decoding="async" />
+              <span>Добавить вручную, что уже лежит дома</span>
               ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
             </div>
             <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
@@ -2518,7 +2519,7 @@
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
             <button type="button" id="btn-cart-fridge-apply" class="btn-primary" style="width:auto; min-height:40px; padding:9px 16px; font-size:13.5px;">
-              ♻️ Пересобрать меню и корзину${homeSelected.size > 0 ? ` (${homeSelected.size})` : ''}
+              Пересобрать меню и корзину${homeSelected.size > 0 ? ` (${homeSelected.size})` : ''}
             </button>
             ${homeSelected.size > 0 ? `<button type="button" id="btn-cart-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
           </div>
@@ -2527,7 +2528,7 @@
 
       <div class="panel" style="padding:12px 14px; margin-bottom:10px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-          <div style="font-weight:800; font-size:13.5px; color:var(--ink);">🏪 Мои магазины</div>
+          <div style="font-weight:800; font-size:13.5px; color:var(--ink); display:flex; align-items:center; gap:6px;">${uiIcon('store_pin')} Мои магазины</div>
           <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:12px; padding:0;">+ Выбрать несколько</button>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -2539,7 +2540,7 @@
         </div>
         ${summary.multiStoreSplit ? `
           <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; margin-top:7px; padding:8px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
-            ✨ Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
+            ${uiIcon('promo_tag')} Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
           </button>
         ` : ''}
         ${state.cartSplitMode && summary.multiStoreSplit ? `
@@ -2566,7 +2567,7 @@
 
       ${summary.periodDays > 7 ? `
         <div class="callout good" style="margin-top:0; margin-bottom:12px;">
-          <span>🗓️</span>
+          <span><img class="ui-icon-md" src="tab_menu.png" alt="" decoding="async" /></span>
           <div class="tabular">
             <strong>Умный график закупки на ${summary.periodMeta.genitive} (${summary.periodDays} дн.)</strong><br/>
             <span style="font-size:13px; color:var(--ink-muted);">
@@ -2586,7 +2587,7 @@
         ? summary.multiStoreSplit.groups.map(grp => `
           <div class="shop-cat-card">
             <div class="shop-cat-title" style="display:flex; justify-content:space-between; align-items:center;">
-              <span>🏪 ${grp.store.name} (${grp.items.length})</span>
+              <span style="display:inline-flex; align-items:center; gap:6px;">${uiIcon('store_pin')} ${grp.store.name} (${grp.items.length})</span>
               <span class="tabular" style="color:var(--brand-hover); font-weight:800;">${window.RationEngine.formatRub(grp.remainingSubtotal)}</span>
             </div>
             ${grp.items.map(item => `

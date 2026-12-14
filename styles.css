@@ -5971,3 +5971,33 @@ html.theme-dark #btn-open-craving {
 html.theme-dark #btn-open-craving:hover {
   background: rgba(251, 146, 60, 0.22);
 }
+
+/* Кнопка «Я в магазине» в едином стиле с «Рецепт» и «Хочу блюдо» */
+#btn-toggle-store-mode.btn-primary {
+  background: #E8F6EE;
+  color: #12613C;
+  border: 1.5px solid #168A56;
+  box-shadow: 0 3px 10px rgba(22, 138, 86, 0.12);
+  gap: 8px;
+}
+
+#btn-toggle-store-mode.btn-primary:hover {
+  background: #D8F0E2;
+}
+
+html.theme-dark #btn-toggle-store-mode.btn-primary {
+  background: rgba(34, 197, 94, 0.14);
+  color: #86EFAC;
+  border-color: rgba(34, 197, 94, 0.5);
+  box-shadow: none;
+}
+
+html.theme-dark #btn-toggle-store-mode.btn-primary:hover {
+  background: rgba(34, 197, 94, 0.22);
+}
+
+.custom-period-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
