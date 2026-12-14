@@ -1886,12 +1886,12 @@
         ` : (state.activeTab === 'menu' || state.activeTab === 'diary' || state.activeTab === 'analytics') ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
-              <div class="kpi-label">Среднее КБЖУ / день${memberTag}</div>
+              <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('kcal_gauge')} Среднее КБЖУ / день${memberTag}</div>
               <div class="kpi-value">${kpiKcal} ккал</div>
               <div class="kpi-sub">Цель: ${mCtx.targetKcal} ккал</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Баланс Б / Ж / У</div>
+              <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('macro_pie')} Баланс Б / Ж / У</div>
               <div class="kpi-value" style="font-size:18px;">${kpiP} / ${kpiF} / ${kpiC} г</div>
               <div class="kpi-sub">в среднем за день</div>
             </div>
@@ -2182,7 +2182,7 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
             <div class="panel" style="margin:0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
               <div>
-                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700;">💧 Вода</div>
+                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; display:flex; align-items:center; gap:5px;">${uiIcon('water_glass')} Вода</div>
                 <div class="tabular" style="font-size:15px; font-weight:800; color:${wCups >= wGoal ? 'var(--brand)' : 'var(--ink)'};">${wCups} / ${wGoal} <span style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">ст.</span></div>
               </div>
               <div style="display:flex; gap:4px;">
@@ -2192,7 +2192,7 @@
             </div>
             <button type="button" id="btn-log-weight" class="panel" style="margin:0; padding:10px 12px; text-align:left; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:6px;">
               <div>
-                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700;">⚖️ Вес сегодня</div>
+                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; display:flex; align-items:center; gap:5px;">${uiIcon('scale_weight')} Вес сегодня</div>
                 <div class="tabular" style="font-size:15px; font-weight:800; color:var(--ink);">
                   ${latestW ? `${latestW} кг` : 'Записать'}
                   ${diffW != null && diffW !== 0 ? `<span style="font-size:11.5px; font-weight:700; color:${diffW < 0 ? 'var(--brand)' : 'var(--accent)'}; margin-left:3px;">${diffW > 0 ? `+${diffW}` : diffW}</span>` : ''}
@@ -2205,7 +2205,7 @@
       })()}
 
       <div class="panel" style="margin-top:14px; margin-bottom:0;">
-        <div style="font-weight:800; font-size:15px; margin-bottom:10px;">🍽️ Блюда по плану — отметь съеденное</div>
+        <div style="font-weight:800; font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} Блюда по плану — отметь съеденное</div>
         <div class="diary-meals-list">
           ${Object.entries(day.meals).map(([mealKey, entry]) => {
             const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
@@ -2446,7 +2446,7 @@
           ${uiIcon('search_cart', 'ui-icon-md')} Я в магазине — начать покупки
         </button>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
-          <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">📋 Список</button>
+          <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('checklist')} Список</button>
           <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">🔗 Ссылка</button>
           <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">🧂 Специи</button>
         </div>
