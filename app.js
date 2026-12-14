@@ -736,6 +736,7 @@
           <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" loading="lazy" decoding="async" />
           <div class="mascot-tip-text">
             <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда 👍 и убери нелюбимые 👎 — мы пересчитаем чек и остатки автоматически.
+            <div style="margin-top:6px; font-size:12.5px; color:var(--ink-muted);">🚫 Выбор аллергий и исключение продуктов из рациона — <a href="#adv-filters-details" onclick="event.preventDefault(); const d=document.getElementById('adv-filters-details'); if(d){d.open=true; d.scrollIntoView({behavior:'smooth', block:'start'});}" style="color:var(--green-600); font-weight:700; text-decoration:underline;">внизу страницы</a>.</div>
           </div>
         </div>
         <div class="section-caption" style="margin-top:0;">ТИП ПИТАНИЯ</div>
