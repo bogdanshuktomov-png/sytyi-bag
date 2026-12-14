@@ -2453,8 +2453,8 @@
               </div>
             </div>
             <div class="menu-custom-recipes-actions">
-              <button type="button" id="btn-menu-create-recipe" class="btn-primary menu-cr-btn-create">➕ Создать рецепт</button>
-              <button type="button" id="btn-open-my-recipes" class="btn-secondary menu-cr-btn-list">📖 Мои рецепты${myRecipesCount > 0 ? ` (${myRecipesCount})` : ''}</button>
+              <button type="button" id="btn-menu-create-recipe" class="btn-primary menu-cr-btn-create">${uiIcon('create_recipe', 'ui-icon-sm')} Создать рецепт</button>
+              <button type="button" id="btn-open-my-recipes" class="btn-secondary menu-cr-btn-list">${uiIcon('my_recipes', 'ui-icon-sm')} Мои рецепты${myRecipesCount > 0 ? ` (${myRecipesCount})` : ''}</button>
             </div>
           </div>
         `;
