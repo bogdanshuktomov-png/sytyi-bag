@@ -130,13 +130,101 @@ def fetch_rosstat():
     }
 
 
+BASE_FX_PER_RUB = {
+    "RSD": 1.15,
+    "EUR": 0.0097,
+    "USD": 0.0105,
+}
+
+
+def fetch_fx_rates():
+    headers = {"User-Agent": "SytyiBagPriceSync/1.1"}
+    rates = {}
+    source = ""
+
+    # 1) open.er-api.com (free, no key)
+    try:
+        req = urllib.request.Request("https://open.er-api.com/v6/latest/RUB", headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        r = data.get("rates") or {}
+        if all(k in r and float(r[k]) > 0 for k in ("RSD", "EUR", "USD")):
+            rates = {k: float(r[k]) for k in ("RSD", "EUR", "USD")}
+            source = "open.er-api.com"
+    except Exception:
+        pass
+
+    # 2) Fallback: cbr-xml-daily.ru
+    if not rates:
+        try:
+            req = urllib.request.Request("https://www.cbr-xml-daily.ru/daily_json.js", headers=headers)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            val = data.get("Valute") or {}
+            usd = val.get("USD")
+            eur = val.get("EUR")
+            rsd = val.get("RSD")
+            if usd and eur:
+                rates["USD"] = round(float(usd["Nominal"]) / float(usd["Value"]), 6)
+                rates["EUR"] = round(float(eur["Nominal"]) / float(eur["Value"]), 6)
+                if rsd:
+                    rates["RSD"] = round(float(rsd["Nominal"]) / float(rsd["Value"]), 6)
+                else:
+                    rates["RSD"] = round(rates["EUR"] * 117.2, 6)
+                source = "ЦБ РФ (cbr-xml-daily.ru)"
+        except Exception:
+            pass
+
+    if not rates:
+        return None
+
+    multipliers = {}
+    for cur, base_rate in BASE_FX_PER_RUB.items():
+        if cur in rates and rates[cur] > 0:
+            ratio = rates[cur] / base_rate
+            multipliers[cur] = round(max(0.72, min(1.45, ratio)), 4)
+
+    return {
+        "source": source,
+        "updatedAt": int(time.time() * 1000),
+        "ratesPerRub": {k: round(v, 6) for k, v in rates.items()},
+        "scaleMultipliers": {
+            "rs": multipliers.get("RSD", 1.0),
+            "me": multipliers.get("EUR", 1.0),
+            "us": multipliers.get("USD", 1.0),
+        },
+    }
+
+
 def main():
+    args = sys.argv[1:]
+    fx_path = None
+    out_paths = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--fx" and i + 1 < len(args):
+            fx_path = Path(args[i + 1])
+            i += 2
+        else:
+            out_paths.append(Path(args[i]))
+            i += 1
+    if not out_paths:
+        out_paths = [Path("data/live-prices-ru.json")]
+
     payload = fetch_rosstat()
-    out_paths = [Path(p) for p in sys.argv[1:]] if len(sys.argv) > 1 else [Path("data/live-prices-ru.json")]
     for p in out_paths:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {p} ({payload['directCount']} direct prices, period: {payload['periodLabel']})")
+
+    if fx_path is not None:
+        fx_payload = fetch_fx_rates()
+        if fx_payload:
+            fx_path.parent.mkdir(parents=True, exist_ok=True)
+            fx_path.write_text(json.dumps(fx_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print(f"Wrote {fx_path} (FX source: {fx_payload['source']}, multipliers: {fx_payload['scaleMultipliers']})")
+        else:
+            print("Warning: failed to fetch FX rates, skipping FX output.")
 
 
 if __name__ == "__main__":

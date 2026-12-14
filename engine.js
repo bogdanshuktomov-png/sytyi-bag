@@ -53,6 +53,26 @@ window.RationEngine = (() => {
     return (store?.multiplier || 1.0) * cMeta.priceScale;
   }
 
+  function getStoreCategoryMultiplier(store, cat) {
+    if (!store || !cat || !window.STORE_CAT_MULTIPLIERS) return 1.0;
+    const cfg = window.STORE_CAT_MULTIPLIERS;
+    const byId = cfg.byStoreId && cfg.byStoreId[store.id];
+    if (byId && byId[cat] != null) return Number(byId[cat]) || 1.0;
+    const tier = String(store.tier || '').toLowerCase();
+    if (tier && Array.isArray(cfg.byTierKeyword)) {
+      for (const rule of cfg.byTierKeyword) {
+        if (tier.includes(rule.match) && rule.map && rule.map[cat] != null) {
+          return Number(rule.map[cat]) || 1.0;
+        }
+      }
+    }
+    return 1.0;
+  }
+
+  function getStoreCategoryFactor(store, cat) {
+    return getStorePriceFactor(store) * getStoreCategoryMultiplier(store, cat);
+  }
+
   // Региональные ценовые поправки для Сербии и Черногории
   function getIngredientCountryFactor(ingId, country = 'ru') {
     if (country === 'rs') {
@@ -1579,11 +1599,12 @@ window.RationEngine = (() => {
       const priceDb = db || (item.estDbId ? window.INGREDIENTS_DB[item.estDbId] : null);
       const cid = store.country || 'ru';
       const cFactor = getIngredientCountryFactor(db ? item.id : (item.estDbId || item.id), cid);
+      const catStoreFactor = getStoreCategoryFactor(store, item.cat);
       if (usedFromCarry > 0 && priceDb) {
         const carryBase = (priceDb.pricePerUnit != null
           ? usedFromCarry * priceDb.pricePerUnit
           : (usedFromCarry / 100) * priceDb.pricePer100) * cFactor;
-        carryoverSavings = roundMoneyVal(carryoverSavings + carryBase * storeFactor, cid);
+        carryoverSavings = roundMoneyVal(carryoverSavings + carryBase * catStoreFactor, cid);
       }
 
       const unitBaseCost = (boughtQty > 0 && priceDb)
@@ -1592,17 +1613,18 @@ window.RationEngine = (() => {
       baseCheckoutSum += unitBaseCost;
 
       const userCountryPrices = (profile.priceOverrides && profile.priceOverrides[cid]) || null;
+      const crowdUnitPrice = getCrowdPrice(cid, store.id, item.id);
       const customUnitPrice = (userCountryPrices && userCountryPrices[item.id] != null && Number(userCountryPrices[item.id]) > 0)
         ? Number(userCountryPrices[item.id])
-        : null;
+        : (crowdUnitPrice != null && crowdUnitPrice > 0 ? crowdUnitPrice : null);
       const isPerUnit = priceDb ? (priceDb.pricePerUnit != null) : (item.unit === 'шт');
 
       const regularCheckoutPrice = customUnitPrice != null
         ? roundMoneyVal(boughtQty > 0 ? (isPerUnit ? boughtQty * customUnitPrice : (boughtQty / 100) * customUnitPrice) : 0, cid)
-        : roundMoneyVal(unitBaseCost * storeFactor, cid);
+        : roundMoneyVal(unitBaseCost * catStoreFactor, cid);
       const regularEatenPrice = customUnitPrice != null
         ? roundMoneyVal((isPerUnit ? neededQty * customUnitPrice : (neededQty / 100) * customUnitPrice), cid)
-        : roundMoneyVal(item.basePriceRegular * cFactor * periodFactor * storeFactor, cid);
+        : roundMoneyVal(item.basePriceRegular * cFactor * periodFactor * catStoreFactor, cid);
 
       const discountPct = (boughtQty > 0 && promos && promos[item.id]) ? promos[item.id] : 0;
       const finalPrice = discountPct > 0
@@ -1624,7 +1646,7 @@ window.RationEngine = (() => {
       if (isFromFridge) fridgeSavings = roundMoneyVal(fridgeSavings + finalPrice, cid);
 
       const leftoverEstValue = leftoverQty > 0 && db
-        ? roundMoneyVal((db.pricePerUnit != null ? leftoverQty * db.pricePerUnit : (leftoverQty / 100) * db.pricePer100) * cFactor * storeFactor, cid)
+        ? roundMoneyVal((db.pricePerUnit != null ? leftoverQty * db.pricePerUnit : (leftoverQty / 100) * db.pricePer100) * cFactor * catStoreFactor, cid)
         : 0;
 
       return {
@@ -2308,12 +2330,18 @@ window.RationEngine = (() => {
     return boosters;
   }
 
-  // ===== 7. АКТУАЛЬНЫЕ ЦЕНЫ РФ ПО ЕЖЕНЕДЕЛЬНОМУ МОНИТОРИНГУ РОССТАТА (ROSCHART API + КЭШ) =====
+  // ===== 7. АКТУАЛЬНЫЕ ЦЕНЫ РФ (РОССТАТ), КУРСЫ (RS/ME/US) И НАРОДНЫЙ МОНИТОРИНГ =====
   const LIVE_PRICES_KEY = 'sytyi_live_prices_v3';
+  const LIVE_FX_KEY = 'sytyi_live_fx_v1';
+  const CROWD_PRICES_PREFIX = 'sytyi_crowd_prices_v1_';
+  const CROWD_WORKER_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
   const LIVE_TTL_MS = 12 * 3600 * 1000;
+  const CROWD_TTL_MS = 6 * 3600 * 1000;
   const ROSCHART_GROUP_URL = 'https://roschart.ru/api/catalog?group=d1c7734ab9f0a9c2&limit=1';
   const ROSCHART_FALLBACK_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o';
-  let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, updatedCount: 0, directCount: 0, source: '' };
+  const BASE_FX_PER_RUB = { RSD: 1.15, EUR: 0.0097, USD: 0.0105 };
+  let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, fxUpdatedAt: null, fxSource: '', crowdCount: 0, updatedCount: 0, directCount: 0, source: '' };
+  const crowdPricesCache = {};
 
   const ROSSTAT_RULES = [
     ['chicken_breast', 'куры охлажденные и мороженые', 10, 1.48, 'meat'],
@@ -2455,20 +2483,120 @@ window.RationEngine = (() => {
     }
 
     livePriceMeta = {
+      ...livePriceMeta,
       updatedAt: payload.updatedAt || Date.now(),
       periodLabel: payload.periodLabel || '',
-      fxRate: null,
       directCount: directApplied,
       updatedCount: totalApplied,
       source: payload.source || 'Росстат',
     };
   }
 
+  function applyFxPayload(fxPayload) {
+    if (!fxPayload || !fxPayload.scaleMultipliers || !window.COUNTRIES) return;
+    const mults = fxPayload.scaleMultipliers;
+    for (const cid of ['rs', 'me', 'us']) {
+      const c = window.COUNTRIES[cid];
+      if (!c) continue;
+      if (c._origPriceScale == null) c._origPriceScale = c.priceScale;
+      const m = Number(mults[cid]);
+      if (Number.isFinite(m) && m >= 0.72 && m <= 1.45) {
+        c.priceScale = Number((c._origPriceScale * m).toFixed(5));
+      }
+    }
+    livePriceMeta = {
+      ...livePriceMeta,
+      fxUpdatedAt: fxPayload.updatedAt || Date.now(),
+      fxSource: fxPayload.source || 'FX',
+    };
+  }
+
+  function getCrowdPrice(country, storeId, ingId) {
+    if (!country || !storeId || !ingId) return null;
+    const key = `${country}:${storeId}`;
+    const entry = crowdPricesCache[key];
+    const item = entry && entry.medians && entry.medians[ingId];
+    return (item && Number(item.price) > 0) ? Number(item.price) : null;
+  }
+
+  async function syncCrowdPrices(country = 'ru', storeId = 'pyaterochka', { force = false } = {}) {
+    if (!country || !storeId) return 0;
+    const cacheKey = `${country}:${storeId}`;
+    const lsKey = `${CROWD_PRICES_PREFIX}${country}_${storeId}`;
+    if (!force && typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(lsKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.fetchedAt && (Date.now() - parsed.fetchedAt) < CROWD_TTL_MS && parsed.medians) {
+            crowdPricesCache[cacheKey] = parsed;
+            const cnt = Object.keys(parsed.medians).length;
+            livePriceMeta = { ...livePriceMeta, crowdCount: cnt };
+            return cnt;
+          }
+        }
+      } catch (_) {}
+    }
+
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const url = `${CROWD_WORKER_URL}/v1/prices?country=${encodeURIComponent(country)}&store=${encodeURIComponent(storeId)}`;
+      const r = await fetch(url, { signal: ctrl.signal, cache: force ? 'no-cache' : 'default' });
+      if (!r.ok) return 0;
+      const data = await r.json();
+      if (data && data.medians && typeof data.medians === 'object') {
+        const payload = { medians: data.medians, updatedAt: data.updatedAt || null, fetchedAt: Date.now() };
+        crowdPricesCache[cacheKey] = payload;
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem(lsKey, JSON.stringify(payload));
+        } catch (_) {}
+        const cnt = Object.keys(data.medians).length;
+        livePriceMeta = { ...livePriceMeta, crowdCount: cnt };
+        return cnt;
+      }
+    } catch (_) {
+      // silent fallback
+    } finally {
+      clearTimeout(t);
+    }
+    return 0;
+  }
+
+  async function reportCrowdPrice({ uid, country = 'ru', storeId, ingredientId, price }) {
+    if (!uid || !storeId || !ingredientId || !(Number(price) > 0)) return false;
+    const db = window.INGREDIENTS_DB[ingredientId];
+    const cMeta = getCountryMeta(country);
+    const store = getStore(storeId);
+    const baseUnit = db ? (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100) : 0;
+    const baseRef = baseUnit > 0
+      ? baseUnit * getIngredientCountryFactor(ingredientId, country) * (store?.multiplier || 1.0) * (cMeta?.priceScale || 1.0)
+      : 0;
+    try {
+      const r = await fetch(`${CROWD_WORKER_URL}/v1/price-report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid: String(uid),
+          country,
+          storeId,
+          ingredientId,
+          price: Number(price),
+          baseRef: baseRef > 0 ? Number(baseRef.toFixed(4)) : undefined,
+        }),
+      });
+      return r.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function getLivePriceMeta() {
     return livePriceMeta;
   }
 
-  async function syncLivePrices({ force = false } = {}) {
+  async function syncLivePrices({ force = false, country = null, storeId = null } = {}) {
+    let haveRosstatFromCache = false;
     try {
       if (!force && typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem(LIVE_PRICES_KEY);
@@ -2476,7 +2604,14 @@ window.RationEngine = (() => {
           const cached = JSON.parse(raw);
           if (cached && cached.updatedAt && (Date.now() - cached.updatedAt) < LIVE_TTL_MS && cached.overrides) {
             applyLivePricePayload(cached);
-            return livePriceMeta;
+            haveRosstatFromCache = true;
+          }
+        }
+        const rawFx = localStorage.getItem(LIVE_FX_KEY);
+        if (rawFx) {
+          const cachedFx = JSON.parse(rawFx);
+          if (cachedFx && cachedFx.updatedAt && (Date.now() - cachedFx.updatedAt) < LIVE_TTL_MS && cachedFx.scaleMultipliers) {
+            applyFxPayload(cachedFx);
           }
         }
       }
@@ -2496,44 +2631,87 @@ window.RationEngine = (() => {
       }
     };
 
-    let payload = null;
+    if (!haveRosstatFromCache || force) {
+      let payload = null;
 
-    // 1) При обычной загрузке сначала берём быстрый еженедельный кэш из репозитория (0 лимитов API)
-    if (!force) {
-      const cachedRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
-      if (cachedRepo && cachedRepo.overrides && Object.keys(cachedRepo.overrides).length >= 10) {
-        const ageDays = cachedRepo.updatedAt ? (Date.now() - cachedRepo.updatedAt) / (86400 * 1000) : 999;
-        if (ageDays <= 10) {
-          payload = cachedRepo;
+      // 1) При обычной загрузке сначала берём быстрый еженедельный кэш из репозитория (0 лимитов API)
+      if (!force) {
+        const cachedRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
+        if (cachedRepo && cachedRepo.overrides && Object.keys(cachedRepo.overrides).length >= 10) {
+          const ageDays = cachedRepo.updatedAt ? (Date.now() - cachedRepo.updatedAt) / (86400 * 1000) : 999;
+          if (ageDays <= 10) {
+            payload = cachedRepo;
+          }
         }
+      }
+
+      // 2) Прямой запрос в открытый API roschart.ru по group_key (всегда самый свежий выпуск!)
+      if (!payload) {
+        let dsUrl = ROSCHART_FALLBACK_URL;
+        const catJson = await fetchJson(ROSCHART_GROUP_URL, 5500);
+        const latestDsId = catJson && Array.isArray(catJson.items) && catJson.items[0] && catJson.items[0].ds_id;
+        if (latestDsId) {
+          dsUrl = `https://roschart.ru/api/dataset/${encodeURIComponent(latestDsId)}`;
+        }
+        const rawRoschart = await fetchJson(dsUrl, 8000);
+        payload = parseRoschartPayload(rawRoschart);
+      }
+
+      // 3) Фолбэк на локальный JSON из репозитория, если roschart временно недоступен
+      if (!payload) {
+        const fallbackRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
+        if (fallbackRepo && fallbackRepo.overrides) payload = fallbackRepo;
+      }
+
+      if (payload) {
+        applyLivePricePayload(payload);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(LIVE_PRICES_KEY, JSON.stringify(payload));
+          }
+        } catch (_) {}
       }
     }
 
-    // 2) Прямой запрос в открытый API roschart.ru по group_key (всегда самый свежий выпуск!)
-    if (!payload) {
-      let dsUrl = ROSCHART_FALLBACK_URL;
-      const catJson = await fetchJson(ROSCHART_GROUP_URL, 5500);
-      const latestDsId = catJson && Array.isArray(catJson.items) && catJson.items[0] && catJson.items[0].ds_id;
-      if (latestDsId) {
-        dsUrl = `https://roschart.ru/api/dataset/${encodeURIComponent(latestDsId)}`;
+    // Синхронизация курсов валют для RS / ME / US
+    if (force || !livePriceMeta.fxUpdatedAt) {
+      let fxPayload = null;
+      if (!force) {
+        const repoFx = (await fetchJson('./live-prices-fx.json', 3000)) || (await fetchJson('./data/live-prices-fx.json', 3000));
+        if (repoFx && repoFx.scaleMultipliers) fxPayload = repoFx;
       }
-      const rawRoschart = await fetchJson(dsUrl, 8000);
-      payload = parseRoschartPayload(rawRoschart);
-    }
-
-    // 3) Фолбэк на локальный JSON из репозитория, если roschart временно недоступен
-    if (!payload) {
-      const fallbackRepo = (await fetchJson('./live-prices-ru.json', 3500)) || (await fetchJson('./data/live-prices-ru.json', 3500));
-      if (fallbackRepo && fallbackRepo.overrides) payload = fallbackRepo;
-    }
-
-    if (payload) {
-      applyLivePricePayload(payload);
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(LIVE_PRICES_KEY, JSON.stringify(payload));
+      if (!fxPayload) {
+        const liveFx = await fetchJson('https://open.er-api.com/v6/latest/RUB', 5000);
+        const r = liveFx && liveFx.rates;
+        if (r && r.RSD > 0 && r.EUR > 0 && r.USD > 0) {
+          const clampM = (cur, val) => Number(Math.max(0.72, Math.min(1.45, val / BASE_FX_PER_RUB[cur])).toFixed(4));
+          fxPayload = {
+            source: 'open.er-api.com',
+            updatedAt: Date.now(),
+            scaleMultipliers: {
+              rs: clampM('RSD', Number(r.RSD)),
+              me: clampM('EUR', Number(r.EUR)),
+              us: clampM('USD', Number(r.USD)),
+            },
+          };
         }
-      } catch (_) {}
+      }
+      if (!fxPayload) {
+        const fallbackFx = (await fetchJson('./live-prices-fx.json', 3000)) || (await fetchJson('./data/live-prices-fx.json', 3000));
+        if (fallbackFx && fallbackFx.scaleMultipliers) fxPayload = fallbackFx;
+      }
+      if (fxPayload) {
+        applyFxPayload(fxPayload);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(LIVE_FX_KEY, JSON.stringify(fxPayload));
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (country && storeId) {
+      await syncCrowdPrices(country, storeId, { force });
     }
 
     return livePriceMeta;
@@ -2733,6 +2911,7 @@ window.RationEngine = (() => {
     getStore,
     getCountryMeta,
     getStorePriceFactor,
+    getStoreCategoryFactor,
     expandFridgeIds,
     formatMoney,
     findRecipe,
@@ -2762,6 +2941,9 @@ window.RationEngine = (() => {
     calcMemberPlateBreakdown,
     getMemberDailyBoosters,
     syncLivePrices,
+    syncCrowdPrices,
+    getCrowdPrice,
+    reportCrowdPrice,
     getLivePriceMeta,
     encodeShareState,
     encodeStartAppParam,

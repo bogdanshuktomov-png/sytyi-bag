@@ -2518,11 +2518,13 @@
       ${(() => {
         const lm = window.RationEngine.getLivePriceMeta();
         const isRu = (summary.store.country || 'ru') === 'ru';
-        if (!isRu) return '';
-        const periodTxt = lm && lm.periodLabel ? ` (${lm.periodLabel})` : '';
+        const periodTxt = isRu
+          ? (lm && lm.periodLabel ? ` (${lm.periodLabel})` : '')
+          : (lm && lm.fxUpdatedAt ? ' (курс + сеть)' : '');
+        const crowdTxt = (lm && lm.crowdCount > 0) ? ` · 👥 ${lm.crowdCount}` : '';
         return `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding:8px 12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; font-size:12px;">
-            <span style="color:var(--brand-hover); font-weight:700;" class="tabular">🔄 Актуальные цены${periodTxt}</span>
+            <span style="color:var(--brand-hover); font-weight:700;" class="tabular">🔄 Актуальные цены${periodTxt}${crowdTxt}</span>
             <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:12px; padding:0;">Обновить</button>
           </div>
         `;
@@ -3574,10 +3576,14 @@
 
     document.getElementById('btn-sync-live-prices')?.addEventListener('click', async () => {
       showToast('Обновляю актуальные цены...');
-      const meta = await window.RationEngine.syncLivePrices({ force: true });
+      const meta = await window.RationEngine.syncLivePrices({
+        force: true,
+        country: state.profile.country || 'ru',
+        storeId: state.profile.storeId,
+      });
       render();
-      if (meta?.updatedAt) {
-        const pTxt = meta.periodLabel ? ` (${meta.periodLabel})` : '';
+      if (meta?.updatedAt || meta?.fxUpdatedAt) {
+        const pTxt = (state.profile.country || 'ru') === 'ru' && meta.periodLabel ? ` (${meta.periodLabel})` : '';
         showToast(`Цены обновлены${pTxt}.`);
       } else {
         showToast('Не удалось обновить цены — оставлены сохранённые.');
@@ -4192,9 +4198,19 @@
         return;
       }
       const perUnitOr100 = db.pricePerUnit != null ? (val / boughtQty) : (val / (boughtQty / 100));
+      const cleanUnitPrice = Number(perUnitOr100.toFixed(4));
       if (!state.profile.priceOverrides) state.profile.priceOverrides = {};
       if (!state.profile.priceOverrides[cid]) state.profile.priceOverrides[cid] = {};
-      state.profile.priceOverrides[cid][itemId] = Number(perUnitOr100.toFixed(4));
+      state.profile.priceOverrides[cid][itemId] = cleanUnitPrice;
+      if (window.RationEngine?.reportCrowdPrice && window.INGREDIENTS_DB[itemId]) {
+        window.RationEngine.reportCrowdPrice({
+          uid: getAnalyticsUid(),
+          country: cid,
+          storeId: state.profile.storeId,
+          ingredientId: itemId,
+          price: cleanUnitPrice,
+        });
+      }
       closeRecipeModal();
       render();
       showToast(`Своя цена для «${db.name}» сохранена!`);
@@ -6629,10 +6645,13 @@
 
   pingUniqueUser();
 
-  // Фоновое обновление цен РФ (кэш 12ч)
+  // Фоновое обновление цен РФ, курсов RS/ME/US и краудсорс-медиан
   if (window.RationEngine?.syncLivePrices) {
-    window.RationEngine.syncLivePrices().then(meta => {
-      if (meta && meta.updatedAt && state.view === 'dashboard') {
+    window.RationEngine.syncLivePrices({
+      country: state.profile.country || 'ru',
+      storeId: state.profile.storeId,
+    }).then(meta => {
+      if (meta && (meta.updatedAt || meta.fxUpdatedAt || meta.crowdCount > 0) && state.view === 'dashboard') {
         render();
       }
     }).catch(() => {});

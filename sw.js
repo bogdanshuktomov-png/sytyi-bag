@@ -1,5 +1,5 @@
-﻿// Лёгкий офлайн-кэш «Сытый Бэг» — HTML/JS/CSS всегда свежие (network-first), фото мгновенно из кэша
-const CACHE_NAME = 'sytyi-bag-cache-v84';
+﻿// Лёгкий офлайн-кэш «Сытый Бэг» — HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
+const CACHE_NAME = 'sytyi-bag-cache-v85';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -22,7 +22,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   // Для HTML, JS и CSS — network-first (чтобы все обновления приходили с 1-го раза, но при офлайне работало из кэша)
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('/')) {
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.json') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(req)
         .then(resp => {
