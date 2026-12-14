@@ -3477,7 +3477,7 @@
           <button id="btn-replay-tour" class="settings-action-card" type="button">
             <div>
               <div class="settings-action-title">💡 Показать подсказки по приложению</div>
-              <div class="settings-action-sub">Короткий гид из 8 шагов: куда нажимать и где прячутся главные фишки</div>
+              <div class="settings-action-sub">Короткий гид из 9 шагов: куда нажимать и где прячутся главные фишки</div>
             </div>
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
           </button>
@@ -4430,6 +4430,11 @@
       selector: '.btn-recipe-highlight',
       title: '👨‍🍳 Умный рецепт и стоп-лист',
       text: 'Меняй граммовки («− / +»), заменяй продукты или жми «🚫 Не ем» прямо на ингредиенте — блюдо сразу заменится, а КБЖУ на 100 г и корзина пересчитаются сами.',
+    },
+    {
+      selector: '.menu-custom-recipes-actions',
+      title: '📝 Свой рецепт и книга блюд',
+      text: 'Нажми «Создать рецепт», чтобы собрать своё блюдо из любых продуктов с расчётом ужарки/разварки и добавить его прямо в меню или в «Мои рецепты».',
     },
     {
       selector: '[data-tab="diary"]',
