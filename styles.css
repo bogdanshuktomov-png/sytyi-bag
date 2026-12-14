@@ -2501,6 +2501,21 @@ html.theme-dark .day-pill.active .day-pill-name {
   padding-top: 14px !important;
 }
 
+.modal-tabs-3 {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.modal-tabs-3 .pill-btn {
+  padding: 8px 4px !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .modal-tabs-4 {
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -4106,6 +4121,21 @@ textarea::placeholder {
 .modal-body {
   overflow-y: visible !important;
   padding-top: 14px !important;
+}
+
+.modal-tabs-3 {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+
+.modal-tabs-3 .pill-btn {
+  padding: 8px 4px !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .modal-tabs-4 {
@@ -5726,6 +5756,60 @@ html.theme-dark .feedback-cta-btn {
 html.theme-dark .feedback-pill-tag {
   background: #1E3A2D;
   color: #6EE7B7;
+}
+
+/* ===== Блок «Свои рецепты» внизу вкладки Меню ===== */
+.menu-custom-recipes-bar {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-custom-recipes-copy {
+  min-width: 0;
+}
+
+.menu-custom-recipes-title {
+  font-weight: 800;
+  font-size: 14.5px;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.menu-custom-recipes-sub {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.38;
+}
+
+.menu-custom-recipes-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.menu-cr-btn-create,
+.menu-cr-btn-list {
+  min-height: 40px !important;
+  padding: 8px 10px !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.theme-dark .menu-custom-recipes-bar {
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 /* ===== iOS-style рулетка выбора периода (1–60 дней) ===== */

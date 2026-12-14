@@ -2416,6 +2416,26 @@
           `).join('')}
         </div>
       ` : ''}
+
+      ${(() => {
+        const myRecipesCount = Array.isArray(state.customRecipes) ? state.customRecipes.length : 0;
+        return `
+          <div class="menu-custom-recipes-bar">
+            <div class="menu-custom-recipes-copy">
+              <div class="menu-custom-recipes-title">🍳 Свои рецепты</div>
+              <div class="menu-custom-recipes-sub">
+                ${myRecipesCount > 0
+                  ? `Сохранённых блюд: <strong>${myRecipesCount}</strong> — ставь в меню, корзину или дневник`
+                  : 'Собери своё блюдо из продуктов — с точным КБЖУ на 100 г'}
+              </div>
+            </div>
+            <div class="menu-custom-recipes-actions">
+              <button type="button" id="btn-menu-create-recipe" class="btn-primary menu-cr-btn-create">➕ Создать рецепт</button>
+              <button type="button" id="btn-open-my-recipes" class="btn-secondary menu-cr-btn-list">📖 Мои рецепты${myRecipesCount > 0 ? ` (${myRecipesCount})` : ''}</button>
+            </div>
+          </div>
+        `;
+      })()}
       </div>
     `;
   }
@@ -3567,6 +3587,9 @@
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
+    document.getElementById('btn-menu-create-recipe')?.addEventListener('click', () => {
+      openExtraModal(state.activeDay || 0, { initialMode: 'recipe', recipeSubView: 'builder' });
+    });
     document.getElementById('btn-open-my-recipes')?.addEventListener('click', openMyRecipesBookModal);
 
     // 🆘 Кнопка «Устал — быстрый ужин до 12 мин» (в Настройках)
@@ -4589,7 +4612,7 @@
       });
 
       document.getElementById('btn-open-custom-recipe-plan')?.addEventListener('click', () => {
-        openExtraModal(selectedDay, { initialMode: 'recipe', targetMeal: selectedMeal });
+        openExtraModal(selectedDay, { initialMode: 'recipe', targetMeal: selectedMeal, recipeSubView: 'builder' });
       });
 
       document.getElementById('btn-create-craving')?.addEventListener('click', () => {
@@ -4872,7 +4895,7 @@
       `;
 
       document.getElementById('btn-book-new-recipe')?.addEventListener('click', () => {
-        openExtraModal(targetDay, { initialMode: 'recipe', targetMeal });
+        openExtraModal(targetDay, { initialMode: 'recipe', targetMeal, recipeSubView: 'builder' });
       });
       document.getElementById('book-plan-day')?.addEventListener('change', e => {
         targetDay = Number(e.target.value) || 0;
@@ -5152,8 +5175,10 @@
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = opts.initialMode === 'recipe' ? '🍳' : '🍬';
-    document.getElementById('modal-title').textContent = opts.initialMode === 'recipe' ? 'Свой рецепт (в план или дневник)' : 'Добавить продукт в дневник';
-    document.getElementById('modal-subtitle').textContent = `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус, поиск или свой рецепт`;
+    document.getElementById('modal-title').textContent = opts.initialMode === 'recipe' ? 'Создать свой рецепт' : 'Добавить продукт в дневник';
+    document.getElementById('modal-subtitle').textContent = opts.initialMode === 'recipe'
+      ? 'Собери блюдо из продуктов — сохранится в «Мои рецепты»'
+      : `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или поиск продукта`;
 
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
     let crPlanDay = Number.isInteger(dayIdx) ? dayIdx : (state.activeDay || 0);
@@ -5345,7 +5370,7 @@
     let crItems = editingRec ? extractItemsFromRec(editingRec) : [];
     let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
     let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
-    let recipeSubView = (!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder';
+    let recipeSubView = opts.recipeSubView || ((!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder');
 
     const CR_PHOTO_PRESETS = [
       { label: 'Курица/мясо', src: 'assets/lunch_chicken.jpg' },
@@ -5883,12 +5908,13 @@
       };
 
       document.getElementById('modal-body').innerHTML = `
-        <div class="pill-group modal-tabs-4" style="margin-bottom:12px; gap:4px;">
-          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
-          <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
-          <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe">${uiIcon('recipe_book')} Рецепт</button>
-          <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
-        </div>
+        ${mode !== 'recipe' ? `
+          <div class="pill-group modal-tabs-3" style="margin-bottom:12px; gap:4px;">
+            <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
+            <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
+            <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
+          </div>
+        ` : ''}
 
         ${mode === 'search' ? `
           <div class="search-scan-wrap" style="margin-bottom:8px;">
@@ -6392,7 +6418,6 @@
 
       document.getElementById('ex-tab-search')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'search'; renderModalBody(); });
       document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
-      document.getElementById('ex-tab-recipe')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'recipe'; renderModalBody(); });
       document.getElementById('ex-tab-custom')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'custom'; renderModalBody(); });
 
       // События конструктора своего рецепта (сырое -> готовое)
