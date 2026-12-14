@@ -2443,19 +2443,15 @@
       ${(() => {
         const myRecipesCount = Array.isArray(state.customRecipes) ? state.customRecipes.length : 0;
         return `
-          <div class="menu-custom-recipes-bar">
-            <div class="menu-custom-recipes-copy">
-              <div class="menu-custom-recipes-title">🍳 Свои рецепты</div>
-              <div class="menu-custom-recipes-sub">
-                ${myRecipesCount > 0
-                  ? `Сохранённых блюд: <strong>${myRecipesCount}</strong> — ставь в меню, корзину или дневник`
-                  : 'Собери своё блюдо из продуктов — с точным КБЖУ на 100 г'}
-              </div>
-            </div>
-            <div class="menu-custom-recipes-actions">
-              <button type="button" id="btn-menu-create-recipe" class="btn-primary menu-cr-btn-create">${uiIcon('create_recipe', 'ui-icon-sm')} Создать рецепт</button>
-              <button type="button" id="btn-open-my-recipes" class="btn-secondary menu-cr-btn-list">${uiIcon('my_recipes', 'ui-icon-sm')} Мои рецепты${myRecipesCount > 0 ? ` (${myRecipesCount})` : ''}</button>
-            </div>
+          <div class="menu-custom-recipes-actions">
+            <button type="button" id="btn-menu-create-recipe" class="menu-cr-card-btn">
+              <img class="menu-cr-card-icon" src="icon_create_recipe.png" alt="" decoding="async" />
+              <span class="menu-cr-card-label">Создать рецепт</span>
+            </button>
+            <button type="button" id="btn-open-my-recipes" class="menu-cr-card-btn">
+              <img class="menu-cr-card-icon" src="icon_my_recipes.png" alt="" decoding="async" />
+              <span class="menu-cr-card-label">Мои рецепты${myRecipesCount > 0 ? ` <span class="menu-cr-count">${myRecipesCount}</span>` : ''}</span>
+            </button>
           </div>
         `;
       })()}
