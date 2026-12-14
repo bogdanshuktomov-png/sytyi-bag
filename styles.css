@@ -5667,3 +5667,53 @@ html.theme-dark .recipe-per100-banner {
   color: var(--ink-muted);
   min-width: 18px;
 }
+
+/* Унифицированные PNG-иконки интерфейса */
+.ui-icon-lg {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 2px;
+  flex-shrink: 0;
+}
+
+.ui-icon-md {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ui-icon-sm {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ui-icon-scan {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+
+.pill-btn,
+.taste-leg-pill,
+.taste-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.step-section-divider,
+.check-row-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}

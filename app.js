@@ -3,6 +3,8 @@
   const TG_BOT_USERNAME = 'sytyibag_bot'; // Бот в @BotFather
   const TG_APP_SHORT_NAME = 'app'; // Короткое имя Mini App из /newapp
 
+  const uiIcon = (name, cls = 'ui-icon-sm') => `<img class="${cls}" src="icon_${name}.png" alt="" decoding="async" />`;
+
   const STEP_META = [
     { name: 'Магазин', title: 'Выбери свой магазин', sub: 'Подстроим цены и упаковки под твой магазин' },
     { name: 'Семья и бюджет', title: 'Кто будет питаться и бюджет', sub: 'Подстроим размер порций, период закупки и чек на кассе' },
@@ -717,14 +719,14 @@
     if (step === 2) {
       return `
         ${renderLegacyBlock(2)}
-        <div class="step-section-divider">💰 Период закупки и бюджет</div>
+        <div class="step-section-divider">${uiIcon('budget_wallet', 'ui-icon-md')} Период закупки и бюджет</div>
         ${renderLegacyBlock(4)}
       `;
     }
     if (step === 3) {
       return `
         ${renderLegacyBlock(5)}
-        <div class="step-section-divider">🍽️ Приёмы пищи в день</div>
+        <div class="step-section-divider">${uiIcon('meal_dinner', 'ui-icon-md')} Приёмы пищи в день</div>
         ${renderLegacyBlock(3)}
       `;
     }
@@ -735,13 +737,13 @@
         <div class="mascot-tip-card">
           <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" loading="lazy" decoding="async" />
           <div class="mascot-tip-text">
-            <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда 👍 и убери нелюбимые 👎 — мы пересчитаем чек и остатки автоматически.
+            <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда ${uiIcon('thumb_up')} и убери нелюбимые ${uiIcon('thumb_down')} — мы пересчитаем чек и остатки автоматически.
             <div style="margin-top:6px; font-size:12.5px; color:var(--ink-muted);">🚫 Выбор аллергий и исключение продуктов из рациона — <a href="#adv-filters-details" onclick="event.preventDefault(); const d=document.getElementById('adv-filters-details'); if(d){d.open=true; d.scrollIntoView({behavior:'smooth', block:'start'});}" style="color:var(--green-600); font-weight:700; text-decoration:underline;">внизу страницы</a>.</div>
           </div>
         </div>
         <div class="section-caption" style="margin-top:0;">ТИП ПИТАНИЯ</div>
         ${renderLegacyBlock(6)}
-        <div class="step-section-divider">❤️ Вкусовая карта</div>
+        <div class="step-section-divider">${uiIcon('heart', 'ui-icon-md')} Вкусовая карта</div>
         ${renderLegacyBlock(7)}
         <div class="step-section-divider">🍳 Техника дома и время готовки</div>
         ${renderLegacyBlock(9)}
@@ -813,7 +815,7 @@
         <div class="geo-bar">
           <div class="geo-bar-row">
             <button id="btn-detect-geo" class="btn-secondary" style="width:100%; justify-content:center; border-color:var(--brand); color:var(--brand);" ${state.geoLoading ? 'disabled' : ''}>
-              ${state.geoLoading ? '⏳ Ищу магазины рядом...' : '📍 Определить по GPS (магазины рядом)'}
+              ${state.geoLoading ? '⏳ Ищу магазины рядом...' : `${uiIcon('store_pin')} Определить по GPS (магазины рядом)`}
             </button>
           </div>
           <div class="geo-bar-row">
@@ -871,7 +873,7 @@
           }).join('')}
         </div>
         <div class="callout good" style="margin-top:14px;">
-          <span>🏪</span>
+          <span>${uiIcon('store_pin', 'ui-icon-md')}</span>
           <div>
             <strong>${store.name}</strong> — ${store.tier}.<br/>
             <span style="color:var(--ink-muted); font-size:13px;">Отметь галочкой <strong>✓</strong> слева 2–3 магазина, если закупаешься в нескольких сетях сразу — сравним чек по каждой.</span>
@@ -929,10 +931,10 @@
 
     if (step === 3) {
       const mealItems = [
-        { key: 'breakfast', label: 'Завтрак', famLabel: 'Общие завтраки', icon: '☕' },
-        { key: 'lunch', label: 'Обед', famLabel: 'Общие обеды', icon: '🍜' },
-        { key: 'dinner', label: 'Ужин', famLabel: 'Общие ужины', icon: '🍽️' },
-        { key: 'snack', label: 'Перекус', famLabel: 'Общие перекусы', icon: '🍏' },
+        { key: 'breakfast', label: 'Завтрак', famLabel: 'Общие завтраки', icon: uiIcon('meal_breakfast', 'ui-icon-md') },
+        { key: 'lunch', label: 'Обед', famLabel: 'Общие обеды', icon: uiIcon('meal_lunch', 'ui-icon-md') },
+        { key: 'dinner', label: 'Ужин', famLabel: 'Общие ужины', icon: uiIcon('meal_dinner', 'ui-icon-md') },
+        { key: 'snack', label: 'Перекус', famLabel: 'Общие перекусы', icon: uiIcon('meal_snack', 'ui-icon-md') },
       ];
       const hasFamily = p.adults > 1 || p.hasKids;
 
@@ -1099,21 +1101,21 @@
           <div class="grid-2">
             <div class="select-card ${cur.gender === 'female' ? 'selected' : ''}" data-gender="female" style="padding:18px 12px;">
               <span class="check-dot">✓</span>
-              <span class="emoji-lg">👩</span>
+              ${uiIcon('gender_female', 'ui-icon-lg')}
               <div class="card-label" style="font-size:15px;">Женский</div>
             </div>
             <div class="select-card ${cur.gender === 'male' ? 'selected' : ''}" data-gender="male" style="padding:18px 12px;">
               <span class="check-dot">✓</span>
-              <span class="emoji-lg">👨</span>
+              ${uiIcon('gender_male', 'ui-icon-lg')}
               <div class="card-label" style="font-size:15px;">Мужской</div>
             </div>
           </div>
 
           <div class="section-caption">${isMulti ? `ЦЕЛЬ (${escapeHtml(cur.name || `Человек ${mIdx + 1}`).toUpperCase()})` : 'ТВОЯ ЦЕЛЬ'}</div>
           <div class="pill-group">
-            <button class="pill-btn ${cur.goal === 'lose' ? 'active' : ''}" data-goal="lose">🔥 Похудение</button>
-            <button class="pill-btn ${cur.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">⚖️ Поддержание</button>
-            <button class="pill-btn ${cur.goal === 'gain' ? 'active' : ''}" data-goal="gain">💪 Набор массы</button>
+            <button class="pill-btn ${cur.goal === 'lose' ? 'active' : ''}" data-goal="lose">${uiIcon('goal_lose')} Похудение</button>
+            <button class="pill-btn ${cur.goal === 'maintain' ? 'active' : ''}" data-goal="maintain">${uiIcon('goal_maintain')} Поддержание</button>
+            <button class="pill-btn ${cur.goal === 'gain' ? 'active' : ''}" data-goal="gain">${uiIcon('goal_gain')} Набор массы</button>
           </div>
 
           <div class="stats-grid">
@@ -1143,13 +1145,13 @@
         ${isMulti && targets.members ? `
           <div class="callout good" style="margin-top:16px; flex-direction:column; gap:6px;">
             <div class="tabular" style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-              <strong>🎯 Всего на ${p.adults} чел.: ${targets.familyTotal.kcal} ккал / день</strong>
+              <strong>${uiIcon('goal_lose')} Всего на ${p.adults} чел.: ${targets.familyTotal.kcal} ккал / день</strong>
               <span style="font-size:12px; color:var(--brand-hover); font-weight:700;">Б ${targets.familyTotal.p} · Ж ${targets.familyTotal.f} · У ${targets.familyTotal.c}</span>
             </div>
             <div class="member-summary-list tabular">
               ${targets.members.map(m => `
                 <div class="member-summary-row">
-                  <span>${m.gender === 'female' ? '👩' : '👨'} <strong>${escapeHtml(m.name)}</strong> (${m.sharePct}% порции)</span>
+                  <span>${uiIcon(m.gender === 'female' ? 'gender_female' : 'gender_male')} <strong>${escapeHtml(m.name)}</strong> (${m.sharePct}% порции)</span>
                   <span>${m.kcal} ккал · Б ${m.p} / Ж ${m.f} / У ${m.c}</span>
                 </div>
               `).join('')}
@@ -1157,7 +1159,7 @@
           </div>
         ` : `
           <div class="callout good" style="margin-top:16px;">
-            <span>🎯</span>
+            <span>${uiIcon('goal_lose', 'ui-icon-md')}</span>
             <div class="tabular">
               <strong>Цель на день: ${targets.kcal} ккал</strong><br/>
               <span style="font-size:13px; color:var(--ink-muted);">Белки ${targets.p} г · Жиры ${targets.f} г · Углеводы ${targets.c} г (допуск ±10%)</span>
@@ -1169,17 +1171,17 @@
 
     if (step === 6) {
       const diets = [
-        { id: 'omnivore', label: 'Всеядный', sub: 'Ем всё', icon: '🥩' },
-        { id: 'pescatarian', label: 'Пескетарианец', sub: 'Рыба и морепродукты', icon: '🐟' },
-        { id: 'vegetarian', label: 'Вегетарианец', sub: 'Без мяса и рыбы', icon: '🥗' },
-        { id: 'vegan', label: 'Веган', sub: 'Только растительное', icon: '🌱' },
+        { id: 'omnivore', label: 'Всеядный', sub: 'Ем всё', icon: uiIcon('diet_omnivore', 'ui-icon-lg') },
+        { id: 'pescatarian', label: 'Пескетарианец', sub: 'Рыба и морепродукты', icon: uiIcon('diet_pescatarian', 'ui-icon-lg') },
+        { id: 'vegetarian', label: 'Вегетарианец', sub: 'Без мяса и рыбы', icon: uiIcon('diet_vegetarian', 'ui-icon-lg') },
+        { id: 'vegan', label: 'Веган', sub: 'Только растительное', icon: uiIcon('diet_vegan', 'ui-icon-lg') },
       ];
       return `
         <div class="grid-2">
           ${diets.map(d => `
             <div class="select-card ${p.diet === d.id ? 'selected' : ''}" data-diet="${d.id}" style="padding:20px 12px;">
               <span class="check-dot">✓</span>
-              <span class="emoji-lg">${d.icon}</span>
+              ${d.icon}
               <div class="card-label" style="font-size:15px;">${d.label}</div>
               <div class="card-sub">${d.sub}</div>
             </div>
@@ -1197,8 +1199,8 @@
       return `
         <div class="taste-legend">
           <span>Нажимай на плитки:</span>
-          <span class="taste-leg-pill like">❤️ 1 тап — чаще</span>
-          <span class="taste-leg-pill nope">👎 2 тапа — реже</span>
+          <span class="taste-leg-pill like">${uiIcon('heart')} 1 тап — чаще</span>
+          <span class="taste-leg-pill nope">${uiIcon('thumb_down')} 2 тапа — реже</span>
         </div>
 
         <div class="taste-grid">
@@ -1209,8 +1211,8 @@
                 <img class="taste-tile-img" src="${cat.photo}" alt="${cat.label}" loading="lazy" decoding="async" />
                 <div class="taste-tile-scrim">
                   <div class="taste-tile-top">
-                    ${st === 'like' ? '<span class="taste-state-badge like">❤️ Чаще</span>' : ''}
-                    ${st === 'dislike' ? '<span class="taste-state-badge nope">👎 Реже</span>' : ''}
+                    ${st === 'like' ? `<span class="taste-state-badge like">${uiIcon('heart')} Чаще</span>` : ''}
+                    ${st === 'dislike' ? `<span class="taste-state-badge nope">${uiIcon('thumb_down')} Реже</span>` : ''}
                   </div>
                   <div class="taste-tile-label">${cat.emoji} ${cat.label}</div>
                 </div>
@@ -1857,7 +1859,7 @@
               <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
               <div class="kpi-sub">${ownedSavings > 0
                 ? `уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
-                : (summary.promoSavings > 0 ? `скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
+                : (summary.promoSavings > 0 ? `${uiIcon('promo_tag')} скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Весь набор продуктов</div>
@@ -2435,7 +2437,7 @@
     return `
       <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
         <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:48px; padding:12px 18px; font-size:15.5px; font-weight:800; box-shadow:0 6px 16px rgba(22,138,86,0.22); justify-content:center;">
-          🛍️ Я в магазине — начать покупки
+          ${uiIcon('search_cart', 'ui-icon-md')} Я в магазине — начать покупки
         </button>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
           <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center;">📋 Список</button>
@@ -4632,7 +4634,7 @@
     let crOnlineLoading = false;
     let crOnlineError = '';
 
-    const BARCODE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>`;
+    const BARCODE_SVG = uiIcon('barcode_scan', 'ui-icon-scan');
 
     const stopScanner = () => {
       if (scannerTimer) { clearTimeout(scannerTimer); scannerTimer = null; }
@@ -5200,9 +5202,9 @@
 
       document.getElementById('modal-body').innerHTML = `
         <div class="pill-group modal-tabs-4" style="margin-bottom:12px; gap:4px;">
-          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">🔍 База</button>
+          <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
           <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">🌐 Онлайн</button>
-          <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe">🍳 Рецепт</button>
+          <button type="button" class="pill-btn ${mode === 'recipe' ? 'active' : ''}" id="ex-tab-recipe">${uiIcon('recipe_book')} Рецепт</button>
           <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">➕ Своё</button>
         </div>
 
