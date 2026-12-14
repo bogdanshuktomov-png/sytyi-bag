@@ -4788,13 +4788,16 @@
               return `
                 <div class="panel" style="margin:0; padding:12px;">
                   <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px;">
-                    <button type="button" data-book-edit="${escapeHtml(r.id)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; flex:1; min-width:0;">
-                      <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(r.name)}</div>
-                      <div class="tabular" style="font-size:12.5px; font-weight:700; color:var(--brand); margin-top:3px;">
-                        ${Math.round(r.kcal || 0)} ккал · Б ${Math.round(r.p || 0)} / Ж ${Math.round(r.f || 0)} / У ${Math.round(r.c || 0)}
-                        ${r.eatenG ? `<span style="color:var(--ink-muted); font-weight:500;"> (порция ${r.eatenG} г)</span>` : ''}
+                    <button type="button" data-book-edit="${escapeHtml(r.id)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; flex:1; min-width:0; display:flex; align-items:flex-start; gap:10px;">
+                      <img class="cr-list-thumb" src="${escapeHtml(window.Visuals.getRecipePhoto(r))}" alt="" loading="lazy" />
+                      <div style="min-width:0; flex:1;">
+                        <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(r.name)}</div>
+                        <div class="tabular" style="font-size:12.5px; font-weight:700; color:var(--brand); margin-top:3px;">
+                          ${Math.round(r.kcal || 0)} ккал · Б ${Math.round(r.p || 0)} / Ж ${Math.round(r.f || 0)} / У ${Math.round(r.c || 0)}
+                          ${r.eatenG ? `<span style="color:var(--ink-muted); font-weight:500;"> (порция ${r.eatenG} г)</span>` : ''}
+                        </div>
+                        ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.4; margin-top:4px;">${escapeHtml(ingPreview)}</div>` : ''}
                       </div>
-                      ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.4; margin-top:4px;">${escapeHtml(ingPreview)}</div>` : ''}
                     </button>
                     <div style="display:flex; gap:4px; flex-shrink:0;">
                       <button type="button" class="icon-btn" data-book-edit="${escapeHtml(r.id)}" title="Редактировать состав и граммовки" style="width:30px; height:30px; font-size:13px;">✎</button>
@@ -5281,12 +5284,74 @@
       });
     };
     let crName = editingRec ? (editingRec.name || '') : '';
+    let crPhoto = editingRec ? (editingRec.photo || '') : '';
+    let crPhotoGalleryOpen = false;
+    let crSteps = (editingRec && Array.isArray(editingRec.steps) && editingRec.steps.length > 0)
+      ? editingRec.steps.map(s => String(s))
+      : [];
     let crIngQuery = '';
     let crIngCat = 'all';
     let crItems = editingRec ? extractItemsFromRec(editingRec) : [];
     let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
     let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
     let recipeSubView = (!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder';
+
+    const CR_PHOTO_PRESETS = [
+      { label: 'Курица/мясо', src: 'assets/lunch_chicken.jpg' },
+      { label: 'Паста', src: 'assets/lunch_pasta.jpg' },
+      { label: 'Рыба', src: 'assets/lunch_fish.jpg' },
+      { label: 'Суп', src: 'assets/lunch_soup.jpg' },
+      { label: 'Салат/боул', src: 'assets/dinner_salad.jpg' },
+      { label: 'Плов', src: 'assets/plov_rice.jpg' },
+      { label: 'Котлеты/пюре', src: 'assets/cutlets_puree.jpg' },
+      { label: 'Вок/лапша', src: 'assets/asian_noodles_wok.jpg' },
+      { label: 'Яйца/омлет', src: 'assets/breakfast_eggs.jpg' },
+      { label: 'Каша', src: 'assets/breakfast_oats.jpg' },
+      { label: 'Сырники', src: 'assets/breakfast_syrniki.jpg' },
+      { label: 'Пицца', src: 'assets/lavash_pizza.jpg' },
+      { label: 'Бургер/тако', src: 'assets/burger_taco.jpg' },
+      { label: 'Шаурма/ролл', src: 'assets/streetfood_shawarma.jpg' },
+      { label: 'Овощной боул', src: 'assets/bean_chickpea_bowl.jpg' },
+      { label: 'Десерт', src: 'assets/mug_brownie.jpg' },
+    ];
+
+    const compressRecipePhotoFile = (file) => new Promise((resolve, reject) => {
+      if (!file) return reject(new Error('Файл не выбран'));
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 640;
+          let w = img.naturalWidth || img.width || maxSide;
+          let h = img.naturalHeight || img.height || maxSide;
+          if (w > maxSide || h > maxSide) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxSide) / w));
+              w = maxSide;
+            } else {
+              w = Math.max(1, Math.round((w * maxSide) / h));
+              h = maxSide;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.74);
+          URL.revokeObjectURL(url);
+          resolve(dataUrl);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Не удалось прочитать изображение'));
+      };
+      img.src = url;
+    });
 
     const mapPerekFood = (f, idx = 0) => {
       const p100 = f.per100 || {};
@@ -5881,12 +5946,15 @@
                   return `
                     <div class="panel" style="margin:0; padding:12px;">
                       <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:4px;">
-                        <button type="button" data-sr-edit="${escapeHtml(rec.id)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; flex:1; min-width:0;">
-                          <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(rec.name)}</div>
-                          <div class="tabular" style="font-size:12px; font-weight:800; color:var(--brand); margin-top:2px;">
-                            на 100 г готового: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}
+                        <button type="button" data-sr-edit="${escapeHtml(rec.id)}" style="background:none; border:none; padding:0; text-align:left; cursor:pointer; flex:1; min-width:0; display:flex; align-items:flex-start; gap:10px;">
+                          <img class="cr-list-thumb" src="${escapeHtml(window.Visuals.getRecipePhoto(rec))}" alt="" loading="lazy" />
+                          <div style="min-width:0; flex:1;">
+                            <div style="font-weight:800; font-size:15px; color:var(--ink);">🍳 ${escapeHtml(rec.name)}</div>
+                            <div class="tabular" style="font-size:12px; font-weight:800; color:var(--brand); margin-top:2px;">
+                              на 100 г готового: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}
+                            </div>
+                            ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.38; margin-top:4px;">${escapeHtml(ingPreview)}</div>` : ''}
                           </div>
-                          ${ingPreview ? `<div style="font-size:12px; color:var(--ink-muted); line-height:1.38; margin-top:4px;">${escapeHtml(ingPreview)}</div>` : ''}
                         </button>
                         <div style="display:flex; gap:4px; flex-shrink:0;">
                           <button type="button" class="icon-btn" data-sr-edit="${escapeHtml(rec.id)}" title="Изменить граммовки или продукты" style="width:30px; height:30px; font-size:13px;">✎</button>
@@ -5914,6 +5982,42 @@
             <label for="cr-name">Название блюда</label>
             <input id="cr-name" type="text" placeholder="Например: Моя паста с фаршем" value="${escapeHtml(crName)}" />
           </div>
+
+          ${(() => {
+            const previewSrc = window.Visuals.getRecipePhoto({ name: crName || '', meal: crPlanMeal, photo: crPhoto });
+            const photoStatus = crPhoto
+              ? (crPhoto.startsWith('data:') ? 'Своё фото (загружено)' : 'Картинка выбрана вручную')
+              : 'Подберётся автоматически по названию';
+            return `
+              <div class="cr-photo-card">
+                <div class="cr-photo-row">
+                  <img class="cr-photo-thumb" src="${escapeHtml(previewSrc)}" alt="Фото блюда" />
+                  <div style="min-width:0; flex:1;">
+                    <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">ФОТО БЛЮДА</div>
+                    <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">${photoStatus}</div>
+                    <div class="cr-photo-actions">
+                      <label for="cr-photo-camera" class="cr-photo-btn">📷 Снять</label>
+                      <input id="cr-photo-camera" type="file" accept="image/*" capture="environment" style="display:none;" />
+                      <label for="cr-photo-upload" class="cr-photo-btn">🖼️ Загрузить</label>
+                      <input id="cr-photo-upload" type="file" accept="image/*" style="display:none;" />
+                      <button type="button" id="btn-cr-photo-gallery" class="cr-photo-btn ${crPhotoGalleryOpen ? 'active' : ''}">🎨 Выбрать</button>
+                      ${crPhoto ? `<button type="button" id="btn-cr-photo-reset" class="cr-photo-btn">✕ Сбросить</button>` : ''}
+                    </div>
+                  </div>
+                </div>
+                ${crPhotoGalleryOpen ? `
+                  <div class="cr-photo-gallery">
+                    ${CR_PHOTO_PRESETS.map(p => `
+                      <button type="button" class="cr-photo-pick ${crPhoto === p.src ? 'active' : ''}" data-cr-pick-photo="${escapeHtml(p.src)}">
+                        <img src="${escapeHtml(p.src)}" alt="${escapeHtml(p.label)}" loading="lazy" />
+                        <span>${escapeHtml(p.label)}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })()}
 
           <div class="cr-builder-box">
             <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">1. ДОБАВЬ ПРОДУКТЫ (БАЗА, ЧАСТЫЕ, ОНЛАЙН ИЛИ СКАН)</div>
@@ -5959,7 +6063,29 @@
               `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе — нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`}
             </div>
 
-            ${crItems.length > 0 ? `
+            <div class="cr-steps-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">3. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
+              <button type="button" id="btn-cr-add-step" class="cr-photo-btn">+ Добавить шаг</button>
+            </div>
+            ${crSteps.length > 0 ? `
+              <div class="cr-steps-list">
+                ${crSteps.map((st, idx) => `
+                  <div class="cr-step-row">
+                    <span class="cr-step-badge">${idx + 1}</span>
+                    <textarea class="cr-step-inp" rows="2" data-cr-step-idx="${idx}" placeholder="Например: Обжарить на сковороде 7 минут под крышкой...">${escapeHtml(st)}</textarea>
+                    <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px; margin-top:4px;" data-cr-step-del="${idx}" aria-label="Удалить шаг">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="font-size:12px; color:var(--ink-muted); line-height:1.4;">
+                Если оставить пустым — подставим базовые шаги автоматически. Нажми <strong>«+ Добавить шаг»</strong>, чтобы записать свой способ готовки.
+              </div>
+            `}
+          </div>
+
+          ${crItems.length > 0 ? `
               <div class="cr-added-list">
                 ${crItems.map((it, idx) => {
                   const m = it.unit === 'шт' ? it.qty : (it.qty / 100);
@@ -5983,6 +6109,28 @@
                 }).join('')}
               </div>
             ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено — нажми «+» у нужного продукта выше.</div>`}
+          </div>
+
+          <div class="cr-steps-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">3. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
+              <button type="button" id="btn-cr-add-step" class="cr-photo-btn">+ Добавить шаг</button>
+            </div>
+            ${crSteps.length > 0 ? `
+              <div class="cr-steps-list">
+                ${crSteps.map((st, idx) => `
+                  <div class="cr-step-row">
+                    <span class="cr-step-badge">${idx + 1}</span>
+                    <textarea class="cr-step-inp" rows="2" data-cr-step-idx="${idx}" placeholder="Например: Обжарить на сковороде 7 минут под крышкой...">${escapeHtml(st)}</textarea>
+                    <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px; margin-top:4px;" data-cr-step-del="${idx}" aria-label="Удалить шаг">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="font-size:12px; color:var(--ink-muted); line-height:1.4;">
+                Если оставить пустым — подставим базовые шаги автоматически. Нажми <strong>«+ Добавить шаг»</strong>, чтобы записать свой способ готовки.
+              </div>
+            `}
           </div>
 
           ${crItems.length > 0 ? `
@@ -6056,6 +6204,9 @@
         if (recipeSubView === 'list' && editingRec) {
           editingRec = null;
           crName = '';
+          crPhoto = '';
+          crPhotoGalleryOpen = false;
+          crSteps = [];
           crItems = [];
           crCookedG = '';
           crEatenG = 250;
@@ -6069,6 +6220,9 @@
           if (!rec) return;
           editingRec = rec;
           crName = rec.name || '';
+          crPhoto = rec.photo || '';
+          crPhotoGalleryOpen = false;
+          crSteps = Array.isArray(rec.steps) ? rec.steps.map(s => String(s)) : [];
           crItems = extractItemsFromRec(rec);
           crCookedG = rec.cookedG ? String(rec.cookedG) : '';
           crEatenG = rec.eatenG ? Number(rec.eatenG) : 250;
@@ -6145,6 +6299,61 @@
 
       // События конструктора своего рецепта (сырое -> готовое)
       document.getElementById('cr-name')?.addEventListener('input', e => { crName = e.target.value; });
+      const handlePhotoInput = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          crPhoto = await compressRecipePhotoFile(file);
+          crPhotoGalleryOpen = false;
+          renderModalBody();
+          showToast('📸 Фото блюда добавлено!');
+        } catch (err) {
+          showToast(err?.message || 'Не удалось загрузить фото.');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      document.getElementById('cr-photo-camera')?.addEventListener('change', handlePhotoInput);
+      document.getElementById('cr-photo-upload')?.addEventListener('change', handlePhotoInput);
+      document.getElementById('btn-cr-photo-gallery')?.addEventListener('click', () => {
+        crPhotoGalleryOpen = !crPhotoGalleryOpen;
+        renderModalBody();
+      });
+      document.getElementById('btn-cr-photo-reset')?.addEventListener('click', () => {
+        crPhoto = '';
+        renderModalBody();
+      });
+      document.querySelectorAll('[data-cr-pick-photo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          crPhoto = btn.dataset.crPickPhoto || '';
+          crPhotoGalleryOpen = false;
+          renderModalBody();
+        });
+      });
+      document.getElementById('btn-cr-add-step')?.addEventListener('click', () => {
+        crSteps.push('');
+        renderModalBody();
+        const inputs = document.querySelectorAll('.cr-step-inp');
+        const last = inputs[inputs.length - 1];
+        if (last) last.focus();
+      });
+      document.querySelectorAll('[data-cr-step-idx]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = Number(inp.dataset.crStepIdx);
+          if (idx >= 0 && idx < crSteps.length) {
+            crSteps[idx] = e.target.value;
+          }
+        });
+      });
+      document.querySelectorAll('[data-cr-step-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.crStepDel);
+          if (idx >= 0 && idx < crSteps.length) {
+            crSteps.splice(idx, 1);
+            renderModalBody();
+          }
+        });
+      });
       const crSearchEl = document.getElementById('cr-ing-search');
       if (crSearchEl) {
         crSearchEl.addEventListener('input', e => {
@@ -6273,9 +6482,11 @@
           }
         }
         const newRecId = editingRec ? editingRec.id : `ur_plan_${Date.now()}`;
+        const cleanSteps = crSteps.map(s => String(s || '').trim()).filter(Boolean);
         return {
           id: newRecId,
           name: title,
+          photo: crPhoto || '',
           meal: crPlanMeal,
           emoji: '🍳',
           diets: [state.profile.diet || 'omnivore'],
@@ -6296,7 +6507,7 @@
           eatenG: eaten,
           rawItems: crItems.map(i => ({ ...i })),
           ingredients: recipeIngs,
-          steps: [
+          steps: cleanSteps.length > 0 ? cleanSteps : [
             `Подготовь все ингредиенты (${crItems.map(i => `${i.name} ${i.qty} ${i.unit}`).join(', ')}).`,
             'Приготовь блюдо по своему домашнему рецепту — КБЖУ и все продукты для корзины рассчитаны автоматически.',
           ],
