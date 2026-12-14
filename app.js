@@ -370,6 +370,8 @@
     const modal = document.getElementById('recipe-modal');
     if (modal && !modal.classList.contains('hidden')) {
       modal.classList.add('hidden');
+      modal.classList.remove('kb-open');
+      modal.style.removeProperty('--modal-vv-height');
       syncTgBackButton();
       return true;
     }
@@ -402,6 +404,51 @@
       rootStyle.setProperty('--tg-content-safe-area-inset-top', `${csa.top || 0}px`);
       rootStyle.setProperty('--tg-content-safe-area-inset-bottom', `${csa.bottom || 0}px`);
     } catch (_) {}
+  }
+
+  function syncModalKeyboardViewport() {
+    const modal = document.getElementById('recipe-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const vvHeight = Math.round(vv.height);
+    if (vvHeight > 120) {
+      modal.style.setProperty('--modal-vv-height', `${vvHeight}px`);
+    }
+    const baseH = Number(tg?.viewportStableHeight) || window.innerHeight || vvHeight;
+    const kbOpen = (baseH - vvHeight) > 120;
+    modal.classList.toggle('kb-open', kbOpen);
+    if (kbOpen && (window.scrollX !== 0 || window.scrollY !== 0)) {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncModalKeyboardViewport);
+      window.visualViewport.addEventListener('scroll', syncModalKeyboardViewport);
+    }
+    document.getElementById('recipe-modal')?.addEventListener('focusin', (e) => {
+      const target = e.target;
+      if (!target || !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      setTimeout(() => {
+        syncModalKeyboardViewport();
+        if (window.scrollX !== 0 || window.scrollY !== 0) {
+          window.scrollTo(0, 0);
+        }
+        const modalBody = document.getElementById('modal-body');
+        if (modalBody && modalBody.contains(target)) {
+          const bodyRect = modalBody.getBoundingClientRect();
+          const elRect = target.getBoundingClientRect();
+          const delta = (elRect.top - bodyRect.top) - (bodyRect.height * 0.42);
+          modalBody.scrollTo({
+            top: Math.max(0, modalBody.scrollTop + delta),
+            left: 0,
+            behavior: 'smooth',
+          });
+        }
+      }, 140);
+    });
   }
 
   if (isTelegramEnv && tg) {
@@ -5668,7 +5715,101 @@
       return [...fromCustom, ...fromExtras, ...fromIngs];
     };
 
+    let lastRenderedViewKey = '';
+
+    const getCrCatalogMatches = (catalog, recentList, frequentList) => {
+      const crQ = crIngQuery.trim().toLowerCase();
+      if (crOnlineResults.length > 0) {
+        return crOnlineResults.slice(0, 12);
+      }
+      if (crQ.length >= 1) {
+        const seenCr = new Set();
+        return [...frequentList, ...catalog].filter(i => {
+          const k = String(i.name || '').trim().toLowerCase();
+          if (seenCr.has(k) || !k.includes(crQ)) return false;
+          seenCr.add(k);
+          return true;
+        }).slice(0, 12);
+      }
+      if (crIngCat === '__frequent') return frequentList.slice(0, 15);
+      if (crIngCat === '__recent') return recentList.slice(0, 15);
+      return catalog.filter(i => i.id.startsWith('ing_') && (crIngCat === 'all' || i.cat === crIngCat)).slice(0, 12);
+    };
+
+    const renderCrSearchItemsHtml = (matches) => matches.map(item => `
+      <button type="button" class="cr-pick-row" data-cr-add="${escapeHtml(item.id)}">
+        <div class="cr-pick-info">
+          <div class="cr-pick-name">${item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : ''}${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</div>
+          <div class="cr-pick-macros tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: <strong>${Math.round(item.kcal)} ккал</strong> · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+        </div>
+        <span class="cr-pick-plus">+</span>
+      </button>
+    `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе — нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`;
+
+    const updateCrMacrosUI = () => {
+      const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
+      const crEatenNum = Math.max(1, Number(crEatenG) || 250);
+      const crPlate = {
+        kcal: Math.round(crCalc.per100.kcal * crEatenNum / 100),
+        p: Math.round(crCalc.per100.p * crEatenNum / 100),
+        f: Math.round(crCalc.per100.f * crEatenNum / 100),
+        c: Math.round(crCalc.per100.c * crEatenNum / 100),
+      };
+      crItems.forEach((it, idx) => {
+        const rowEl = document.querySelector(`[data-cr-row-macros="${idx}"]`);
+        if (!rowEl) return;
+        const m = it.unit === 'шт' ? it.qty : (it.qty / 100);
+        const ik = Math.round((it.kcal || 0) * m);
+        const ip = Math.round((it.p || 0) * m);
+        const ifat = Math.round((it.f || 0) * m);
+        const ic = Math.round((it.c || 0) * m);
+        rowEl.textContent = `${ik} ккал · Б ${ip} / Ж ${ifat} / У ${ic}`;
+      });
+      const weightsEl = document.getElementById('cr-weights-info');
+      if (weightsEl) {
+        weightsEl.innerHTML = `<span>Сырой вес: <strong>${crCalc.rawWeightG} г</strong></span><span>Авто-оценка готового: <strong>~${crCalc.estCookedG} г</strong> (×${crCalc.yieldRatio})</span>`;
+      }
+      const cookedInp = document.getElementById('cr-cooked-g');
+      if (cookedInp) cookedInp.placeholder = String(crCalc.estCookedG);
+      const presetsEl = document.getElementById('cr-eaten-presets');
+      if (presetsEl) {
+        presetsEl.innerHTML = `${[2, 3, 4].map(parts => {
+          const pg = Math.max(10, Math.round(crCalc.finalCookedG / parts));
+          return `<button type="button" class="custom-period-chip ${crEatenNum === pg ? 'active' : ''}" data-cr-eaten-preset="${pg}">1/${parts} (${pg} г)</button>`;
+        }).join('')}<button type="button" class="custom-period-chip ${crEatenNum === crCalc.finalCookedG ? 'active' : ''}" data-cr-eaten-preset="${crCalc.finalCookedG}">Всё (${crCalc.finalCookedG} г)</button>`;
+        presetsEl.querySelectorAll('[data-cr-eaten-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            crEatenG = Math.max(10, Number(btn.dataset.crEatenPreset) || 250);
+            const eatenInp = document.getElementById('cr-eaten-g');
+            if (eatenInp) eatenInp.value = String(crEatenG);
+            updateCrMacrosUI();
+          });
+        });
+      }
+      const summaryEl = document.getElementById('cr-macro-summary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div>
+            <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО</div>
+            <div style="font-weight:800; font-size:14px;">${crCalc.per100.kcal} ккал · Б ${crCalc.per100.p} / Ж ${crCalc.per100.f} / У ${crCalc.per100.c}</div>
+          </div>
+          <div style="border-top:1px dashed var(--border-strong); padding-top:6px; margin-top:6px;">
+            <div style="font-size:11px; font-weight:800; color:var(--brand-hover);">В ТВОЕЙ ТАРЕЛКЕ (${crEatenNum} Г)</div>
+            <div style="font-weight:800; font-size:15px; color:var(--brand-hover);">${crPlate.kcal} ккал · Б ${crPlate.p} / Ж ${crPlate.f} / У ${crPlate.c}</div>
+          </div>
+        `;
+      }
+      const saveDiaryBtn = document.getElementById('btn-save-custom-recipe');
+      if (saveDiaryBtn) {
+        saveDiaryBtn.textContent = `💾 Сохранить и записать в дневник (${crEatenNum} г)`;
+      }
+    };
+
     const renderModalBody = () => {
+      const modalBodyEl = document.getElementById('modal-body');
+      const viewKey = `${mode}:${recipeSubView}`;
+      const prevScrollTop = (modalBodyEl && lastRenderedViewKey === viewKey) ? modalBodyEl.scrollTop : 0;
+      lastRenderedViewKey = viewKey;
       const q = query.trim().toLowerCase();
       const catalog = getCatalog();
       const recentList = getRecentFoodsSorted('recent');
@@ -5731,24 +5872,7 @@
         { id: 'Овощи и фрукты', label: '🥦 Овощи' },
         { id: 'Масла и соусы', label: '🧂 Соусы' },
       ];
-      let crCatalogMatches = [];
-      if (crOnlineResults.length > 0) {
-        crCatalogMatches = crOnlineResults.slice(0, 12);
-      } else if (crQ.length >= 1) {
-        const seenCr = new Set();
-        crCatalogMatches = [...frequentList, ...catalog].filter(i => {
-          const k = String(i.name || '').trim().toLowerCase();
-          if (seenCr.has(k) || !k.includes(crQ)) return false;
-          seenCr.add(k);
-          return true;
-        }).slice(0, 12);
-      } else if (crIngCat === '__frequent') {
-        crCatalogMatches = frequentList.slice(0, 15);
-      } else if (crIngCat === '__recent') {
-        crCatalogMatches = recentList.slice(0, 15);
-      } else {
-        crCatalogMatches = catalog.filter(i => i.id.startsWith('ing_') && (crIngCat === 'all' || i.cat === crIngCat)).slice(0, 12);
-      }
+      let crCatalogMatches = getCrCatalogMatches(catalog, recentList, frequentList);
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
       const crEatenNum = Math.max(1, Number(crEatenG) || 250);
       const crPlate = {
@@ -6055,39 +6179,9 @@
                 <button type="button" class="suggest-chip" data-cr-cat="${c.id}" style="${crIngCat === c.id && !crQ && crOnlineResults.length === 0 ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
               `).join('')}
             </div>
-            <div class="cr-search-list">
-              ${crCatalogMatches.map(item => `
-                <button type="button" class="cr-pick-row" data-cr-add="${escapeHtml(item.id)}">
-                  <div class="cr-pick-info">
-                    <div class="cr-pick-name">${item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : ''}${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</div>
-                    <div class="cr-pick-macros tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: <strong>${Math.round(item.kcal)} ккал</strong> · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
-                  </div>
-                  <span class="cr-pick-plus">+</span>
-                </button>
-              `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе — нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`}
+            <div class="cr-search-list" id="cr-search-list">
+              ${renderCrSearchItemsHtml(crCatalogMatches)}
             </div>
-
-            <div class="cr-steps-box">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">3. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
-              <button type="button" id="btn-cr-add-step" class="cr-photo-btn">+ Добавить шаг</button>
-            </div>
-            ${crSteps.length > 0 ? `
-              <div class="cr-steps-list">
-                ${crSteps.map((st, idx) => `
-                  <div class="cr-step-row">
-                    <span class="cr-step-badge">${idx + 1}</span>
-                    <textarea class="cr-step-inp" rows="2" data-cr-step-idx="${idx}" placeholder="Например: Обжарить на сковороде 7 минут под крышкой...">${escapeHtml(st)}</textarea>
-                    <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px; margin-top:4px;" data-cr-step-del="${idx}" aria-label="Удалить шаг">✕</button>
-                  </div>
-                `).join('')}
-              </div>
-            ` : `
-              <div style="font-size:12px; color:var(--ink-muted); line-height:1.4;">
-                Если оставить пустым — подставим базовые шаги автоматически. Нажми <strong>«+ Добавить шаг»</strong>, чтобы записать свой способ готовки.
-              </div>
-            `}
-          </div>
 
           ${crItems.length > 0 ? `
               <div class="cr-added-list">
@@ -6101,10 +6195,10 @@
                     <div class="cr-added-row tabular">
                       <div style="min-width:0; flex:1;">
                         <div class="cr-added-name">${escapeHtml(it.name)}</div>
-                        <div class="cr-pick-macros">${ik} ккал · Б ${ip} / Ж ${ifat} / У ${ic}</div>
+                        <div class="cr-pick-macros" data-cr-row-macros="${idx}">${ik} ккал · Б ${ip} / Ж ${ifat} / У ${ic}</div>
                       </div>
                       <div style="display:flex; align-items:center; gap:6px;">
-                        <input type="number" class="extra-qty-inp" style="width:66px;" min="1" max="5000" value="${it.qty}" data-cr-qty-idx="${idx}" />
+                        <input type="number" inputmode="decimal" class="extra-qty-inp" style="width:66px;" min="1" max="5000" value="${it.qty}" data-cr-qty-idx="${idx}" />
                         <span style="font-size:12px; color:var(--ink-muted);">${it.unit}</span>
                         <button type="button" class="icon-btn" style="width:28px; height:28px; font-size:12px;" data-cr-del-idx="${idx}" aria-label="Удалить">✕</button>
                       </div>
@@ -6140,28 +6234,28 @@
           ${crItems.length > 0 ? `
             <div class="cr-result-card tabular">
               <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">2. ВЕС ГОТОВОГО БЛЮДА (УЖАРКА / РАЗВАРКА)</div>
-              <div class="cr-weights-info">
+              <div class="cr-weights-info" id="cr-weights-info">
                 <span>Сырой вес: <strong>${crCalc.rawWeightG} г</strong></span>
                 <span>Авто-оценка готового: <strong>~${crCalc.estCookedG} г</strong> (×${crCalc.yieldRatio})</span>
               </div>
               <div class="grid-2" style="margin:8px 0 10px;">
                 <div class="stat-field">
                   <label for="cr-cooked-g">Вес готового на весах (г)</label>
-                  <input id="cr-cooked-g" class="tabular" type="number" min="10" max="10000" placeholder="${crCalc.estCookedG}" value="${crCookedG}" />
+                  <input id="cr-cooked-g" class="tabular" type="number" inputmode="decimal" min="10" max="10000" placeholder="${crCalc.estCookedG}" value="${crCookedG}" />
                 </div>
                 <div class="stat-field">
                   <label for="cr-eaten-g">Сколько съела (г)</label>
-                  <input id="cr-eaten-g" class="tabular" type="number" min="10" max="5000" value="${crEatenNum}" />
+                  <input id="cr-eaten-g" class="tabular" type="number" inputmode="decimal" min="10" max="5000" value="${crEatenNum}" />
                 </div>
               </div>
-              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+              <div id="cr-eaten-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
                 ${[2, 3, 4].map(parts => {
                   const pg = Math.max(10, Math.round(crCalc.finalCookedG / parts));
                   return `<button type="button" class="custom-period-chip ${crEatenNum === pg ? 'active' : ''}" data-cr-eaten-preset="${pg}">1/${parts} (${pg} г)</button>`;
                 }).join('')}
                 <button type="button" class="custom-period-chip ${crEatenNum === crCalc.finalCookedG ? 'active' : ''}" data-cr-eaten-preset="${crCalc.finalCookedG}">Всё (${crCalc.finalCookedG} г)</button>
               </div>
-              <div class="cr-macro-summary">
+              <div class="cr-macro-summary" id="cr-macro-summary">
                 <div>
                   <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО</div>
                   <div style="font-weight:800; font-size:14px;">${crCalc.per100.kcal} ккал · Б ${crCalc.per100.p} / Ж ${crCalc.per100.f} / У ${crCalc.per100.c}</div>
@@ -6358,15 +6452,43 @@
           }
         });
       });
+      const bindCrAddButtons = (matches) => {
+        document.querySelectorAll('#cr-search-list [data-cr-add]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = matches.find(x => x.id === btn.dataset.crAdd)
+              || crOnlineResults.find(x => x.id === btn.dataset.crAdd)
+              || catalog.find(x => x.id === btn.dataset.crAdd);
+            if (!item) return;
+            addItemToRecipe(item);
+            crIngQuery = '';
+            crOnlineResults = [];
+            renderModalBody();
+          });
+        });
+      };
+      const refreshCrSearchSection = () => {
+        const matches = getCrCatalogMatches(catalog, recentList, frequentList);
+        const listEl = document.getElementById('cr-search-list');
+        if (listEl) {
+          listEl.innerHTML = renderCrSearchItemsHtml(matches);
+          bindCrAddButtons(matches);
+        }
+        const qClean = crIngQuery.trim();
+        document.querySelectorAll('[data-cr-cat]').forEach(btn => {
+          const isActive = crIngCat === btn.dataset.crCat && !qClean && crOnlineResults.length === 0;
+          btn.style.background = isActive ? 'var(--brand)' : '';
+          btn.style.color = isActive ? '#fff' : '';
+          btn.style.borderColor = isActive ? 'var(--brand)' : '';
+        });
+      };
+
       const crSearchEl = document.getElementById('cr-ing-search');
       if (crSearchEl) {
         crSearchEl.addEventListener('input', e => {
           crIngQuery = e.target.value;
           crOnlineResults = [];
           crOnlineError = '';
-          renderModalBody();
-          const nxt = document.getElementById('cr-ing-search');
-          if (nxt) { nxt.focus(); nxt.setSelectionRange(nxt.value.length, nxt.value.length); }
+          refreshCrSearchSection();
         });
         crSearchEl.addEventListener('keydown', e => {
           if (e.key === 'Enter' && crIngQuery.trim().length >= 2) {
@@ -6399,27 +6521,27 @@
           crIngQuery = '';
           crOnlineResults = [];
           crOnlineError = '';
-          renderModalBody();
+          if (crSearchEl) crSearchEl.value = '';
+          refreshCrSearchSection();
         });
       });
-      document.querySelectorAll('[data-cr-add]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = crCatalogMatches.find(x => x.id === btn.dataset.crAdd)
-            || crOnlineResults.find(x => x.id === btn.dataset.crAdd)
-            || catalog.find(x => x.id === btn.dataset.crAdd);
-          if (!item) return;
-          addItemToRecipe(item);
-          crIngQuery = '';
-          crOnlineResults = [];
-          renderModalBody();
-        });
-      });
+      bindCrAddButtons(crCatalogMatches);
       document.querySelectorAll('[data-cr-qty-idx]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = Number(inp.dataset.crQtyIdx);
+          const val = Number(e.target.value);
+          if (crItems[idx] && val > 0) {
+            crItems[idx].qty = val;
+            updateCrMacrosUI();
+          }
+        });
         inp.addEventListener('change', e => {
           const idx = Number(inp.dataset.crQtyIdx);
           if (crItems[idx]) {
-            crItems[idx].qty = Math.max(1, Number(e.target.value) || 1);
-            renderModalBody();
+            const norm = Math.max(1, Number(e.target.value) || 1);
+            crItems[idx].qty = norm;
+            e.target.value = String(norm);
+            updateCrMacrosUI();
           }
         });
       });
@@ -6429,18 +6551,33 @@
           renderModalBody();
         });
       });
+      document.getElementById('cr-cooked-g')?.addEventListener('input', e => {
+        crCookedG = e.target.value;
+        updateCrMacrosUI();
+      });
       document.getElementById('cr-cooked-g')?.addEventListener('change', e => {
         crCookedG = e.target.value;
-        renderModalBody();
+        updateCrMacrosUI();
+      });
+      document.getElementById('cr-eaten-g')?.addEventListener('input', e => {
+        const val = Number(e.target.value);
+        if (val > 0) {
+          crEatenG = val;
+          updateCrMacrosUI();
+        }
       });
       document.getElementById('cr-eaten-g')?.addEventListener('change', e => {
-        crEatenG = Math.max(10, Number(e.target.value) || 250);
-        renderModalBody();
+        const norm = Math.max(10, Number(e.target.value) || 250);
+        crEatenG = norm;
+        e.target.value = String(norm);
+        updateCrMacrosUI();
       });
       document.querySelectorAll('[data-cr-eaten-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
           crEatenG = Math.max(10, Number(btn.dataset.crEatenPreset) || 250);
-          renderModalBody();
+          const eatenInp = document.getElementById('cr-eaten-g');
+          if (eatenInp) eatenInp.value = String(crEatenG);
+          updateCrMacrosUI();
         });
       });
       document.getElementById('cr-plan-day')?.addEventListener('change', e => {
@@ -6778,10 +6915,14 @@
         document.getElementById('recipe-modal').classList.add('hidden');
         addExtraToDay(dayIdx, newFood, qty);
       });
+      if (modalBodyEl && prevScrollTop > 0) {
+        modalBodyEl.scrollTop = prevScrollTop;
+      }
     };
 
     renderModalBody();
     document.getElementById('recipe-modal').classList.remove('hidden');
+    syncModalKeyboardViewport();
   }
 
   // ===== Модалка рецепта (с живой заменой ингредиентов и граммовок!) =====
