@@ -1418,6 +1418,9 @@
       state.location = { city: '', source: '', availability: null };
       state.cityCandidates = [];
       render();
+      if (window.RationEngine?.syncLivePrices) {
+        window.RationEngine.syncLivePrices({ country: nextCountry, storeId: state.profile.storeId }).then(() => render()).catch(() => {});
+      }
     };
 
     document.getElementById('country-select')?.addEventListener('change', e => {

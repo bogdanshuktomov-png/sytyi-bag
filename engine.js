@@ -2470,8 +2470,8 @@ window.RationEngine = (() => {
   const BASE_FX_PER_RUB = { RSD: 1.15, EUR: 0.0097, USD: 0.0105 };
   let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, fxUpdatedAt: null, fxSource: '', crowdCount: 0, updatedCount: 0, directCount: 0, source: '' };
   const crowdPricesCache = {};
-  const STORE_PRICES_RU_KEY = 'sytyi_store_prices_ru_v1';
-  let storePricesRuCache = {};
+  const STORE_PRICES_PREFIX = 'sytyi_store_prices_v1_';
+  let storePricesByCountry = {};
   const STORE_JSON_KG_PRICED_IDS = new Set([
     'garlic', 'broccoli', 'lemon', 'mushrooms', 'eggs',
     'cheese', 'milk', 'milk_05', 'kefir', 'plant_milk', 'flour',
@@ -2655,11 +2655,11 @@ window.RationEngine = (() => {
     return (item && Number(item.price) > 0) ? Number(item.price) : null;
   }
 
-  function applyStorePricesRuPayload(rawJson) {
-    if (!rawJson || typeof rawJson !== 'object') return 0;
+  function applyStorePricesPayload(country, rawJson) {
+    if (!country || !rawJson || typeof rawJson !== 'object') return 0;
     const storeByName = {};
     for (const s of (window.STORES_DATA || [])) {
-      if (s && s.country === 'ru' && s.name) storeByName[s.name] = s.id;
+      if (s && s.country === country && s.name) storeByName[s.name] = s.id;
     }
     const ingByName = {};
     for (const [id, db] of Object.entries(window.INGREDIENTS_DB || {})) {
@@ -2677,19 +2677,27 @@ window.RationEngine = (() => {
         const db = ingId && window.INGREDIENTS_DB[ingId];
         if (!ingId || !db) continue;
         const isKgOr10 = Boolean(db.soldByWeight) || STORE_JSON_KG_PRICED_IDS.has(ingId) || !db.packQty;
-        const divisor = isKgOr10 ? 10 : (db.packQty / 100);
-        storeMap[ingId] = Number((Number(rawPrice) / divisor).toFixed(2));
+        let divisor;
+        if (country === 'us') {
+          if (ingId === 'eggs') divisor = 12;
+          else if (isKgOr10 && !['milk', 'milk_05', 'kefir', 'plant_milk'].includes(ingId)) divisor = 4.536;
+          else if (['milk', 'milk_05', 'kefir', 'plant_milk'].includes(ingId)) divisor = 9.46;
+          else divisor = db.packQty / 100;
+        } else {
+          divisor = isKgOr10 ? 10 : (db.packQty / 100);
+        }
+        storeMap[ingId] = Number((Number(rawPrice) / divisor).toFixed(country === 'us' || country === 'me' ? 3 : 2));
         count++;
       }
       next[storeId] = storeMap;
     }
-    storePricesRuCache = next;
+    storePricesByCountry[country] = next;
     return count;
   }
 
   function getStoreJsonPrice(country, storeId, ingId) {
-    if (country !== 'ru' || !storeId || !ingId) return null;
-    const val = storePricesRuCache?.[storeId]?.[ingId];
+    if (!country || !storeId || !ingId) return null;
+    const val = storePricesByCountry?.[country]?.[storeId]?.[ingId];
     return (val != null && Number(val) > 0) ? Number(val) : null;
   }
 
@@ -2770,6 +2778,7 @@ window.RationEngine = (() => {
   }
 
   async function syncLivePrices({ force = false, country = null, storeId = null } = {}) {
+    const targetCid = ['ru', 'rs', 'me', 'us'].includes(country) ? country : 'ru';
     let haveRosstatFromCache = false;
     try {
       if (!force && typeof localStorage !== 'undefined') {
@@ -2788,11 +2797,11 @@ window.RationEngine = (() => {
             applyFxPayload(cachedFx);
           }
         }
-        const rawStoreRu = localStorage.getItem(STORE_PRICES_RU_KEY);
-        if (rawStoreRu) {
-          const cachedStoreRu = JSON.parse(rawStoreRu);
-          if (cachedStoreRu && cachedStoreRu.updatedAt && (Date.now() - cachedStoreRu.updatedAt) < LIVE_TTL_MS && cachedStoreRu.data) {
-            applyStorePricesRuPayload(cachedStoreRu.data);
+        const rawStore = localStorage.getItem(`${STORE_PRICES_PREFIX}${targetCid}`);
+        if (rawStore) {
+          const cachedStore = JSON.parse(rawStore);
+          if (cachedStore && cachedStore.updatedAt && (Date.now() - cachedStore.updatedAt) < LIVE_TTL_MS && cachedStore.data) {
+            applyStorePricesPayload(targetCid, cachedStore.data);
           }
         }
       }
@@ -2867,13 +2876,15 @@ window.RationEngine = (() => {
       }
     }
 
-    if (force || Object.keys(storePricesRuCache).length === 0) {
-      const storeJson = (await fetchJson('./store-prices-ru.json', 3500)) || (await fetchJson('./data/store-prices-ru.json', 3500));
+    if (force || !storePricesByCountry[targetCid] || Object.keys(storePricesByCountry[targetCid]).length === 0) {
+      const bustStore = force ? `?t=${Date.now()}` : '';
+      const fname = `store-prices-${targetCid}.json${bustStore}`;
+      const storeJson = (await fetchJson(`./${fname}`, 3500)) || (await fetchJson(`./data/${fname}`, 3500));
       if (storeJson && typeof storeJson === 'object') {
-        applyStorePricesRuPayload(storeJson);
+        applyStorePricesPayload(targetCid, storeJson);
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(STORE_PRICES_RU_KEY, JSON.stringify({ updatedAt: Date.now(), data: storeJson }));
+            localStorage.setItem(`${STORE_PRICES_PREFIX}${targetCid}`, JSON.stringify({ updatedAt: Date.now(), data: storeJson }));
           }
         } catch (_) {}
       }
