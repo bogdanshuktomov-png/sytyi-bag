@@ -165,7 +165,7 @@
             <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
             <div class="day-pill-name">${d.dayShort}</div>
             <div class="day-pill-body">
-              <div class="day-pill-meta tabular">${Math.round(summary.daySummaries[idx].dKcal * relMult)} ккал</div>
+              <div class="day-pill-meta tabular"><strong>${Math.round(summary.daySummaries[idx].dKcal * relMult)}</strong><span>ккал</span></div>
               <div class="day-pill-date-row tabular">
                 <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
                 <span class="day-pill-date">${info.dateStr}</span>
