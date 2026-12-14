@@ -1840,12 +1840,12 @@
 
         ${!isStoreFocus ? `
           <div class="tab-bar tab-bar-6">
-            <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><span>📅</span><span>Меню</span></button>
-            <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><span>🔥</span><span>Дневник</span></button>
-            <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap">🛒${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
-            <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><span>🧊</span><span>Остатки</span></button>
-            <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><span>📊</span><span>Итоги</span></button>
-            <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><span>⚙️</span><span>Настроить</span></button>
+            <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><img class="tab-icon-img" src="tab_menu.png" alt="" decoding="async" /><span>Меню</span></button>
+            <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><img class="tab-icon-img" src="tab_diary.png" alt="" decoding="async" /><span>Дневник</span></button>
+            <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap"><img class="tab-icon-img" src="tab_shopping.png" alt="" decoding="async" />${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
+            <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><img class="tab-icon-img" src="tab_fridge.png" alt="" decoding="async" /><span>Остатки</span></button>
+            <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><img class="tab-icon-img" src="tab_analytics.png" alt="" decoding="async" /><span>Итоги</span></button>
+            <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><img class="tab-icon-img" src="tab_settings.png" alt="" decoding="async" /><span>Настроить</span></button>
           </div>
         ` : ''}
 
