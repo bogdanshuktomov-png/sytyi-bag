@@ -4,10 +4,29 @@ window.RationEngine = (() => {
   const DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const MEAL_LABELS = {
     breakfast: 'Завтрак',
+    second_breakfast: '2-й завтрак',
     lunch: 'Обед',
-    dinner: 'Ужин',
+    lunch_2: 'Второй обед',
+    afternoon_snack: 'Полдник',
     snack: 'Перекус',
+    dinner: 'Ужин',
   };
+
+  const SLOT_POOL_MAP = {
+    breakfast: 'breakfast',
+    second_breakfast: 'snack',
+    lunch: 'lunch',
+    lunch_2: 'lunch',
+    afternoon_snack: 'snack',
+    snack: 'snack',
+    dinner: 'dinner',
+  };
+
+  function getSlotPoolKey(mealKey) {
+    if (SLOT_POOL_MAP[mealKey]) return SLOT_POOL_MAP[mealKey];
+    if (String(mealKey || '').startsWith('extra_')) return 'lunch';
+    return 'lunch';
+  }
 
   function getMealLabel(mealKey) {
     if (MEAL_LABELS[mealKey]) return MEAL_LABELS[mealKey];
@@ -446,7 +465,8 @@ window.RationEngine = (() => {
     const adults = Math.max(1, Number(profile.adults) || 1);
     const kids = profile.hasKids ? Math.max(1, Number(profile.kidsCount) || 1) : 0;
     const isFamilyTotal = adults > 1 || kids > 0;
-    const isShared = isFamilyTotal && profile.familyMeals && profile.familyMeals[mealKey];
+    const poolKey = getSlotPoolKey(mealKey);
+    const isShared = isFamilyTotal && profile.familyMeals && (profile.familyMeals[mealKey] ?? profile.familyMeals[poolKey]);
     if (isShared) {
       if (adults > 1 && Array.isArray(profile.members) && profile.members.length >= adults) {
         const targets = calcDailyTargets(profile);
@@ -461,12 +481,15 @@ window.RationEngine = (() => {
   }
 
   function getCalorieScale(profile, targets) {
-    const activeMeals = Object.entries(profile.myMeals).filter(([, v]) => v).map(([k]) => k);
+    const activeMeals = Object.entries(profile.myMeals || {}).filter(([, v]) => v).map(([k]) => k);
     let baseDaily = 0;
     if (activeMeals.includes('breakfast')) baseDaily += 400;
+    if (activeMeals.includes('second_breakfast')) baseDaily += 210;
     if (activeMeals.includes('lunch')) baseDaily += 540;
-    if (activeMeals.includes('dinner')) baseDaily += 410;
+    if (activeMeals.includes('lunch_2')) baseDaily += 500;
+    if (activeMeals.includes('afternoon_snack')) baseDaily += 210;
     if (activeMeals.includes('snack')) baseDaily += 210;
+    if (activeMeals.includes('dinner')) baseDaily += 410;
     if (baseDaily === 0) return 1;
     const raw = targets.kcal / baseDaily;
     return Number(Math.max(0.85, Math.min(1.35, raw)).toFixed(2));
@@ -985,7 +1008,8 @@ window.RationEngine = (() => {
     const targets = calcDailyTargets(profile);
     const baseCalScale = getCalorieScale(profile, targets);
 
-    const activeMeals = ['breakfast', 'lunch', 'dinner', 'snack'].filter(m => profile.myMeals[m]);
+    const SLOT_ORDER = ['breakfast', 'second_breakfast', 'lunch', 'lunch_2', 'snack', 'afternoon_snack', 'dinner'];
+    const activeMeals = SLOT_ORDER.filter(m => profile.myMeals && profile.myMeals[m]);
     if (activeMeals.length === 0) activeMeals.push('breakfast', 'lunch', 'dinner');
 
     const { targetMealCost, userBudget, isTight, isUltraTight } = buildPlanBudgetContext(
@@ -995,7 +1019,7 @@ window.RationEngine = (() => {
     const pools = {};
     const ingFreq = {};
     for (const m of activeMeals) {
-      pools[m] = getCandidatePool(m, profile);
+      pools[m] = getCandidatePool(getSlotPoolKey(m), profile);
       for (const r of pools[m]) {
         for (const ing of (r.ingredients || [])) {
           ingFreq[ing.id] = (ingFreq[ing.id] || 0) + 1;
@@ -1197,7 +1221,7 @@ window.RationEngine = (() => {
   }
 
   function swapMeal(plan, dayIndex, mealKey, profile) {
-    const pool = getCandidatePool(mealKey, profile);
+    const pool = getCandidatePool(getSlotPoolKey(mealKey), profile);
     const currentId = plan.days[dayIndex].meals[mealKey].recipeId;
     const sameDayIds = new Set();
     Object.entries(plan.days[dayIndex].meals).forEach(([mk, entry]) => {
@@ -1305,6 +1329,56 @@ window.RationEngine = (() => {
       }
     }
     return { plan, replacedCount };
+  }
+
+  function addMealSlotToDay(plan, dayIndex, slotType, profile, customRecipes = []) {
+    const day = plan?.days?.[dayIndex];
+    if (!day) return { plan, addedRecipe: null, slotKey: null };
+    if (!day.meals) day.meals = {};
+
+    const poolKey = slotType === 'snack' ? 'snack' : (slotType === 'breakfast' ? 'breakfast' : 'lunch');
+    const pool = getCandidatePool(poolKey, profile);
+    if (!pool.length) return { plan, addedRecipe: null, slotKey: null };
+
+    const sameDayIds = new Set();
+    Object.values(day.meals).forEach(e => {
+      if (e && !e.skipped && e.recipeId) sameDayIds.add(e.recipeId);
+    });
+    const usedCounts = {};
+    plan.days.forEach(d => {
+      Object.values(d.meals || {}).forEach(e => {
+        if (e && e.recipeId) usedCounts[e.recipeId] = (usedCounts[e.recipeId] || 0) + 1;
+      });
+    });
+
+    const candidates = pool.filter(r => !sameDayIds.has(r.id));
+    const list = candidates.length > 0 ? candidates : pool;
+    const store = getStore(profile.storeId);
+    const storeFactor = getStorePriceFactor(store);
+    const promos = getStorePromos(store.id);
+    const sorted = [...list].sort((a, b) =>
+      scoreRecipe(b, profile, storeFactor, 180, usedCounts, promos) -
+      scoreRecipe(a, profile, storeFactor, 180, usedCounts, promos)
+    );
+    const chosen = sorted[0];
+    if (!chosen) return { plan, addedRecipe: null, slotKey: null };
+
+    let n = 1;
+    let slotKey = 'extra_1';
+    while (day.meals[slotKey]) { n++; slotKey = `extra_${n}`; }
+
+    day.meals[slotKey] = {
+      recipeId: chosen.id,
+      portionFactor: getPortionFactor(poolKey, profile),
+      calScale: plan.calScale || 1,
+      isExtraMeal: true,
+      extraMealLabel: slotType === 'snack' ? 'Доп. перекус' : (slotType === 'breakfast' ? '2-й завтрак' : 'Доп. блюдо'),
+      isBatchRepeat: false,
+      isBatchCookDay: false,
+      isSoupPotCookDay: false,
+      isSoupPotRepeat: false,
+    };
+    return { plan, addedRecipe: chosen, slotKey };
   }
 
   // ===== 🆘 КНОПКА «УСТАЛ / ДО 12 МИН» НА ЛЮБОЙ ДЕНЬ =====
@@ -1498,7 +1572,7 @@ window.RationEngine = (() => {
             if (!curRecipe) return;
             const curCost = calcRecipeBaseCost(curRecipe, storeFactor, promos) * entry.portionFactor * entry.calScale;
             const curLux = (curRecipe.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
-            const pool = getCandidatePool(mealKey, profile);
+            const pool = getCandidatePool(getSlotPoolKey(mealKey), profile);
 
             const otherDayRecipes = [];
             Object.entries(day.meals).forEach(([mk, e2]) => {
@@ -3397,6 +3471,7 @@ window.RationEngine = (() => {
     getCandidatePool,
     generateWeekPlan,
     swapMeal,
+    addMealSlotToDay,
     replaceStopListMeals,
     makeLazyDay,
     detectSharedBasePrep,

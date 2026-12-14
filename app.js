@@ -1280,16 +1280,40 @@
     }
 
     if (step === 3) {
+      const targets = window.RationEngine.calcDailyTargets(p);
+      const activeRegime = getActiveMealRegimeId(p.myMeals);
+      const activeMealCount = Object.values(p.myMeals || {}).filter(Boolean).length;
       const mealItems = [
         { key: 'breakfast', label: 'Завтрак', famLabel: 'Общие завтраки', icon: uiIcon('meal_breakfast', 'ui-icon-md') },
+        { key: 'second_breakfast', label: '2-й завтрак', famLabel: 'Общий 2-й завтрак', icon: uiIcon('meal_snack', 'ui-icon-md') },
         { key: 'lunch', label: 'Обед', famLabel: 'Общие обеды', icon: uiIcon('meal_lunch', 'ui-icon-md') },
-        { key: 'dinner', label: 'Ужин', famLabel: 'Общие ужины', icon: uiIcon('meal_dinner', 'ui-icon-md') },
+        { key: 'lunch_2', label: 'Второй обед', famLabel: 'Общий 2-й обед', icon: uiIcon('meal_lunch', 'ui-icon-md') },
         { key: 'snack', label: 'Перекус', famLabel: 'Общие перекусы', icon: uiIcon('meal_snack', 'ui-icon-md') },
+        { key: 'afternoon_snack', label: 'Полдник', famLabel: 'Общий полдник', icon: uiIcon('meal_snack', 'ui-icon-md') },
+        { key: 'dinner', label: 'Ужин', famLabel: 'Общие ужины', icon: uiIcon('meal_dinner', 'ui-icon-md') },
       ];
       const hasFamily = p.adults > 1 || p.hasKids;
 
       return `
-        <div class="section-caption">ТВОИ ПРИЁМЫ ПИЩИ</div>
+        <div class="section-caption">СКОЛЬКО ПРИЁМОВ ПИЩИ В ДЕНЬ</div>
+        <div class="grid-2" style="gap:8px; margin-bottom:12px;">
+          ${MEAL_REGIME_PRESETS.map(pr => `
+            <div class="select-card ${activeRegime === pr.id ? 'selected' : ''}" data-meal-preset="${pr.id}" style="padding:11px 10px;">
+              <span class="check-dot">✓</span>
+              <div style="font-weight:800; font-size:13.5px;">${pr.title}</div>
+              <div style="font-size:11.5px; color:var(--ink-muted); margin-top:2px;">${pr.sub}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        ${targets.kcal >= 2400 && activeMealCount <= 3 ? `
+          <div class="callout warn" style="margin-bottom:12px;">
+            <span>💪</span>
+            <div>У тебя высокая норма (<strong>${targets.kcal} ккал/день</strong>) — советуем выбрать <strong>4 или 5 приёмов</strong>, чтобы порции не были огромными.</div>
+          </div>
+        ` : ''}
+
+        <div class="section-caption">ТОНКАЯ НАСТРОЙКА ПРИЁМОВ</div>
         <div class="check-list">
           ${mealItems.map(m => `
             <div class="check-row ${p.myMeals[m.key] ? 'checked' : ''}" data-my-meal="${m.key}">
@@ -1896,6 +1920,13 @@
     document.getElementById('kids-minus')?.addEventListener('click', () => { state.profile.kidsCount = Math.max(1, state.profile.kidsCount - 1); render(); });
     document.getElementById('kids-plus')?.addEventListener('click', () => { state.profile.kidsCount = Math.min(6, state.profile.kidsCount + 1); render(); });
 
+    document.querySelectorAll('[data-meal-preset]').forEach(el => {
+      el.addEventListener('click', () => {
+        applyMealRegimePreset(state.profile, el.dataset.mealPreset);
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-my-meal]').forEach(el => {
       el.addEventListener('click', () => {
         const key = el.dataset.myMeal;
@@ -2393,7 +2424,7 @@
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">
                 <img src="${photo}" alt="${r.name}" loading="lazy" decoding="async" />
                 <div class="meal-photo-badges">
-                  <span class="meal-type-glass">${window.RationEngine.getMealLabel(mealKey)}</span>
+                  <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
                 </div>
                 ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || r.trend2026 || r.isEdited) ? `
@@ -2445,6 +2476,12 @@
             </div>
           `;
         }).join('')}
+      </div>
+
+      <div style="margin-top:10px;">
+        <button type="button" id="btn-menu-add-meal" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; border-style:dashed;">
+          ➕ Добавить приём пищи в этот день
+        </button>
       </div>
 
       ${boosters.length > 0 ? `
@@ -3523,6 +3560,22 @@
           </button>
         </div>
 
+        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div style="font-weight:800; font-size:14.5px; margin-bottom:4px;">🍽️ Приёмы пищи в день</div>
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">Переключи режим — меню и порции перестроятся автоматически</div>
+          <div class="grid-2" style="gap:6px;">
+            ${(() => {
+              const activeRegime = getActiveMealRegimeId(p.myMeals);
+              return MEAL_REGIME_PRESETS.map(pr => `
+                <button type="button" class="pill-btn ${activeRegime === pr.id ? 'active' : ''}" data-dash-meal-preset="${pr.id}" style="justify-content:center; flex-direction:column; gap:1px; padding:8px 8px; text-align:center;">
+                  <span style="font-weight:800; font-size:12.5px;">${pr.title}</span>
+                  <span style="font-size:10.5px; opacity:0.85;">${pr.sub}</span>
+                </button>
+              `).join('');
+            })()}
+          </div>
+        </div>
+
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div>
             <div style="font-weight:800; font-size:14.5px;">🍲 Варить супы кастрюлей на 2 дня</div>
@@ -3642,6 +3695,21 @@
       openResetAllConfirmModal();
     });
 
+    document.querySelectorAll('[data-dash-meal-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const presetId = btn.dataset.dashMealPreset;
+        applyMealRegimePreset(state.profile, presetId);
+        state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+        state.ownedIngredients = {};
+        (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+        state.activeDay = 0;
+        state.activeTab = 'menu';
+        render();
+        const found = MEAL_REGIME_PRESETS.find(x => x.id === presetId);
+        showToast(`🍽️ Режим «${found?.title || presetId}» применён — меню обновлено!`);
+      });
+    });
+
     document.getElementById('btn-regen-week')?.addEventListener('click', () => {
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
@@ -3677,6 +3745,9 @@
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
+    document.getElementById('btn-menu-add-meal')?.addEventListener('click', () => {
+      openAddMealSlotModal(state.activeDay || 0);
+    });
     document.getElementById('btn-menu-create-recipe')?.addEventListener('click', () => {
       openExtraModal(state.activeDay || 0, { initialMode: 'recipe', recipeSubView: 'builder' });
     });
@@ -4933,6 +5004,106 @@
     setTimeout(() => document.getElementById('weight-log-inp')?.focus(), 80);
   }
 
+  const MEAL_REGIME_PRESETS = [
+    {
+      id: '3_base',
+      title: '3 приёма',
+      sub: 'Завтрак · Обед · Ужин',
+      meals: { breakfast: true, second_breakfast: false, lunch: true, lunch_2: false, snack: false, afternoon_snack: false, dinner: true },
+    },
+    {
+      id: '4_snack',
+      title: '4 · Перекус',
+      sub: 'Завтрак · Обед · Перекус · Ужин',
+      meals: { breakfast: true, second_breakfast: false, lunch: true, lunch_2: false, snack: true, afternoon_snack: false, dinner: true },
+    },
+    {
+      id: '4_double_lunch',
+      title: '4 · 2 обеда',
+      sub: 'Завтрак · Обед · 2-й обед · Ужин',
+      meals: { breakfast: true, second_breakfast: false, lunch: true, lunch_2: true, snack: false, afternoon_snack: false, dinner: true },
+    },
+    {
+      id: '5_full',
+      title: '5 приёмов',
+      sub: 'Завтрак · 2-й завтр. · Обед · Полдник · Ужин',
+      meals: { breakfast: true, second_breakfast: true, lunch: true, lunch_2: false, snack: false, afternoon_snack: true, dinner: true },
+    },
+  ];
+
+  function getActiveMealRegimeId(myMeals) {
+    const cur = myMeals || {};
+    for (const pr of MEAL_REGIME_PRESETS) {
+      const match = Object.keys(pr.meals).every(k => Boolean(cur[k]) === Boolean(pr.meals[k]));
+      if (match) return pr.id;
+    }
+    return '';
+  }
+
+  function applyMealRegimePreset(profile, presetId) {
+    const pr = MEAL_REGIME_PRESETS.find(x => x.id === presetId);
+    if (!pr) return;
+    profile.myMeals = { ...pr.meals };
+  }
+
+  function openAddMealSlotModal(dayIdx) {
+    const day = state.plan?.days?.[dayIdx];
+    if (!day) return;
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '🍽️';
+    document.getElementById('modal-title').textContent = 'Добавить приём пищи';
+    document.getElementById('modal-subtitle').textContent = `${day.dayName} — добавится поверх текущего меню и в корзину`;
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="settings-action-list">
+        <button type="button" class="settings-action-card" data-add-slot-type="snack">
+          <div>
+            <div class="settings-action-title">🍎 Перекус / Полдник</div>
+            <div class="settings-action-sub">Подберём лёгкое блюдо (творог, йогурт, тост, салат) без повторов</div>
+          </div>
+          <span style="font-size:18px; color:var(--ink-muted);">›</span>
+        </button>
+
+        <button type="button" class="settings-action-card" data-add-slot-type="lunch">
+          <div>
+            <div class="settings-action-title">🍲 Ещё одно основное блюдо</div>
+            <div class="settings-action-sub">Полноценная сытная тарелка (второй обед / доп. ужин) — удобно для масснабора</div>
+          </div>
+          <span style="font-size:18px; color:var(--ink-muted);">›</span>
+        </button>
+
+        <button type="button" class="settings-action-card" id="btn-add-slot-custom">
+          <div>
+            <div class="settings-action-title">🍳 Из «Моих рецептов»</div>
+            <div class="settings-action-sub">Выбрать своё сохранённое блюдо и поставить как доп. приём</div>
+          </div>
+          <span style="font-size:18px; color:var(--ink-muted);">›</span>
+        </button>
+      </div>
+    `;
+
+    document.querySelectorAll('[data-add-slot-type]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const slotType = btn.dataset.addSlotType;
+        const res = window.RationEngine.addMealSlotToDay(state.plan, dayIdx, slotType, state.profile, state.customRecipes);
+        closeRecipeModal();
+        render();
+        if (res.addedRecipe) {
+          showToast(`➕ Добавили «${res.addedRecipe.name}» в ${day.dayShort} — КБЖУ и корзина обновлены`);
+        } else {
+          showToast('Не удалось подобрать новое блюдо под текущие фильтры');
+        }
+      });
+    });
+
+    document.getElementById('btn-add-slot-custom')?.addEventListener('click', () => {
+      openMyRecipesBookModal({ defaultDay: dayIdx, defaultMeal: '__extra__' });
+    });
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+  }
+
   function putRecipeIntoPlanSlot(dayIdx, mealChoice, recipeId) {
     const day = state.plan?.days?.[dayIdx];
     if (!day) return false;
@@ -4968,17 +5139,17 @@
     return true;
   }
 
-  function openMyRecipesBookModal() {
+  function openMyRecipesBookModal(opts = {}) {
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '📖';
     document.getElementById('modal-title').textContent = 'Книга моих рецептов';
     document.getElementById('modal-subtitle').textContent = 'Твои домашние блюда — ставь в план + корзину или в дневник';
 
-    let targetDay = state.activeDay || 0;
+    let targetDay = typeof opts.defaultDay === 'number' ? opts.defaultDay : (state.activeDay || 0);
     const planDays = state.plan?.days || [];
     const availMeals = Object.keys(planDays[targetDay]?.meals || { breakfast: true, lunch: true, dinner: true });
-    let targetMeal = availMeals.includes('lunch') ? 'lunch' : availMeals[0];
+    let targetMeal = opts.defaultMeal || (availMeals.includes('lunch') ? 'lunch' : availMeals[0]);
 
     const renderBook = () => {
       const list = Array.isArray(state.customRecipes) ? state.customRecipes : [];
