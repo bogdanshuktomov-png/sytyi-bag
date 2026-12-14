@@ -6001,3 +6001,212 @@ html.theme-dark #btn-toggle-store-mode.btn-primary:hover {
   align-items: center;
   gap: 5px;
 }
+
+/* ===== УМНАЯ РАЗМОРОЗКА И НАПОМИНАНИЯ ===== */
+.defrost-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(14, 165, 233, 0.08);
+  border: 1px solid rgba(14, 165, 233, 0.24);
+}
+html.theme-dark .defrost-banner {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.25);
+}
+.defrost-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.defrost-banner-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0369A1;
+}
+html.theme-dark .defrost-banner-title {
+  color: #7DD3FC;
+}
+.defrost-banner-link {
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand);
+  cursor: pointer;
+}
+.defrost-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.defrost-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink);
+  border: 1px solid rgba(14, 165, 233, 0.22);
+}
+.defrost-chip.is-home {
+  border-color: rgba(22, 138, 86, 0.35);
+  background: rgba(22, 138, 86, 0.09);
+}
+html.theme-dark .defrost-chip {
+  background: rgba(17, 22, 19, 0.7);
+  border-color: rgba(56, 189, 248, 0.22);
+}
+html.theme-dark .defrost-chip.is-home {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.reminders-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.rem-switch {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.rem-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.rem-switch-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 999px;
+  transition: background 0.2s;
+}
+.rem-switch-slider::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  transition: transform 0.2s;
+}
+.rem-switch input:checked + .rem-switch-slider {
+  background: var(--brand);
+}
+.rem-switch input:checked + .rem-switch-slider::before {
+  transform: translateX(20px);
+}
+
+.rem-tg-status {
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-soft, rgba(0, 0, 0, 0.04));
+  color: var(--ink-muted);
+  margin-bottom: 10px;
+}
+.rem-tg-status.is-on {
+  background: rgba(22, 138, 86, 0.1);
+  color: var(--brand);
+  font-weight: 600;
+}
+html.theme-dark .rem-tg-status {
+  background: rgba(255, 255, 255, 0.05);
+}
+html.theme-dark .rem-tg-status.is-on {
+  background: rgba(34, 197, 94, 0.14);
+  color: #86EFAC;
+}
+
+.rem-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.rem-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rem-row-left input[type="checkbox"],
+.rem-subcheck input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+.rem-time-input {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 32px;
+}
+.rem-time-input:disabled {
+  opacity: 0.45;
+}
+.rem-subcheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.rem-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rem-preview-block strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+.rem-preview-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  background: rgba(0, 0, 0, 0.03);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+html.theme-dark .rem-preview-pre {
+  background: rgba(255, 255, 255, 0.05);
+}

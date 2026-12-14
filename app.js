@@ -185,6 +185,17 @@
     weekNumber: 1,
     usePromos: false,
     reminderHour: 8,
+    reminders: {
+      tgEnabled: false,
+      morningEnabled: true,
+      morningTime: '08:00',
+      defrostEnabled: true,
+      defrostTime: '20:30',
+      sundayPrepEnabled: true,
+      sundayPrepTime: '11:00',
+      includeFrozenVeg: false,
+      lastSyncedAt: 0,
+    },
     fridgeSearch: '',
     isSharedView: false,
     geoLoading: false,
@@ -473,6 +484,7 @@
       weekNumber: state.weekNumber,
       usePromos: state.usePromos,
       reminderHour: state.reminderHour,
+      reminders: state.reminders,
       profile: state.profile,
       plan: state.plan,
       customRecipes: state.customRecipes || [],
@@ -531,10 +543,17 @@
           try {
             const parsed = JSON.parse(full);
             if (!parsed || !parsed.profile) return;
+            const migratedHour = Number.isFinite(Number(parsed.reminderHour))
+              ? `${String(Math.max(0, Math.min(23, Number(parsed.reminderHour)))).padStart(2, '0')}:00`
+              : '08:00';
             state = {
               ...structuredClone(defaultState),
               ...state,
               ...parsed,
+              reminders: {
+                ...structuredClone(defaultState.reminders),
+                ...(parsed.reminders || (parsed.reminderHour ? { morningTime: migratedHour } : {})),
+              },
               profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
               _updatedAt: cloudTs || Date.now(),
             };
@@ -552,9 +571,16 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return structuredClone(defaultState);
       const parsed = JSON.parse(raw);
+      const migratedHour = Number.isFinite(Number(parsed.reminderHour))
+        ? `${String(Math.max(0, Math.min(23, Number(parsed.reminderHour)))).padStart(2, '0')}:00`
+        : '08:00';
       return {
         ...structuredClone(defaultState),
         ...parsed,
+        reminders: {
+          ...structuredClone(defaultState.reminders),
+          ...(parsed.reminders || (parsed.reminderHour ? { morningTime: migratedHour } : {})),
+        },
         profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
       };
     } catch (_) {
@@ -620,10 +646,177 @@
     return false;
   }
 
+  const REMINDERS_WORKER_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
+  let remindersSyncTimer = null;
+
+  function getRemindersConfig() {
+    if (!state.reminders || typeof state.reminders !== 'object') {
+      state.reminders = structuredClone(defaultState.reminders);
+    }
+    return {
+      tgEnabled: Boolean(state.reminders.tgEnabled),
+      morningEnabled: state.reminders.morningEnabled !== false,
+      morningTime: state.reminders.morningTime || '08:00',
+      defrostEnabled: state.reminders.defrostEnabled !== false,
+      defrostTime: state.reminders.defrostTime || '20:30',
+      sundayPrepEnabled: state.reminders.sundayPrepEnabled !== false,
+      sundayPrepTime: state.reminders.sundayPrepTime || '11:00',
+      includeFrozenVeg: Boolean(state.reminders.includeFrozenVeg),
+      lastSyncedAt: Number(state.reminders.lastSyncedAt) || 0,
+    };
+  }
+
+  function buildSundayPrepText() {
+    if (!state.plan) return '';
+    try {
+      const sum = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
+      if (!sum || !Array.isArray(sum.prepTips) || !sum.prepTips.length) return '';
+      return sum.prepTips.map(t => `• ${t}`).join('\n');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function buildRemindersDaysPayload() {
+    if (!state.plan || !Array.isArray(state.plan.days) || !state.plan.days.length) return [];
+    const cfg = getRemindersConfig();
+    const now = new Date();
+    const todayIdx = getTodayWeekIndex();
+    const out = [];
+    for (let offset = 0; offset < 7; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const dayPlanIdx = (todayIdx + offset) % state.plan.days.length;
+      const dayObj = state.plan.days[dayPlanIdx];
+      const info = window.RationEngine.buildDayReminderSummary(
+        dayObj,
+        state.profile,
+        state.ownedIngredients,
+        state.customRecipes,
+        state.recipeEdits,
+        cfg.includeFrozenVeg
+      );
+      out.push({
+        date: `${yyyy}-${mm}-${dd}`,
+        dayName: info.dayName,
+        kcal: info.kcal,
+        morningText: info.morningText,
+        defrostText: info.defrostText,
+      });
+    }
+    return out;
+  }
+
+  async function syncTelegramReminders({ silent = false } = {}) {
+    if (!isTelegramEnv || !tg?.initData || state.isSharedView || !state.plan) return { ok: false, error: 'not_tg' };
+    const cfg = getRemindersConfig();
+    try {
+      const resp = await fetch(`${REMINDERS_WORKER_URL}/v1/reminders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          initData: tg.initData,
+          tzOffset: new Date().getTimezoneOffset(),
+          tgEnabled: cfg.tgEnabled,
+          morningEnabled: cfg.morningEnabled,
+          morningTime: cfg.morningTime,
+          defrostEnabled: cfg.defrostEnabled,
+          defrostTime: cfg.defrostTime,
+          sundayPrepEnabled: cfg.sundayPrepEnabled,
+          sundayPrepTime: cfg.sundayPrepTime,
+          sundayPrepText: cfg.sundayPrepEnabled ? buildSundayPrepText() : '',
+          days: buildRemindersDaysPayload(),
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (data.ok) {
+        state.reminders.lastSyncedAt = Date.now();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        if (!silent) {
+          showToast(cfg.tgEnabled
+            ? '✅ Напоминания сохранены в @sytyibag_bot!'
+            : 'Напоминания в Telegram отключены.');
+        }
+        return data;
+      }
+      if (!silent) showToast('⚠️ Не удалось синхронизировать с ботом.');
+      return data;
+    } catch (_) {
+      if (!silent) showToast('⚠️ Ошибка сети при сохранении напоминаний.');
+      return { ok: false, error: 'network' };
+    }
+  }
+
+  function scheduleRemindersSync() {
+    if (!isTelegramEnv || !tg?.initData || state.isSharedView || !state.plan) return;
+    if (!state.reminders?.tgEnabled) return;
+    clearTimeout(remindersSyncTimer);
+    remindersSyncTimer = setTimeout(() => {
+      syncTelegramReminders({ silent: true });
+    }, 1500);
+  }
+
+  async function sendTestTelegramReminder() {
+    if (!isTelegramEnv || !tg?.initData || !state.plan) return;
+    const cfg = getRemindersConfig();
+    const todayIdx = getTodayWeekIndex();
+    const nextIdx = (todayIdx + 1) % state.plan.days.length;
+    const todayInfo = window.RationEngine.buildDayReminderSummary(
+      state.plan.days[todayIdx],
+      state.profile,
+      state.ownedIngredients,
+      state.customRecipes,
+      state.recipeEdits,
+      cfg.includeFrozenVeg
+    );
+    const nextInfo = window.RationEngine.buildDayReminderSummary(
+      state.plan.days[nextIdx],
+      state.profile,
+      state.ownedIngredients,
+      state.customRecipes,
+      state.recipeEdits,
+      cfg.includeFrozenVeg
+    );
+    try {
+      const resp = await fetch(`${REMINDERS_WORKER_URL}/v1/reminders/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          initData: tg.initData,
+          morningText: todayInfo.morningText,
+          defrostText: nextInfo.defrostText,
+          sundayPrepText: cfg.sundayPrepEnabled ? buildSundayPrepText() : '',
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (data.ok) {
+        haptic('success');
+        showToast('📩 Тестовое сообщение отправлено в @sytyibag_bot!');
+      } else if (data.error === 'need_bot_start') {
+        haptic('warning');
+        showToast('Сначала нажми «Старт» в @sytyibag_bot, чтобы бот мог писать первым.');
+        try {
+          tg.openTelegramLink?.('https://t.me/sytyibag_bot?start=reminders');
+        } catch (_) {}
+      } else {
+        showToast('⚠️ Не удалось отправить тест в Telegram.');
+      }
+    } catch (_) {
+      showToast('⚠️ Ошибка сети при отправке теста.');
+    }
+  }
+
   function saveState() {
     state._updatedAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
     scheduleCloudSync();
+    scheduleRemindersSync();
   }
 
   function ensureMembers() {
@@ -2006,6 +2199,35 @@
           ${macroPills(daySum.dKcal * relMult, daySum.dP * relMult, daySum.dF * relMult, daySum.dC * relMult)}
           <span>· ≈ ${window.RationEngine.formatRub(daySum.dCost)}</span>
         </div>
+        ${(() => {
+          const remCfg = getRemindersConfig();
+          const nextIdx = (dayIdx + 1) % plan.days.length;
+          const nextDay = plan.days[nextIdx];
+          const defrostList = window.RationEngine.analyzeDayDefrost(
+            nextDay,
+            state.profile,
+            state.ownedIngredients,
+            state.customRecipes,
+            state.recipeEdits,
+            remCfg.includeFrozenVeg
+          );
+          if (!defrostList.length) return '';
+          return `
+            <div class="defrost-banner">
+              <div class="defrost-banner-head">
+                <span class="defrost-banner-title">❄️ Достать на завтра (${nextDay.dayShort})</span>
+                <button type="button" class="defrost-banner-link" data-goto-reminders="1">Напомнить ⏰</button>
+              </div>
+              <div class="defrost-chips">
+                ${defrostList.map(item => `
+                  <span class="defrost-chip ${item.inFridge ? 'is-home' : ''}">
+                    <strong>${escapeHtml(item.name)}</strong> ${window.RationEngine.formatQty(item.qty, item.unit)}${item.inFridge ? ' · дома' : (item.isBought ? ' · куплено' : '')}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        })()}
 
         <div class="meals-grid">
         ${Object.entries(day.meals).map(([mealKey, entry]) => {
@@ -2825,36 +3047,135 @@
       </div>
 
       <div class="meals-grid" style="margin-top:12px;">
-        <div class="panel" style="margin-bottom:0;">
-          <h3 style="margin:0 0 10px; font-size:17px; font-weight:700;">⏰ Утренние напоминания и разморозка</h3>
-          <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
-            Добавь план на 7 дней в Календарь телефона — утром придёт меню дня, а вечером в 20:30 напоминание достать мясо или рыбу из морозилки.
-          </p>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
-            <span style="font-size:13.5px; font-weight:700;">Время утром:</span>
-            ${[7, 8, 9].map(h => `
-              <button class="pill-btn ${state.reminderHour === h ? 'active' : ''}" data-rem-hour="${h}" style="padding:6px 12px; font-size:13px;">0${h}:00</button>
-            `).join('')}
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="btn-download-ics" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📆 В Календарь (.ics)</button>
-            <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест уведомления</button>
-          </div>
-          <details class="ics-help">
-            <summary>ℹ️ Что такое файл .ics и как его открыть?</summary>
-            <div class="ics-help-body">
-              <p><strong>.ics (iCalendar)</strong> — стандартный файл событий для любого календаря. Внутри уже собраны утренние напоминания с меню дня и вечерние напоминания (в 20:30) о разморозке мяса и рыбы.</p>
-              <ul>
-                <li><strong>iPhone / Mac:</strong> нажми на скачанный файл → выбери «Добавить все» в Календарь.</li>
-                <li><strong>Android:</strong> открой файл в «Загрузках» → выбери Google Календарь (или загрузи через «Импорт» на <code>calendar.google.com</code>).</li>
-                <li><strong>Компьютер / Яндекс / Outlook:</strong> открой файл двойным кликом или через пункт «Импорт календаря».</li>
-              </ul>
+        ${(() => {
+          const remCfg = getRemindersConfig();
+          const hasTgBot = Boolean(isTelegramEnv && tg?.initData);
+          const nextIdx = (getTodayWeekIndex() + 1) % plan.days.length;
+          const previewInfo = window.RationEngine.buildDayReminderSummary(
+            plan.days[nextIdx],
+            state.profile,
+            state.ownedIngredients,
+            state.customRecipes,
+            state.recipeEdits,
+            remCfg.includeFrozenVeg
+          );
+          return `
+            <div class="panel reminders-panel" id="reminders-card" style="margin-bottom:0;">
+              <div class="reminders-head">
+                <div>
+                  <h3 style="margin:0; font-size:17px; font-weight:700;">⏰ Напоминания и разморозка</h3>
+                  <p style="margin:3px 0 0; font-size:12.5px; color:var(--ink-muted);">
+                    Утреннее меню с КБЖУ и вечерняя подсказка, что достать из морозилки.
+                  </p>
+                </div>
+                ${hasTgBot ? `
+                  <label class="rem-switch" title="Присылать в @sytyibag_bot">
+                    <input type="checkbox" id="rem-tg-toggle" ${remCfg.tgEnabled ? 'checked' : ''} />
+                    <span class="rem-switch-slider"></span>
+                  </label>
+                ` : ''}
+              </div>
+
+              ${hasTgBot ? `
+                <div class="rem-tg-status ${remCfg.tgEnabled ? 'is-on' : ''}">
+                  <span>${remCfg.tgEnabled ? '✅ Бот @sytyibag_bot присылает уведомления в личку' : '📲 Включи тумблер справа — бот @sytyibag_bot будет писать в личку'}</span>
+                </div>
+              ` : `
+                <div class="rem-tg-status">
+                  <span>💡 В Telegram Mini App (@sytyibag_bot) уведомления приходят прямо в чат. Здесь можно выгрузить в Календарь.</span>
+                </div>
+              `}
+
+              <div class="rem-rows">
+                <div class="rem-row">
+                  <label class="rem-row-left">
+                    <input type="checkbox" id="rem-morning-toggle" ${remCfg.morningEnabled ? 'checked' : ''} />
+                    <span>☀️ Утреннее меню</span>
+                  </label>
+                  <input type="time" id="rem-morning-time" class="rem-time-input tabular" value="${escapeHtml(remCfg.morningTime)}" ${remCfg.morningEnabled ? '' : 'disabled'} />
+                </div>
+
+                <div class="rem-row">
+                  <label class="rem-row-left">
+                    <input type="checkbox" id="rem-defrost-toggle" ${remCfg.defrostEnabled ? 'checked' : ''} />
+                    <span>❄️ Разморозка накануне</span>
+                  </label>
+                  <input type="time" id="rem-defrost-time" class="rem-time-input tabular" value="${escapeHtml(remCfg.defrostTime)}" ${remCfg.defrostEnabled ? '' : 'disabled'} />
+                </div>
+
+                <div class="rem-row">
+                  <label class="rem-row-left">
+                    <input type="checkbox" id="rem-sunday-toggle" ${remCfg.sundayPrepEnabled ? 'checked' : ''} />
+                    <span>📦 Заготовки в воскресенье</span>
+                  </label>
+                  <input type="time" id="rem-sunday-time" class="rem-time-input tabular" value="${escapeHtml(remCfg.sundayPrepTime)}" ${remCfg.sundayPrepEnabled ? '' : 'disabled'} />
+                </div>
+              </div>
+
+              <label class="rem-subcheck">
+                <input type="checkbox" id="rem-frozen-veg" ${remCfg.includeFrozenVeg ? 'checked' : ''} />
+                <span>Учитывать замороженные ягоды и овощи (брокколи, стручковая фасоль)</span>
+              </label>
+
+              <details class="ics-help" style="margin-top:10px;">
+                <summary>👀 Предпросмотр на завтра (${escapeHtml(previewInfo.dayName)})</summary>
+                <div class="ics-help-body rem-preview-body">
+                  ${remCfg.morningEnabled && previewInfo.morningText ? `
+                    <div class="rem-preview-block">
+                      <strong>☀️ В ${escapeHtml(remCfg.morningTime)} — Меню (${previewInfo.kcal} ккал):</strong>
+                      <pre class="rem-preview-pre">${escapeHtml(previewInfo.morningText)}</pre>
+                    </div>
+                  ` : ''}
+                  ${remCfg.defrostEnabled ? `
+                    <div class="rem-preview-block">
+                      <strong>❄️ Накануне в ${escapeHtml(remCfg.defrostTime)} — Разморозка:</strong>
+                      <pre class="rem-preview-pre">${escapeHtml(previewInfo.defrostText || 'На завтра ничего размораживать не нужно.')}</pre>
+                    </div>
+                  ` : ''}
+                  ${remCfg.sundayPrepEnabled && summary.prepTips?.length ? `
+                    <div class="rem-preview-block">
+                      <strong>📦 В воскресенье в ${escapeHtml(remCfg.sundayPrepTime)} — План заготовок:</strong>
+                      <pre class="rem-preview-pre">${escapeHtml(summary.prepTips.map(t => '• ' + t).join('\n'))}</pre>
+                    </div>
+                  ` : ''}
+                </div>
+              </details>
+
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+                ${hasTgBot ? `
+                  <button id="btn-sync-tg-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📲 ${remCfg.tgEnabled ? 'Обновить в боте' : 'Подключить в Telegram'}</button>
+                  <button id="btn-test-tg-rem" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест в Telegram</button>
+                ` : `
+                  <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест уведомления</button>
+                `}
+                <button id="btn-download-ics" class="btn-secondary" style="gap:6px;">📆 В Календарь (.ics)</button>
+              </div>
+
+              <details class="ics-help" style="margin-top:8px;">
+                <summary>ℹ️ Как добавить .ics в Календарь телефона</summary>
+                <div class="ics-help-body">
+                  <p>Файл <strong>.ics</strong> содержит события на 7 дней с push-напоминаниями (VALARM) — работает без интернета.</p>
+                  <ul>
+                    <li><strong>iPhone / Mac:</strong> нажми на файл → «Добавить все» в Календарь.</li>
+                    <li><strong>Android:</strong> открой файл в «Загрузках» → Google Календарь.</li>
+                  </ul>
+                </div>
+              </details>
             </div>
-          </details>
-        </div>
+          `;
+        })()}
 
         <div class="panel" style="margin-bottom:0;">
-          <h3 style="margin:0 0 10px; font-size:17px; font-weight:700;">План заготовок на воскресенье</h3>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:17px; font-weight:700;">План заготовок на воскресенье</h3>
+            ${(() => {
+              const rc = getRemindersConfig();
+              if (isTelegramEnv && tg?.initData && rc.tgEnabled && rc.sundayPrepEnabled) {
+                return `<span style="font-size:11.5px; font-weight:700; color:var(--brand); background:rgba(22,138,86,0.1); padding:3px 8px; border-radius:999px;">📲 Вс в ${escapeHtml(rc.sundayPrepTime)}</span>`;
+              }
+              return '';
+            })()}
+          </div>
           <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:14px;">
             ${summary.prepTips.map(t => `<li>${t}</li>`).join('')}
           </ul>
@@ -3823,11 +4144,90 @@
     document.getElementById('btn-edit-fav-stores')?.addEventListener('click', () => {
       openFavStoresModal();
     });
-    document.querySelectorAll('[data-rem-hour]').forEach(btn => {
-      btn.addEventListener('click', () => { state.reminderHour = Number(btn.dataset.remHour); render(); });
+    document.querySelectorAll('[data-goto-reminders]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = 'analytics';
+        render();
+        setTimeout(() => {
+          document.getElementById('reminders-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      });
     });
+
+    document.getElementById('rem-tg-toggle')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.tgEnabled = Boolean(e.target.checked);
+      saveState();
+      render();
+      syncTelegramReminders({ silent: false });
+    });
+    document.getElementById('rem-morning-toggle')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.morningEnabled = Boolean(e.target.checked);
+      saveState();
+      render();
+    });
+    document.getElementById('rem-defrost-toggle')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.defrostEnabled = Boolean(e.target.checked);
+      saveState();
+      render();
+    });
+    document.getElementById('rem-morning-time')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.morningTime = e.target.value || '08:00';
+      saveState();
+      render();
+    });
+    document.getElementById('rem-defrost-time')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.defrostTime = e.target.value || '20:30';
+      saveState();
+      render();
+    });
+    document.getElementById('rem-sunday-toggle')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.sundayPrepEnabled = Boolean(e.target.checked);
+      saveState();
+      render();
+    });
+    document.getElementById('rem-sunday-time')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.sundayPrepTime = e.target.value || '11:00';
+      saveState();
+      render();
+    });
+    document.getElementById('rem-frozen-veg')?.addEventListener('change', (e) => {
+      getRemindersConfig();
+      state.reminders.includeFrozenVeg = Boolean(e.target.checked);
+      saveState();
+      render();
+    });
+    document.getElementById('btn-sync-tg-rem')?.addEventListener('click', () => {
+      getRemindersConfig();
+      if (!state.reminders.tgEnabled) {
+        state.reminders.tgEnabled = true;
+        saveState();
+        render();
+      }
+      syncTelegramReminders({ silent: false });
+    });
+    document.getElementById('btn-test-tg-rem')?.addEventListener('click', () => {
+      sendTestTelegramReminder();
+    });
+
     document.getElementById('btn-download-ics')?.addEventListener('click', () => {
-      const ics = window.RationEngine.buildIcsCalendar(state.plan, state.profile, state.reminderHour, state.customRecipes);
+      const remCfg = getRemindersConfig();
+      const ics = window.RationEngine.buildIcsCalendar(state.plan, state.profile, {
+        morningEnabled: remCfg.morningEnabled,
+        morningTime: remCfg.morningTime,
+        defrostEnabled: remCfg.defrostEnabled,
+        defrostTime: remCfg.defrostTime,
+        includeFrozenVeg: remCfg.includeFrozenVeg,
+        ownedIngredients: state.ownedIngredients,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
       downloadFile('sytyi-bag-reminders.ics', ics, 'text/calendar;charset=utf-8');
       showToast('Календарь напоминаний (.ics) скачан.');
     });

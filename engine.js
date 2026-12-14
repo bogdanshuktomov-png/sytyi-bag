@@ -2194,8 +2194,155 @@ window.RationEngine = (() => {
     }
   }
 
-  // ===== 4. КАЛЕНДАРЬ НАПОМИНАНИЙ (.ics) + УТРЕННИЙ ПЛАН =====
-  function buildIcsCalendar(plan, profile, morningHour = 8, customRecipes = []) {
+  // ===== 4. КАЛЕНДАРЬ НАПОМИНАНИЙ (.ics) + УМНАЯ РАЗМОРОЗКА =====
+  const DEFROST_MEAT_FISH_IDS = new Set([
+    'chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince',
+    'pork_loin', 'beef', 'pork_neck', 'pork_mince', 'chicken_drumstick', 'chicken_liver',
+    'salmon', 'pollock', 'shrimp', 'mackerel', 'cod',
+  ]);
+  const DEFROST_FROZEN_PLANT_IDS = new Set(['berries', 'green_beans', 'broccoli', 'cauliflower']);
+
+  function parseReminderTime(val, fallback = '08:00') {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      const h = Math.max(0, Math.min(23, Math.floor(val)));
+      return { hour: h, minute: 0, str: `${String(h).padStart(2, '0')}:00` };
+    }
+    const m = String(val || fallback).trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return parseReminderTime(fallback, '08:00');
+    const hour = Math.max(0, Math.min(23, Number(m[1])));
+    const minute = Math.max(0, Math.min(59, Number(m[2])));
+    return { hour, minute, str: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` };
+  }
+
+  function analyzeDayDefrost(day, profile = {}, ownedIngredients = {}, customRecipes = [], recipeEdits = null, includeFrozenVeg = false) {
+    if (!day || !day.meals) return [];
+    const fridgeSet = new Set(expandFridgeIds(profile.fridgeIds || []));
+    const carryObj = profile.carryoverStock || {};
+    const ownedObj = ownedIngredients || {};
+    const dislikes = profile.dislikes || [];
+
+    const byId = {};
+    Object.entries(day.meals).forEach(([mKey, entry]) => {
+      if (!entry || entry.skipped) return;
+      // Если блюдо уже сварено заранее (повтор из кастрюли или заготовки), размораживать ничего не нужно
+      if (entry.isSoupPotRepeat || entry.isBatchRepeat) return;
+      const rawR = findRecipe(entry.recipeId, customRecipes);
+      if (!rawR) return;
+      const r = resolveRecipe(rawR, recipeEdits, dislikes);
+      const effMult = Math.max(1, (entry.portionFactor || 1) + (Number(entry.extraGuests) || 0)) * (entry.calScale || 1);
+
+      r.ingredients.forEach(ing => {
+        const isMeatFish = DEFROST_MEAT_FISH_IDS.has(ing.id);
+        const isPlant = DEFROST_FROZEN_PLANT_IDS.has(ing.id);
+        if (!isMeatFish && !(includeFrozenVeg && isPlant)) return;
+        const db = window.INGREDIENTS_DB[ing.id];
+        if (!db) return;
+
+        if (!byId[ing.id]) {
+          byId[ing.id] = {
+            id: ing.id,
+            name: db.name,
+            qty: 0,
+            unit: db.unit || 'г',
+            isPlant,
+            inFridge: fridgeSet.has(ing.id) || Number(carryObj[ing.id]) > 0,
+            isBought: Boolean(ownedObj[ing.id]),
+            dishes: [],
+          };
+        }
+        byId[ing.id].qty += (Number(ing.qty) || 0) * effMult;
+        if (!byId[ing.id].dishes.includes(r.name)) {
+          byId[ing.id].dishes.push(r.name);
+        }
+      });
+    });
+
+    return Object.values(byId)
+      .map(item => ({ ...item, qty: Math.round(item.qty) }))
+      .sort((a, b) => Number(a.isPlant) - Number(b.isPlant) || b.qty - a.qty);
+  }
+
+  function buildDayReminderSummary(day, profile = {}, ownedIngredients = {}, customRecipes = [], recipeEdits = null, includeFrozenVeg = false) {
+    if (!day || !day.meals) {
+      return { dayName: '', kcal: 0, p: 0, f: 0, c: 0, meals: [], morningText: '', defrostItems: [], defrostText: '' };
+    }
+    const dislikes = profile.dislikes || [];
+    let kcal = 0, p = 0, f = 0, c = 0;
+    const meals = [];
+
+    Object.entries(day.meals).forEach(([mKey, entry]) => {
+      if (!entry || entry.skipped) return;
+      const rawR = findRecipe(entry.recipeId, customRecipes);
+      if (!rawR) return;
+      const r = resolveRecipe(rawR, recipeEdits, dislikes);
+      const scale = entry.calScale || 1;
+      const mKcal = Math.round(r.kcal * scale);
+      const mP = Math.round(r.p * scale);
+      const mF = Math.round(r.f * scale);
+      const mC = Math.round(r.c * scale);
+      kcal += mKcal;
+      p += mP;
+      f += mF;
+      c += mC;
+      const timeLabel = entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time} мин`;
+      meals.push({
+        mealKey: mKey,
+        label: MEAL_LABELS[mKey] || mKey,
+        name: r.name,
+        timeLabel,
+        kcal: mKcal,
+      });
+    });
+
+    const mealLines = meals.map(m => `• ${m.label}: ${m.name} (${m.timeLabel}, ${m.kcal} ккал)`);
+    const macroLine = `Итого за день: ${kcal} ккал · Б ${p}г / Ж ${f}г / У ${c}г`;
+    const morningText = mealLines.length > 0 ? `${mealLines.join('\n')}\n\n${macroLine}` : '';
+
+    const defrostItems = analyzeDayDefrost(day, profile, ownedIngredients, customRecipes, recipeEdits, includeFrozenVeg);
+    const defrostLines = defrostItems.map(item => {
+      const qtyStr = formatQty(item.qty, item.unit);
+      const statusTag = item.inFridge ? ' — уже дома' : (item.isBought ? ' — куплено' : '');
+      return `• ${item.name} (${qtyStr})${statusTag}`;
+    });
+    const defrostText = defrostLines.length > 0
+      ? `Переложи из морозилки в холодильник на завтра:\n${defrostLines.join('\n')}`
+      : '';
+
+    return {
+      dayName: day.dayName,
+      kcal,
+      p,
+      f,
+      c,
+      meals,
+      morningText,
+      defrostItems,
+      defrostText,
+    };
+  }
+
+  function escapeIcsText(str) {
+    return String(str || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+  }
+
+  function buildIcsCalendar(plan, profile, optionsOrHour = 8, customRecipesArg = []) {
+    const opts = (typeof optionsOrHour === 'object' && optionsOrHour !== null)
+      ? optionsOrHour
+      : { morningTime: optionsOrHour, customRecipes: customRecipesArg };
+
+    const morningEnabled = opts.morningEnabled !== false;
+    const defrostEnabled = opts.defrostEnabled !== false;
+    const mTime = parseReminderTime(opts.morningTime, '08:00');
+    const dTime = parseReminderTime(opts.defrostTime, '20:30');
+    const includeFrozenVeg = Boolean(opts.includeFrozenVeg);
+    const ownedIngredients = opts.ownedIngredients || {};
+    const customRecipes = opts.customRecipes || customRecipesArg || [];
+    const recipeEdits = opts.recipeEdits || null;
+
     const pad = n => String(n).padStart(2, '0');
     const formatDate = (d, h, m) =>
       `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(h)}${pad(m)}00`;
@@ -2205,51 +2352,52 @@ window.RationEngine = (() => {
       'VERSION:2.0',
       'PRODID:-//Sytyi Bag//Meal Planner RU//RU',
       'CALSCALE:GREGORIAN',
+      'X-WR-CALNAME:Сытый Бэг — Меню и разморозка',
     ];
 
     const start = new Date();
     start.setDate(start.getDate() + 1); // начинаем с завтрашнего дня
-
-    const meatFishIds = new Set(['chicken_breast', 'chicken_thigh', 'turkey_fillet', 'beef_mince', 'chicken_mince', 'pork_loin', 'salmon', 'pollock', 'shrimp', 'mackerel']);
+    const stamp = Date.now();
 
     plan.days.forEach((day, idx) => {
       const evDate = new Date(start);
       evDate.setDate(start.getDate() + idx);
+      const dayInfo = buildDayReminderSummary(day, profile, ownedIngredients, customRecipes, recipeEdits, includeFrozenVeg);
 
-      const mealTexts = [];
-      let needsDefrost = [];
+      if (morningEnabled && dayInfo.meals.length > 0) {
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:sytyi-morning-${idx}-${stamp}@sytyiplan`);
+        lines.push(`DTSTART:${formatDate(evDate, mTime.hour, mTime.minute)}`);
+        lines.push(`DTEND:${formatDate(evDate, mTime.hour, Math.min(59, mTime.minute + 15))}`);
+        lines.push(`SUMMARY:${escapeIcsText(`🍽 Меню на ${day.dayName} (${dayInfo.kcal} ккал)`)}`);
+        lines.push(`DESCRIPTION:${escapeIcsText(dayInfo.morningText)}`);
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push(`DESCRIPTION:${escapeIcsText(`Меню на ${day.dayName}`)}`);
+        lines.push('TRIGGER:-PT0M');
+        lines.push('END:VALARM');
+        lines.push('END:VEVENT');
+      }
 
-      Object.entries(day.meals).forEach(([mKey, entry]) => {
-        const r = findRecipe(entry.recipeId, customRecipes);
-        if (!r) return;
-        mealTexts.push(`${MEAL_LABELS[mKey]}: ${r.name}`);
-        r.ingredients.forEach(ing => {
-          if (meatFishIds.has(ing.id)) {
-            const nm = window.INGREDIENTS_DB[ing.id]?.name;
-            if (nm && !needsDefrost.includes(nm)) needsDefrost.push(nm);
-          }
-        });
-      });
-
-      // Утреннее напоминание с меню дня
-      lines.push('BEGIN:VEVENT');
-      lines.push(`UID:sytyi-morning-${idx}-${Date.now()}@sytyiplan`);
-      lines.push(`DTSTART:${formatDate(evDate, morningHour, 0)}`);
-      lines.push(`DTEND:${formatDate(evDate, morningHour, 15)}`);
-      lines.push(`SUMMARY:Меню на ${day.dayName}`);
-      lines.push(`DESCRIPTION:${mealTexts.join('\\n')}`);
-      lines.push('END:VEVENT');
-
-      // Вечернее напоминание накануне о разморозке (если на следующий день мясо/рыба)
-      if (needsDefrost.length > 0) {
+      if (defrostEnabled && dayInfo.defrostItems.length > 0) {
         const prevDate = new Date(evDate);
         prevDate.setDate(evDate.getDate() - 1);
+        const first = dayInfo.defrostItems[0];
+        const moreCount = dayInfo.defrostItems.length - 1;
+        const summaryTitle = moreCount > 0
+          ? `❄️ Достать на завтра: ${first.name} (${formatQty(first.qty, first.unit)}) и ещё ${moreCount}`
+          : `❄️ Достать на завтра: ${first.name} (${formatQty(first.qty, first.unit)})`;
         lines.push('BEGIN:VEVENT');
-        lines.push(`UID:sytyi-defrost-${idx}-${Date.now()}@sytyiplan`);
-        lines.push(`DTSTART:${formatDate(prevDate, 20, 30)}`);
-        lines.push(`DTEND:${formatDate(prevDate, 20, 45)}`);
-        lines.push(`SUMMARY:Достать из морозилки на завтра: ${needsDefrost[0]}`);
-        lines.push(`DESCRIPTION:Завтра готовим по плану. Не забудьте переложить из морозилки в холодильник: ${needsDefrost.join(', ')}.`);
+        lines.push(`UID:sytyi-defrost-${idx}-${stamp}@sytyiplan`);
+        lines.push(`DTSTART:${formatDate(prevDate, dTime.hour, dTime.minute)}`);
+        lines.push(`DTEND:${formatDate(prevDate, dTime.hour, Math.min(59, dTime.minute + 15))}`);
+        lines.push(`SUMMARY:${escapeIcsText(summaryTitle)}`);
+        lines.push(`DESCRIPTION:${escapeIcsText(dayInfo.defrostText)}`);
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push(`DESCRIPTION:${escapeIcsText(summaryTitle)}`);
+        lines.push('TRIGGER:-PT0M');
+        lines.push('END:VALARM');
         lines.push('END:VEVENT');
       }
     });
@@ -3165,6 +3313,9 @@ window.RationEngine = (() => {
     encodeShareState,
     encodeStartAppParam,
     decodeShareState,
+    parseReminderTime,
+    analyzeDayDefrost,
+    buildDayReminderSummary,
     buildIcsCalendar,
     formatQty,
     formatRub,
