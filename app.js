@@ -2879,7 +2879,11 @@
               usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · закрыто остатком с прошлой недели` +
                 (item.leftoverQty > 0 ? ` (ещё останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)})` : '');
             } else if (item.usedFromCarry > 0) {
-              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)}`;
+              usageLine = item.shortfallQty > 0
+                ? `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · без лишней пачки (−${window.RationEngine.formatQty(item.shortfallQty, item.unit)})`
+                : `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)}`;
+            } else if (item.shortfallQty > 0) {
+              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · берём ${window.RationEngine.formatQty(item.boughtQty, item.unit)} (−${window.RationEngine.formatQty(item.shortfallQty, item.unit)}, без лишней пачки)`;
             } else if (item.leftoverQty > 0) {
               usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)} в запас`;
             } else {

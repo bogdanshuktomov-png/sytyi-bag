@@ -1700,15 +1700,30 @@ window.RationEngine = (() => {
       let boughtQty = 0;
       let packsCount = null;
       let packLabel = null;
+      let shortfallQty = 0;
       let leftoverQty = Math.max(0, availCarry - usedFromCarry);
       const coveredByCarryover = netNeededQty === 0 && usedFromCarry > 0;
 
       if (netNeededQty > 0) {
         if (db && db.packQty && !db.soldByWeight) {
-          packsCount = Math.max(1, Math.ceil(netNeededQty / db.packQty));
+          const floorPacks = Math.floor(netNeededQty / db.packQty);
+          const remainder = netNeededQty - floorPacks * db.packQty;
+          const skipExtraPack = item.unit !== 'шт' &&
+            floorPacks >= 1 &&
+            remainder > 0 &&
+            remainder <= db.packQty * 0.12 &&
+            remainder <= netNeededQty * 0.10 &&
+            remainder <= 50;
+          packsCount = skipExtraPack
+            ? floorPacks
+            : Math.max(1, Math.ceil(netNeededQty / db.packQty));
           boughtQty = packsCount * db.packQty;
           packLabel = db.packLabel;
-          leftoverQty += Math.max(0, boughtQty - netNeededQty);
+          if (boughtQty >= netNeededQty) {
+            leftoverQty += boughtQty - netNeededQty;
+          } else {
+            shortfallQty = netNeededQty - boughtQty;
+          }
         } else if (db && db.soldByWeight) {
           boughtQty = Math.max(100, Math.ceil(netNeededQty / 50) * 50);
           leftoverQty += Math.max(0, boughtQty - netNeededQty);
@@ -1786,6 +1801,7 @@ window.RationEngine = (() => {
         boughtQty,
         packsCount,
         packLabel,
+        shortfallQty,
         leftoverQty,
         leftoverEstValue,
         isFresh,
