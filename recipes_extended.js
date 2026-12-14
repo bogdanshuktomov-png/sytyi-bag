@@ -290,6 +290,8 @@
     const [name, time, tasteGroup, apps, ings, steps] = def;
     const macros = calcMacros(ings);
     const meta = detectMeta(ings);
+    const isCreamSoupWithBlender = apps.includes('blender') && apps.includes('stove') && !apps.includes('none');
+    const cleanApps = isCreamSoupWithBlender ? apps.filter(a => a !== 'blender') : apps;
     return {
       id: `ext_${meal[0]}_${idx + 1}`,
       name,
@@ -298,7 +300,8 @@
       diets: meta.diets,
       allergens: meta.allergens,
       dislikes: meta.dislikes,
-      appliances: apps,
+      appliances: cleanApps,
+      ...(isCreamSoupWithBlender ? { requiredAppliances: ['blender'] } : {}),
       time,
       kidFriendly: !meta.dislikes.includes('mushrooms') && !meta.dislikes.includes('olives'),
       batchFriendly: meal === 'lunch' || meal === 'dinner',

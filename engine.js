@@ -506,10 +506,27 @@ window.RationEngine = (() => {
     return false;
   }
 
+  function getSelectedAppliancesSet(profile) {
+    const selectedAppliances = new Set(profile?.appliances || ['stove']);
+    selectedAppliances.add('none');
+    return selectedAppliances;
+  }
+
+  function hasRequiredAppliances(r, selectedAppliances) {
+    const apps = r?.appliances;
+    if (Array.isArray(apps) && apps.length > 0) {
+      if (!apps.some(app => selectedAppliances.has(app))) return false;
+    }
+    const req = r?.requiredAppliances;
+    if (Array.isArray(req) && req.length > 0) {
+      if (!req.every(app => selectedAppliances.has(app))) return false;
+    }
+    return true;
+  }
+
   function filterRecipes(mealKey, profile, { ignoreTime = false, ignoreSwipeDislikes = false, allowSoftSwap = false } = {}) {
     const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
-    const selectedAppliances = new Set(profile.appliances || ['stove']);
-    selectedAppliances.add('none');
+    const selectedAppliances = getSelectedAppliancesSet(profile);
 
     return window.RECIPES_DB.filter(r => {
       if (r.meal !== mealKey) return false;
@@ -535,8 +552,7 @@ window.RationEngine = (() => {
         }
       }
 
-      const hasAppliance = r.appliances.some(app => selectedAppliances.has(app));
-      if (!hasAppliance) return false;
+      if (!hasRequiredAppliances(r, selectedAppliances)) return false;
 
       if (!ignoreTime && profile.maxCookTime && profile.maxCookTime < 99) {
         if (r.time > profile.maxCookTime) return false;
@@ -552,10 +568,12 @@ window.RationEngine = (() => {
 
   function countMatchingRecipes(profile) {
     const customStops = (profile.customStops || []).map(s => s.trim().toLowerCase()).filter(Boolean);
+    const selectedAppliances = getSelectedAppliancesSet(profile);
     let matched = 0;
     for (const r of window.RECIPES_DB) {
       if (!r.diets.includes(profile.diet)) continue;
       if (hasAllergenConflict(r, profile.allergies)) continue;
+      if (!hasRequiredAppliances(r, selectedAppliances)) continue;
       if ((profile.dislikes || []).some(d => isBlockedByDislike(r, d, true))) continue;
       if (customStops.length > 0) {
         const hay = [
@@ -576,17 +594,26 @@ window.RationEngine = (() => {
     if (pool.length < 9) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true });
     if (pool.length < 4) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true, ignoreTime: true });
     if (pool.length < 2) pool = filterRecipes(mealKey, profile, { allowSoftSwap: true, ignoreTime: true, ignoreSwipeDislikes: true });
+
+    const selectedAppliances = getSelectedAppliancesSet(profile);
+    if (pool.length === 0) {
+      // Даже при ослаблении диеты НИКОГДА не пропускаем аллергии и соблюдаем технику дома
+      pool = window.RECIPES_DB.filter(r =>
+        r.meal === mealKey &&
+        !hasAllergenConflict(r, profile.allergies) &&
+        hasRequiredAppliances(r, selectedAppliances)
+      );
+    }
+    if (pool.length === 0) {
+      pool = window.RECIPES_DB.filter(r =>
+        !hasAllergenConflict(r, profile.allergies) &&
+        hasRequiredAppliances(r, selectedAppliances)
+      );
+    }
     if (pool.length === 0) {
       pool = window.RECIPES_DB.filter(r =>
         r.meal === mealKey &&
         r.diets.includes(profile.diet) &&
-        !hasAllergenConflict(r, profile.allergies)
-      );
-    }
-    if (pool.length === 0) {
-      // Даже при ослаблении диеты НИКОГДА не пропускаем аллергии
-      pool = window.RECIPES_DB.filter(r =>
-        r.meal === mealKey &&
         !hasAllergenConflict(r, profile.allergies)
       );
     }
@@ -1114,7 +1141,14 @@ window.RationEngine = (() => {
         .filter(r => r.id !== curEntry.recipeId && r.time <= 15);
     }
     if (pool.length === 0) {
-      pool = window.RECIPES_DB.filter(r => r.time <= 12 && r.meal !== 'snack' && r.id !== curEntry.recipeId);
+      const selectedAppliances = getSelectedAppliancesSet(profile);
+      pool = window.RECIPES_DB.filter(r =>
+        r.time <= 12 &&
+        r.meal !== 'snack' &&
+        r.id !== curEntry.recipeId &&
+        !hasAllergenConflict(r, profile.allergies) &&
+        hasRequiredAppliances(r, selectedAppliances)
+      );
     }
     if (pool.length === 0) return { plan, swappedMeal: null, recipe: null };
 

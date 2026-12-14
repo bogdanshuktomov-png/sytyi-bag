@@ -5722,3 +5722,11 @@ html.theme-dark .recipe-per100-banner {
   align-items: center;
   gap: 7px;
 }
+
+.pill-btn.active .ui-icon-sm,
+.pill-btn.active .ui-icon-md {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 7px;
+  padding: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
