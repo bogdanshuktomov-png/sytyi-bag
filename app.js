@@ -3337,7 +3337,9 @@
 
   function renderPeriodRoulette(prefix, currentDays) {
     const cur = Math.max(1, Math.min(60, Math.round(Number(currentDays) || 7)));
+    const daysUntilSunday = Math.max(1, Math.min(7, 7 - getTodayWeekIndex()));
     const presets = [
+      { days: daysUntilSunday, label: `До конца недели (${daysUntilSunday} дн.)` },
       { days: 7, label: 'Неделя (7 дн.)' },
       { days: 30, label: 'Месяц (30 дн.)' },
     ];
