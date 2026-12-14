@@ -396,6 +396,7 @@
       modal.classList.add('hidden');
       modal.classList.remove('kb-open');
       modal.style.removeProperty('--modal-vv-height');
+      modal.style.removeProperty('--modal-vv-top');
       syncTgBackButton();
       return true;
     }
@@ -430,20 +431,49 @@
     } catch (_) {}
   }
 
+  function scrollModalInputIntoView(target) {
+    const modal = document.getElementById('recipe-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    const el = target || document.activeElement;
+    if (!el || !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !modal.contains(el)) return;
+    const sheet = modal.querySelector('.modal-sheet');
+    if (!sheet) return;
+    const sheetRect = sheet.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const headerStd = document.getElementById('modal-header-std');
+    const headerH = (headerStd && !headerStd.classList.contains('hidden')) ? headerStd.getBoundingClientRect().height : 0;
+    const safeTop = sheetRect.top + headerH + 12;
+    const safeBottom = sheetRect.bottom - 18;
+    if (elRect.top < safeTop || elRect.bottom > safeBottom) {
+      const desiredTop = sheetRect.top + headerH + Math.max(16, (sheetRect.height - headerH) * 0.28);
+      const delta = elRect.top - desiredTop;
+      sheet.scrollTo({
+        top: Math.max(0, sheet.scrollTop + delta),
+        left: 0,
+        behavior: 'smooth',
+      });
+    }
+  }
+
   function syncModalKeyboardViewport() {
     const modal = document.getElementById('recipe-modal');
     if (!modal || modal.classList.contains('hidden')) return;
     const vv = window.visualViewport;
     if (!vv) return;
     const vvHeight = Math.round(vv.height);
+    const vvTop = Math.max(0, Math.round(vv.offsetTop || 0));
     if (vvHeight > 120) {
       modal.style.setProperty('--modal-vv-height', `${vvHeight}px`);
+      modal.style.setProperty('--modal-vv-top', `${vvTop}px`);
     }
     const baseH = Number(tg?.viewportStableHeight) || window.innerHeight || vvHeight;
     const kbOpen = (baseH - vvHeight) > 120;
     modal.classList.toggle('kb-open', kbOpen);
-    if (kbOpen && (window.scrollX !== 0 || window.scrollY !== 0)) {
-      window.scrollTo(0, 0);
+    if (kbOpen) {
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      requestAnimationFrame(() => scrollModalInputIntoView());
     }
   }
 
@@ -460,18 +490,12 @@
         if (window.scrollX !== 0 || window.scrollY !== 0) {
           window.scrollTo(0, 0);
         }
-        const modalBody = document.getElementById('modal-body');
-        if (modalBody && modalBody.contains(target)) {
-          const bodyRect = modalBody.getBoundingClientRect();
-          const elRect = target.getBoundingClientRect();
-          const delta = (elRect.top - bodyRect.top) - (bodyRect.height * 0.42);
-          modalBody.scrollTo({
-            top: Math.max(0, modalBody.scrollTop + delta),
-            left: 0,
-            behavior: 'smooth',
-          });
-        }
-      }, 140);
+        scrollModalInputIntoView(target);
+      }, 120);
+      setTimeout(() => {
+        syncModalKeyboardViewport();
+        scrollModalInputIntoView(target);
+      }, 340);
     });
   }
 
@@ -2725,13 +2749,16 @@
           <div class="extras-list tabular">
             ${dayExtras.map(ex => `
               <div class="extra-row">
-                <div>
+                <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
                   <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
                   <strong>${escapeHtml(ex.name)}</strong>
                   <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
                   <div class="extra-macros" style="margin-top:4px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
                 </div>
-                <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить">✕</button>
+                <div class="extra-row-actions">
+                  <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">✎</button>
+                  <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">✕</button>
+                </div>
               </div>
             `).join('')}
           </div>
@@ -4187,6 +4214,21 @@
       });
     });
 
+    document.querySelectorAll('[data-edit-extra]').forEach(el => {
+      const openHandler = () => {
+        openEditExtraModal(Number(el.dataset.dayIdx), el.dataset.editExtra);
+      };
+      el.addEventListener('click', openHandler);
+      if (el.getAttribute('role') === 'button') {
+        el.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openHandler();
+          }
+        });
+      }
+    });
+
     document.querySelectorAll('[data-del-extra]').forEach(btn => {
       btn.addEventListener('click', () => {
         const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
@@ -4887,10 +4929,185 @@
       p: Math.round((item.p || 0) * mult),
       f: Math.round((item.f || 0) * mult),
       c: Math.round((item.c || 0) * mult),
+      per100: {
+        kcal: Number(item.kcal) || 0,
+        p: Number(item.p) || 0,
+        f: Number(item.f) || 0,
+        c: Number(item.c) || 0,
+      },
     });
     recordRecentFood(item, q);
     render();
     showToast(`Добавили: ${item.name} (${q} ${item.unit || 'г'})`);
+  }
+
+  function openEditExtraModal(dayIdx, uid) {
+    const dKey = getDiaryKey(dayIdx);
+    const list = state.dayExtras && Array.isArray(state.dayExtras[dKey]) ? state.dayExtras[dKey] : [];
+    const ex = list.find(x => x.uid === uid);
+    if (!ex) return;
+
+    const unit = ex.unit || 'г';
+    const isPiece = unit === 'шт';
+    const curQty = Math.max(1, Number(ex.qty) || (isPiece ? 1 : 50));
+    const div = isPiece ? curQty : (curQty / 100);
+    const round1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+    const per100 = ex.per100 ? {
+      kcal: round1(ex.per100.kcal),
+      p: round1(ex.per100.p),
+      f: round1(ex.per100.f),
+      c: round1(ex.per100.c),
+    } : {
+      kcal: div > 0 ? Math.round((Number(ex.kcal) || 0) / div) : 0,
+      p: div > 0 ? round1((Number(ex.p) || 0) / div) : 0,
+      f: div > 0 ? round1((Number(ex.f) || 0) / div) : 0,
+      c: div > 0 ? round1((Number(ex.c) || 0) / div) : 0,
+    };
+
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = ex.emoji || '🍽️';
+    document.getElementById('modal-title').textContent = 'Редактировать запись';
+    document.getElementById('modal-subtitle').textContent = `В дневнике: ${ex.name} (${curQty} ${unit})`;
+
+    const perLabel = isPiece ? '1 шт' : '100г';
+    const stepBtns = isPiece
+      ? [
+          { d: -1, lbl: '-1 шт' },
+          { d: 1, lbl: '+1 шт' },
+          { d: 2, lbl: '+2 шт' },
+        ]
+      : [
+          { d: -10, lbl: '-10 г' },
+          { d: 10, lbl: '+10 г' },
+          { d: 20, lbl: '+20 г' },
+        ];
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="stat-field" style="margin-bottom:10px;">
+        <label for="ex-edit-name">Название</label>
+        <input id="ex-edit-name" type="text" enterkeyhint="next" value="${escapeHtml(ex.name || '')}" />
+      </div>
+      <div class="stat-field" style="margin-bottom:8px;">
+        <label for="ex-edit-qty">Количество (${escapeHtml(unit)})</label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input id="ex-edit-qty" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="1" max="3000" value="${curQty}" style="flex:1;" />
+          ${stepBtns.map(b => `<button type="button" class="suggest-chip" data-ex-qty-delta="${b.d}" style="margin:0;">${b.lbl}</button>`).join('')}
+        </div>
+      </div>
+      <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin:12px 0 6px; letter-spacing:0.02em;">КБЖУ НА ${perLabel.toUpperCase()}</div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="stat-field">
+          <label for="ex-edit-kcal100">Ккал / ${perLabel}</label>
+          <input id="ex-edit-kcal100" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="0" max="950" value="${Math.round(per100.kcal)}" />
+        </div>
+        <div class="stat-field">
+          <label for="ex-edit-p100">Белки / ${perLabel}</label>
+          <input id="ex-edit-p100" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="0" max="100" step="0.5" value="${per100.p}" />
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div class="stat-field">
+          <label for="ex-edit-f100">Жиры / ${perLabel}</label>
+          <input id="ex-edit-f100" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="0" max="100" step="0.5" value="${per100.f}" />
+        </div>
+        <div class="stat-field">
+          <label for="ex-edit-c100">Углеводы / ${perLabel}</label>
+          <input id="ex-edit-c100" class="tabular" type="number" inputmode="decimal" enterkeyhint="done" min="0" max="100" step="0.5" value="${per100.c}" />
+        </div>
+      </div>
+      <div id="ex-edit-preview" class="cf-live-preview tabular"></div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" id="btn-save-ex-edit" class="btn-primary">💾 Сохранить изменения</button>
+        <button type="button" id="btn-del-ex-edit" class="btn-secondary" style="justify-content:center; color:#c0392b;">🗑️ Удалить из дневника</button>
+      </div>
+    `;
+
+    const fieldIds = ['ex-edit-name', 'ex-edit-qty', 'ex-edit-kcal100', 'ex-edit-p100', 'ex-edit-f100', 'ex-edit-c100'];
+    const readValues = () => {
+      const name = (document.getElementById('ex-edit-name')?.value || '').trim() || ex.name;
+      const qty = Math.max(1, Number(document.getElementById('ex-edit-qty')?.value) || 1);
+      const p100 = Math.max(0, Number(document.getElementById('ex-edit-p100')?.value) || 0);
+      const f100 = Math.max(0, Number(document.getElementById('ex-edit-f100')?.value) || 0);
+      const c100 = Math.max(0, Number(document.getElementById('ex-edit-c100')?.value) || 0);
+      const rawK = Number(document.getElementById('ex-edit-kcal100')?.value);
+      const k100 = rawK >= 0 && document.getElementById('ex-edit-kcal100')?.value !== '' ? rawK : Math.round(p100 * 4 + f100 * 9 + c100 * 4);
+      const mult = isPiece ? qty : (qty / 100);
+      return {
+        name, qty,
+        per100: { kcal: k100, p: p100, f: f100, c: c100 },
+        kcal: Math.round(k100 * mult),
+        p: Math.round(p100 * mult),
+        f: Math.round(f100 * mult),
+        c: Math.round(c100 * mult),
+      };
+    };
+
+    const updatePreview = () => {
+      const prevEl = document.getElementById('ex-edit-preview');
+      if (!prevEl) return;
+      const v = readValues();
+      const hasWarn = !isPiece && (v.per100.p > 100 || v.per100.f > 100 || v.per100.c > 100 || (v.per100.p + v.per100.f + v.per100.c) > 105 || v.per100.kcal > 950);
+      prevEl.classList.toggle('is-warn', hasWarn);
+      prevEl.innerHTML = `
+        <div>Итого в дневнике за <strong>${v.qty} ${escapeHtml(unit)}</strong>: <strong>${v.kcal} ккал</strong> · Б ${v.p} / Ж ${v.f} / У ${v.c}</div>
+        ${hasWarn ? `<div style="color:var(--accent); font-weight:700; margin-top:3px;">⚠️ Проверь КБЖУ на 100 г — похоже на опечатку</div>` : ''}
+      `;
+    };
+
+    updatePreview();
+
+    fieldIds.forEach((fid, idx) => {
+      const inp = document.getElementById(fid);
+      if (!inp) return;
+      inp.addEventListener('input', updatePreview);
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const nextInp = fieldIds[idx + 1] ? document.getElementById(fieldIds[idx + 1]) : null;
+          if (nextInp) nextInp.focus();
+          else inp.blur();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-ex-qty-delta]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const qtyInp = document.getElementById('ex-edit-qty');
+        if (!qtyInp) return;
+        const delta = Number(btn.dataset.exQtyDelta) || 0;
+        const nextVal = Math.max(1, (Number(qtyInp.value) || curQty) + delta);
+        qtyInp.value = String(nextVal);
+        updatePreview();
+        haptic('light');
+      });
+    });
+
+    document.getElementById('btn-save-ex-edit')?.addEventListener('click', () => {
+      const v = readValues();
+      ex.name = v.name;
+      ex.qty = v.qty;
+      ex.kcal = v.kcal;
+      ex.p = v.p;
+      ex.f = v.f;
+      ex.c = v.c;
+      ex.per100 = v.per100;
+      closeRecipeModal();
+      render();
+      showToast(`Обновили: ${ex.name} (${ex.qty} ${unit})`);
+    });
+
+    document.getElementById('btn-del-ex-edit')?.addEventListener('click', () => {
+      if (state.dayExtras && Array.isArray(state.dayExtras[dKey])) {
+        state.dayExtras[dKey] = state.dayExtras[dKey].filter(x => x.uid !== uid);
+      }
+      closeRecipeModal();
+      render();
+      showToast('Продукт удалён из дневника.');
+    });
+
+    document.getElementById('recipe-modal').classList.remove('hidden');
+    syncModalKeyboardViewport();
   }
 
   function openEditPriceModal(itemId, boughtQty, curPrice, buyLabel) {
@@ -6335,9 +6552,9 @@
     };
 
     const renderModalBody = () => {
-      const modalBodyEl = document.getElementById('modal-body');
+      const modalSheetEl = document.querySelector('#recipe-modal .modal-sheet');
       const viewKey = `${mode}:${recipeSubView}`;
-      const prevScrollTop = (modalBodyEl && lastRenderedViewKey === viewKey) ? modalBodyEl.scrollTop : 0;
+      const prevScrollTop = (modalSheetEl && lastRenderedViewKey === viewKey) ? modalSheetEl.scrollTop : 0;
       lastRenderedViewKey = viewKey;
       const q = query.trim().toLowerCase();
       const catalog = getCatalog();
@@ -6549,32 +6766,33 @@
           </div>
           <div class="stat-field" style="margin-bottom:10px;">
             <label for="cf-name">Название продукта</label>
-            <input id="cf-name" type="text" placeholder="Например: Мармелад Haribo или Батончик Bombbar" value="${escapeHtml(cfDraft.name)}" />
+            <input id="cf-name" type="text" enterkeyhint="next" placeholder="Например: Мармелад Haribo или Батончик Bombbar" value="${escapeHtml(cfDraft.name)}" />
           </div>
           <div class="stats-grid" style="margin-top:0; margin-bottom:10px;">
             <div class="stat-field">
               <label for="cf-qty">Съедено (г)</label>
-              <input id="cf-qty" class="tabular" type="number" min="1" max="2000" value="${cfDraft.qty}" />
+              <input id="cf-qty" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="1" max="2000" value="${cfDraft.qty}" />
             </div>
             <div class="stat-field">
               <label for="cf-kcal">Ккал / 100г</label>
-              <input id="cf-kcal" class="tabular" type="number" min="0" max="950" value="${cfDraft.kcal}" />
+              <input id="cf-kcal" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="0" max="950" value="${cfDraft.kcal}" />
             </div>
             <div class="stat-field">
               <label for="cf-p">Белки / 100г</label>
-              <input id="cf-p" class="tabular" type="number" min="0" max="100" step="0.5" value="${cfDraft.p}" />
+              <input id="cf-p" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="0" max="100" step="0.5" value="${cfDraft.p}" />
             </div>
           </div>
-          <div class="grid-2" style="margin-bottom:14px;">
+          <div class="grid-2" style="margin-bottom:12px;">
             <div class="stat-field">
               <label for="cf-f">Жиры / 100г</label>
-              <input id="cf-f" class="tabular" type="number" min="0" max="100" step="0.5" value="${cfDraft.f}" />
+              <input id="cf-f" class="tabular" type="number" inputmode="decimal" enterkeyhint="next" min="0" max="100" step="0.5" value="${cfDraft.f}" />
             </div>
             <div class="stat-field">
               <label for="cf-c">Углеводы / 100г</label>
-              <input id="cf-c" class="tabular" type="number" min="0" max="100" step="0.5" value="${cfDraft.c}" />
+              <input id="cf-c" class="tabular" type="number" inputmode="decimal" enterkeyhint="done" min="0" max="100" step="0.5" value="${cfDraft.c}" />
             </div>
           </div>
+          <div id="cf-live-preview" class="cf-live-preview tabular"></div>
           <div style="display:flex; flex-direction:column; gap:8px;">
             ${editingCustomFoodId ? `
               <button type="button" id="btn-save-custom-food-only" class="btn-primary">💾 Сохранить изменения</button>
@@ -7501,10 +7719,49 @@
         }
       };
 
+      const cfFieldIds = ['cf-name', 'cf-qty', 'cf-kcal', 'cf-p', 'cf-f', 'cf-c'];
+      const updateCfLivePreview = () => {
+        const prevEl = document.getElementById('cf-live-preview');
+        if (!prevEl) return;
+        const qty = Math.max(0, Number(document.getElementById('cf-qty')?.value) || 0);
+        const p = Math.max(0, Number(document.getElementById('cf-p')?.value) || 0);
+        const f = Math.max(0, Number(document.getElementById('cf-f')?.value) || 0);
+        const c = Math.max(0, Number(document.getElementById('cf-c')?.value) || 0);
+        const rawKcal = Number(document.getElementById('cf-kcal')?.value) || 0;
+        const kcal100 = rawKcal > 0 ? rawKcal : Math.round(p * 4 + f * 9 + c * 4);
+        const mult = qty / 100;
+        const totK = Math.round(kcal100 * mult);
+        const totP = Math.round(p * mult);
+        const totF = Math.round(f * mult);
+        const totC = Math.round(c * mult);
+        const hasWarn = (p > 100 || f > 100 || c > 100 || (p + f + c) > 105 || kcal100 > 950);
+        prevEl.classList.toggle('is-warn', hasWarn);
+        prevEl.innerHTML = `
+          <div>Итого за <strong>${qty} г</strong>: <strong>${totK} ккал</strong> · Б ${totP} / Ж ${totF} / У ${totC}</div>
+          ${hasWarn ? `<div style="color:var(--accent); font-weight:700; margin-top:3px;">⚠️ Проверь КБЖУ на 100 г — похоже на опечатку</div>` : ''}
+        `;
+      };
+      if (mode === 'custom') {
+        updateCfLivePreview();
+        cfFieldIds.forEach((fid, idx) => {
+          const inp = document.getElementById(fid);
+          if (!inp) return;
+          inp.addEventListener('input', updateCfLivePreview);
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const nextInp = cfFieldIds[idx + 1] ? document.getElementById(cfFieldIds[idx + 1]) : null;
+              if (nextInp) nextInp.focus();
+              else inp.blur();
+            }
+          });
+        });
+      }
+
       document.getElementById('btn-save-custom-food-only')?.addEventListener('click', () => saveCustomFoodRecord(false));
       document.getElementById('btn-save-custom-food')?.addEventListener('click', () => saveCustomFoodRecord(true));
-      if (modalBodyEl && prevScrollTop > 0) {
-        modalBodyEl.scrollTop = prevScrollTop;
+      if (modalSheetEl && prevScrollTop > 0) {
+        modalSheetEl.scrollTop = prevScrollTop;
       }
     };
 

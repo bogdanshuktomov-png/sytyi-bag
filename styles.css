@@ -3231,6 +3231,48 @@ textarea::placeholder {
   font-size: 13.5px;
 }
 
+.extra-row-main {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  transition: background 0.15s ease;
+}
+
+.extra-row-main:active {
+  background: var(--surface-soft);
+}
+
+.extra-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.extra-edit-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.extra-edit-btn:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
 .extra-row:last-child {
   border-bottom: none;
 }
@@ -5663,13 +5705,40 @@ body.is-tg-app .modal-sheet {
 }
 
 #recipe-modal.kb-open {
+  top: var(--modal-vv-top, 0px);
+  bottom: auto;
+  height: var(--modal-vv-height, 100dvh);
   padding-bottom: 0;
+  align-items: flex-end;
 }
 
 #recipe-modal.kb-open .modal-sheet {
-  padding-bottom: 8px;
+  max-height: calc(var(--modal-vv-height, 100dvh) - max(8px, var(--tg-safe-top, 0px)));
+  padding-bottom: 18px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
+}
+
+.modal-body input,
+.modal-body textarea,
+.modal-body select {
+  scroll-margin-top: 16px;
+  scroll-margin-bottom: 24px;
+}
+
+.cf-live-preview {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.cf-live-preview.is-warn {
+  border-color: rgba(230, 126, 34, 0.55);
+  background: rgba(230, 126, 34, 0.1);
 }
 
 @media (hover: none) and (pointer: coarse) {
