@@ -2661,6 +2661,18 @@
         </div>
       </div>
 
+      ${(() => {
+        const myCnt = Array.isArray(state.customRecipes) ? state.customRecipes.length : 0;
+        return `
+          <div style="margin-bottom:12px;">
+            <button type="button" id="btn-diary-my-recipes" class="menu-cr-card-btn" style="width:100%; justify-content:center;">
+              <img class="menu-cr-card-icon" src="icon_my_recipes.png" alt="" decoding="async" />
+              <span class="menu-cr-card-label">Добавить из «Моих рецептов»${myCnt > 0 ? ` <span class="menu-cr-count">${myCnt}</span>` : ''}</span>
+            </button>
+          </div>
+        `;
+      })()}
+
       <div class="extras-card">
         <div class="extras-header">
           <div>
@@ -4101,6 +4113,8 @@
         }
       });
     });
+
+    document.getElementById('btn-diary-my-recipes')?.addEventListener('click', openMyRecipesBookModal);
 
     document.getElementById('btn-open-extra-modal')?.addEventListener('click', () => {
       openExtraModal(state.activeDay);
