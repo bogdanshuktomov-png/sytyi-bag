@@ -142,11 +142,46 @@
       .map(([id]) => id);
   }
 
+  const getTodayWeekIndex = () => (new Date().getDay() + 6) % 7;
+
+  const getDayDateInfo = (idx) => {
+    const now = new Date();
+    const todayDow = (now.getDay() + 6) % 7;
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayDow + idx);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return { dateStr: `${dd}.${mm}`, isToday };
+  };
+
+  const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
+
+  const renderDayPills = (plan, summary, dayIdx, relMult) => `
+    <div class="day-pills">
+      ${plan.days.map((d, idx) => {
+        const info = getDayDateInfo(idx);
+        return `
+          <button class="day-pill ${idx === dayIdx ? 'active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}">
+            <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
+            <div class="day-pill-name">${d.dayShort}</div>
+            <div class="day-pill-body">
+              <div class="day-pill-meta tabular">${Math.round(summary.daySummaries[idx].dKcal * relMult)} ккал</div>
+              <div class="day-pill-date-row tabular">
+                <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
+                <span class="day-pill-date">${info.dateStr}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+
   const defaultState = {
     view: 'wizard',
     step: 1,
     activeTab: 'menu',
-    activeDay: 0,
+    activeDay: getTodayWeekIndex(),
     weekNumber: 1,
     usePromos: false,
     reminderHour: 8,
@@ -1358,7 +1393,7 @@
         (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
         state.view = 'dashboard';
         state.activeTab = 'menu';
-        state.activeDay = 0;
+        state.activeDay = Math.min(state.plan.days.length - 1, getTodayWeekIndex());
         state.isSharedView = false;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1946,14 +1981,7 @@
       : (state.daySlideDir === 'right' ? 'slide-from-right' : '');
 
     return `
-      <div class="day-pills">
-        ${plan.days.map((d, idx) => `
-          <button class="day-pill ${idx === dayIdx ? 'active' : ''}" data-day="${idx}">
-            <div class="day-pill-name">${d.dayShort}</div>
-            <div class="day-pill-meta tabular">${Math.round(summary.daySummaries[idx].dKcal * relMult)} ккал</div>
-          </button>
-        `).join('')}
-      </div>
+      ${renderDayPills(plan, summary, dayIdx, relMult)}
 
       ${mCtx.hasMembers ? `
         <div class="family-shares-bar family-shares-compact tabular">
@@ -2130,14 +2158,7 @@
     const deficitName = fact.topDeficit === 'p' ? 'белка' : (fact.topDeficit === 'f' ? 'жиров' : 'углеводов');
 
     return `
-      <div class="day-pills">
-        ${plan.days.map((d, idx) => `
-          <button class="day-pill ${idx === dayIdx ? 'active' : ''}" data-day="${idx}">
-            <div class="day-pill-name">${d.dayShort}</div>
-            <div class="day-pill-meta tabular">${Math.round(summary.daySummaries[idx].dKcal * relMult)} ккал</div>
-          </button>
-        `).join('')}
-      </div>
+      ${renderDayPills(plan, summary, dayIdx, relMult)}
 
       ${hasMembers ? `
         <div class="member-tabs" style="margin-top:12px; margin-bottom:0;">
