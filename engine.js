@@ -786,7 +786,7 @@ window.RationEngine = (() => {
       for (const ing of recipe.ingredients) {
         if (fridgeSet.has(ing.id)) matches++;
       }
-      score += matches * 28;
+      score += Math.min(54, matches * 18);
     }
 
     // Бонус за акционные товары недели
@@ -825,7 +825,7 @@ window.RationEngine = (() => {
     }
 
     const count = usedCounts[recipe.id] || 0;
-    score -= count * (isUltraTight ? 14 : 28);
+    score -= count * (isUltraTight ? 45 : 90);
     score += Math.random() * (isTight ? 4 : 8);
     return score;
   }
@@ -1212,9 +1212,11 @@ window.RationEngine = (() => {
       days,
     };
 
-    // Автоматически укладываем корзину в бюджет пользователя с первого раза
-    const initialSum = computePlanSummary(generatedPlan, profile, {}, { usePromos });
-    if (initialSum.totalCost > userBudget) {
+    // Автоматически укладываем корзину в бюджет пользователя с первого раза (с учётом продуктов из холодильника)
+    const fridgeOwnedIds = {};
+    expandFridgeIds(profile.fridgeIds || []).forEach(id => { fridgeOwnedIds[id] = true; });
+    const initialSum = computePlanSummary(generatedPlan, profile, fridgeOwnedIds, { usePromos });
+    if (initialSum.remainingToBuyTotal > userBudget) {
       optimizePlanForBudget(generatedPlan, profile, { usePromos });
     }
     return generatedPlan;
@@ -1554,9 +1556,12 @@ window.RationEngine = (() => {
     const tastePrefs = profile.tastePrefs || {};
     const swipes = profile.swipes || {};
 
+    const fridgeOwnedIds = {};
+    expandFridgeIds(profile.fridgeIds || []).forEach(id => { fridgeOwnedIds[id] = true; });
+
     for (let iter = 0; iter < 22; iter++) {
-      const summary = computePlanSummary(plan, profile, {}, { usePromos, customRecipes });
-      if (summary.totalCost <= budget) break;
+      const summary = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
+      if (summary.remainingToBuyTotal <= budget) break;
 
       const cartIngs = new Set((summary.shoppingList || []).map(i => i.id));
       const tryPass = (allowRep) => {
@@ -1623,11 +1628,8 @@ window.RationEngine = (() => {
         return foundSwap;
       };
 
-      // Сначала пробуем без повторов, а если бюджет всё равно превышен - разрешаем повторы ради экономии
+      // Укладываем в бюджет без принудительных повторов (если пользователь не включил повторы)
       let bestSwap = tryPass(Boolean(profile.allowRepeats));
-      if (!bestSwap && !profile.allowRepeats) {
-        bestSwap = tryPass(true);
-      }
 
       if (!bestSwap) break;
       const prev = plan.days[bestSwap.dIdx].meals[bestSwap.mealKey];

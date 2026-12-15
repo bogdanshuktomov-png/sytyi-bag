@@ -3125,8 +3125,8 @@
       const smBoughtCount = activeItems.filter(i => i.owned).length;
       const smPct = smTotalCount > 0 ? Math.round((smBoughtCount / smTotalCount) * 100) : 0;
       const smTotalCost = (splitGroups && activeStoreFilter !== 'all')
-        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.subtotal || 0)
-        : summary.totalCost;
+        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.items || []).filter(i => !i.owned).reduce((s, i) => s + (i.price || 0), 0)
+        : summary.remainingToBuyTotal;
       const smTitle = (splitGroups && activeStoreFilter !== 'all')
         ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.store?.name || summary.store.name)
         : summary.store.name;
@@ -4708,6 +4708,7 @@
       state.ownedIngredients = {};
       const expanded = window.RationEngine.expandFridgeIds ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || []) : new Set(state.profile.fridgeIds || []);
       expanded.forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeDay = 0;
       state.activeTab = 'menu';
       render();
       showToast('Меню пересобрано с учётом твоего холодильника.');
