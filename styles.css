@@ -5144,12 +5144,19 @@ textarea::placeholder {
 .cart-home-summary {
   list-style: none;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 10px 14px;
   cursor: pointer;
   background: linear-gradient(90deg, var(--brand-soft) 0%, var(--surface) 100%);
+}
+
+.cart-home-fridge-img {
+  width: 52px;
+  align-self: stretch;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .cart-home-summary::-webkit-details-marker {

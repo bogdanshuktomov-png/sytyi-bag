@@ -3059,20 +3059,20 @@
       </div>
 
       <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left;">
-        <div style="min-width:0; flex:1;">
-          <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <img class="ui-icon-sm" src="tab_fridge.png" alt="" decoding="async" />
+        <img class="cart-home-fridge-img" src="tab_fridge.png" alt="" decoding="async" />
+        <div style="min-width:0; flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap; line-height:1.25;">
             <span>Уже есть дома</span>
             ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
             ${summary.fridgeSavings > 0 ? `<span class="carry-pill" style="background:var(--brand-soft); color:var(--brand);">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
           </div>
-          <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-top:3px; line-height:1.35;">
             ${homeSelected.size > 0
               ? 'Нажми, чтобы изменить список или перенести остатки во вкладке «Остатки»'
-              : 'Отметь продукты, которые есть дома — пересоберём меню и вычеркнем из чека'}
+              : 'Отметь продукты, которые есть дома, чтобы пересобрать меню и вычеркнуть их из чека'}
           </div>
         </div>
-        <span style="display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:700; color:var(--brand); white-space:nowrap; flex-shrink:0;">
+        <span style="display:inline-flex; align-items:center; align-self:center; gap:4px; font-size:13px; font-weight:700; color:var(--brand); white-space:nowrap; flex-shrink:0;">
           ${homeSelected.size > 0 ? 'Изменить' : 'Выбрать'} ${window.Visuals.icon('arrowRight', 15)}
         </span>
       </button>
