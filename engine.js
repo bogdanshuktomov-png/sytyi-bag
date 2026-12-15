@@ -770,9 +770,9 @@ window.RationEngine = (() => {
     const baseScale = storeFactor * eqPeople * periodFactor * calMult;
     const roundStep = v => Math.max(bStep * 4, Math.round(v / bStep) * bStep);
     return {
-      min: roundStep(2700 * baseScale),
-      recommended: roundStep(4500 * baseScale),
-      comfort: roundStep(6500 * baseScale),
+      min: roundStep(4200 * baseScale),
+      recommended: roundStep(5800 * baseScale),
+      comfort: roundStep(8000 * baseScale),
       storeName: store.name,
     };
   }

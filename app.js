@@ -1531,8 +1531,8 @@
       const periodFactor = periodDays / 7;
       const eqPeople = p.adults + (p.hasKids ? p.kidsCount * 0.6 : 0);
       const bStep = cMeta.budgetStep || 100;
-      const minBudget = Math.max(bStep * 4, Math.round((2200 * cMeta.priceScale * eqPeople * periodFactor) / bStep) * bStep);
-      const maxBudget = Math.max(minBudget + bStep * 10, Math.round((25000 * cMeta.priceScale * Math.max(1, eqPeople * 0.7) * periodFactor) / (bStep * 5)) * (bStep * 5));
+      const minBudget = Math.max(bStep * 4, Math.round((3500 * cMeta.priceScale * eqPeople * periodFactor) / bStep) * bStep);
+      const maxBudget = Math.max(minBudget + bStep * 10, Math.round((28000 * cMeta.priceScale * Math.max(1, eqPeople * 0.7) * periodFactor) / (bStep * 5)) * (bStep * 5));
       const perPersonWeek = Math.round((p.weeklyBudget / periodFactor) / eqPeople);
       const perDay = Math.round(p.weeklyBudget / periodDays);
 
