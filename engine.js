@@ -1101,11 +1101,11 @@ window.RationEngine = (() => {
         topByMeal[m] = effectivePool
           .map(r => {
             let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos, budgetCtx);
-            if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(r)) {
+            if ((m === 'lunch' || m === 'dinner') && getSoupShelfLife(r)) {
               if (soupPotsUsed >= 2 || (d - lastSoupDay <= 1)) {
-                baseScore -= 80; // не ставим 2 разных супа подряд и не более 2 кастрюль в неделю
-              } else if (d === 6) {
-                baseScore -= 35; // не начинаем новую кастрюлю на 2 дня в воскресенье
+                baseScore -= 220; // не ставим 2 разных супа подряд и не более 2 супов в неделю
+              } else if (soupPotEnabled && d === 6) {
+                baseScore -= 60; // не начинаем новую кастрюлю на 2 дня в последний день цикла
               }
             }
             return { recipe: r, baseScore };
@@ -1178,7 +1178,7 @@ window.RationEngine = (() => {
         if (!isRepeat && !isSoupRepeat) {
           usedCounts[chosen.id] = (usedCounts[chosen.id] || 0) + 1;
           (chosen.ingredients || []).forEach(ing => usedIngs.add(ing.id));
-          if (soupPotEnabled && (m === 'lunch' || m === 'dinner') && getSoupShelfLife(chosen)) {
+          if ((m === 'lunch' || m === 'dinner') && getSoupShelfLife(chosen)) {
             soupPotsUsed += 1;
             lastSoupDay = d;
           }
