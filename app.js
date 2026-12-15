@@ -174,8 +174,9 @@
     }
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const ymd = `${d.getFullYear()}-${mm}-${dd}`;
     const isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    return { dateStr: `${dd}.${mm}`, isToday };
+    return { dateStr: `${dd}.${mm}`, ymd, isToday, dateObj: d };
   };
 
   const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
@@ -281,6 +282,7 @@
     dayExtras: {},   // { [dayIdx]: [{ uid, name, emoji, qty, unit, kcal, p, f, c }] }
     customFoods: [], // сохранённые пользователем продукты для добора
     recentFoods: [], // частые и недавние продукты (дедуплицированы, для дневника и рецептов)
+    foodHistory: {}, // { [YYYY-MM-DD]: { kcal, p, f, c, targetKcal, water, items: [...] } }
   };
 
   const tg = window.Telegram?.WebApp || null;
@@ -942,7 +944,94 @@
     }
   }
 
+  function syncActivePlanToFoodHistory() {
+    if (!state.plan || !Array.isArray(state.plan.days)) return;
+    if (!state.foodHistory || typeof state.foodHistory !== 'object') state.foodHistory = {};
+    const baseTargets = state.plan.targets || window.RationEngine.calcDailyTargets(state.profile);
+    const hasMembers = Array.isArray(baseTargets.members) && baseTargets.members.length > 1;
+    const memberCount = hasMembers ? baseTargets.members.length : 1;
+
+    for (let mIdx = 0; mIdx < memberCount; mIdx++) {
+      const activeMember = hasMembers ? baseTargets.members[mIdx] : null;
+      const targets = activeMember ? { kcal: activeMember.kcal, p: activeMember.p, f: activeMember.f, c: activeMember.c } : baseTargets;
+      const relMult = activeMember ? (activeMember.relToPrimary || 1) : 1;
+
+      state.plan.days.forEach((day, dayIdx) => {
+        const info = getDayDateInfo(dayIdx, state.plan);
+        const ymd = info?.ymd;
+        if (!ymd) return;
+        const dKey = mIdx > 0 ? `${dayIdx}_m${mIdx}` : String(dayIdx);
+        const histKey = mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
+        const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
+        const dayExtras = (state.dayExtras && state.dayExtras[dKey]) || [];
+        const water = mIdx === 0 ? Math.max(0, Number(state.waterLogs?.[dayIdx]) || 0) : 0;
+
+        const items = [];
+        let totKcal = 0, totP = 0, totF = 0, totC = 0;
+
+        Object.entries(day.meals || {}).forEach(([mealKey, entry]) => {
+          if (!entry || entry.skipped) return;
+          const log = dayLogs[mealKey];
+          if (!log || !log.eaten) return;
+          const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+          if (!rawR) return;
+          const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
+          const scale = (entry.calScale || 1) * relMult;
+          const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
+          const mult = Number(log.mult) || 1;
+          const grams = Number(log.grams) > 0
+            ? Math.round(Number(log.grams))
+            : Math.max(10, Math.round((cInfo.portionCookedG * mult) / 5) * 5);
+          const kcal = Number(log.grams) > 0 ? Math.round(cInfo.per100.kcal * grams / 100) : Math.round(r.kcal * scale * mult);
+          const p = Number(log.grams) > 0 ? Math.round(cInfo.per100.p * grams / 100) : Math.round(r.p * scale * mult);
+          const f = Number(log.grams) > 0 ? Math.round(cInfo.per100.f * grams / 100) : Math.round(r.f * scale * mult);
+          const c = Number(log.grams) > 0 ? Math.round(cInfo.per100.c * grams / 100) : Math.round(r.c * scale * mult);
+          totKcal += kcal; totP += p; totF += f; totC += c;
+          items.push({
+            label: entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey),
+            name: r.name,
+            qtyStr: `${grams} г`,
+            kcal, p, f, c,
+          });
+        });
+
+        dayExtras.forEach(ex => {
+          const kcal = Math.round(Number(ex.kcal) || 0);
+          const p = Math.round(Number(ex.p) || 0);
+          const f = Math.round(Number(ex.f) || 0);
+          const c = Math.round(Number(ex.c) || 0);
+          totKcal += kcal; totP += p; totF += f; totC += c;
+          const lbl = (ex.mealKey && ex.mealKey !== 'extra')
+            ? `${window.RationEngine.getMealLabel(ex.mealKey)} · добор`
+            : 'Добор';
+          items.push({
+            label: lbl,
+            name: ex.name,
+            qtyStr: `${ex.qty} ${ex.unit || 'г'}`,
+            kcal, p, f, c,
+          });
+        });
+
+        if (items.length > 0 || water > 0) {
+          state.foodHistory[histKey] = {
+            ymd,
+            kcal: totKcal,
+            p: totP,
+            f: totF,
+            c: totC,
+            targetKcal: Math.round(targets.kcal || 2000),
+            water,
+            items,
+          };
+        } else if (state.foodHistory[histKey]) {
+          delete state.foodHistory[histKey];
+        }
+      });
+    }
+  }
+
   function saveState() {
+    syncActivePlanToFoodHistory();
     state._updatedAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
     scheduleCloudSync();
@@ -2688,6 +2777,7 @@
         <div class="diary-head diary-head-compact">
           <div class="diary-title">🔥 КБЖУ${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
           <div class="diary-head-pills">
+            <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:var(--brand); color:var(--brand);">📅 Календарь</button>
             <span class="diary-head-chip">${fact.mealsEaten} из ${fact.mealsTotal} блюд${fact.extras.count > 0 ? ` · +${fact.extras.count}` : ''}</span>
             <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
           </div>
@@ -4397,6 +4487,10 @@
       });
     });
 
+    document.getElementById('btn-open-food-calendar')?.addEventListener('click', () => {
+      openFoodCalendarModal();
+    });
+
     document.getElementById('btn-diary-my-recipes')?.addEventListener('click', openMyRecipesBookModal);
 
     document.getElementById('btn-open-extra-modal')?.addEventListener('click', () => {
@@ -5599,6 +5693,156 @@
       isSoupPotRepeat: false,
     };
     return true;
+  }
+
+  function openFoodCalendarModal() {
+    syncActivePlanToFoodHistory();
+    const now = new Date();
+    const todayInfo = getDayDateInfo(state.activeDay || 0, state.plan);
+    const pad2 = n => String(n).padStart(2, '0');
+    const todayYmd = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+
+    const mIdx = Number(state.activeDiaryMember) || 0;
+    const getHist = (ymd) => {
+      const k = mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
+      return state.foodHistory?.[k] || null;
+    };
+
+    let selectedYmd = todayInfo?.ymd || todayYmd;
+    const initParts = selectedYmd.split('-').map(Number);
+    let viewYear = initParts[0] || now.getFullYear();
+    let viewMonth = (initParts[1] || (now.getMonth() + 1)) - 1; // 0..11
+
+    const MONTH_NAMES = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    const MONTH_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+    const renderCalendar = () => {
+      document.getElementById('modal-hero').classList.add('hidden');
+      document.getElementById('modal-header-std').classList.remove('hidden');
+      document.getElementById('modal-emoji').textContent = '📅';
+      document.getElementById('modal-title').textContent = 'Календарь питания';
+      document.getElementById('modal-subtitle').textContent = 'История съеденных блюд и КБЖУ по дням';
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0..Sun=6
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+      let loggedDaysInMonth = 0;
+      let sumKcalInMonth = 0;
+      const cellsHtml = [];
+
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml.push('<div class="food-cal-cell is-empty"></div>');
+      }
+      for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+        const ymd = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(dayNum)}`;
+        const h = getHist(ymd);
+        const hasData = Boolean(h && ((h.items && h.items.length > 0) || h.kcal > 0));
+        if (hasData) {
+          loggedDaysInMonth++;
+          sumKcalInMonth += Number(h.kcal) || 0;
+        }
+        const isOver = hasData && h.targetKcal > 0 && h.kcal > h.targetKcal * 1.1;
+        const isToday = ymd === todayYmd;
+        const isSelected = ymd === selectedYmd;
+        cellsHtml.push(`
+          <button type="button" class="food-cal-cell ${hasData ? 'has-data' : ''} ${isOver ? 'is-over' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}" data-cal-ymd="${ymd}">
+            <span class="food-cal-day-num tabular">${dayNum}</span>
+            ${hasData ? `<span class="food-cal-kcal tabular">${Math.round(h.kcal)}</span>` : '<span class="food-cal-kcal" style="opacity:0.25;">-</span>'}
+          </button>
+        `);
+      }
+
+      const avgKcal = loggedDaysInMonth > 0 ? Math.round(sumKcalInMonth / loggedDaysInMonth) : 0;
+      const selHist = getHist(selectedYmd);
+      const [sy, sm, sd] = selectedYmd.split('-').map(Number);
+      const selDateHuman = `${sd} ${MONTH_GEN[(sm || 1) - 1] || ''} ${sy}`;
+
+      let activePlanDayIdx = -1;
+      if (state.plan && Array.isArray(state.plan.days)) {
+        for (let i = 0; i < state.plan.days.length; i++) {
+          if (getDayDateInfo(i, state.plan)?.ymd === selectedYmd) {
+            activePlanDayIdx = i;
+            break;
+          }
+        }
+      }
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="food-cal-nav">
+          <button type="button" id="btn-cal-prev" class="icon-btn" aria-label="Предыдущий месяц">‹</button>
+          <div class="food-cal-month-title">${MONTH_NAMES[viewMonth]} ${viewYear}</div>
+          <button type="button" id="btn-cal-next" class="icon-btn" aria-label="Следующий месяц">›</button>
+        </div>
+
+        <div class="callout good tabular" style="margin-bottom:10px; padding:8px 11px; font-size:12.5px; justify-content:space-between;">
+          <span>Записей за месяц: <strong>${loggedDaysInMonth} дн.</strong></span>
+          <span>${avgKcal > 0 ? `Среднее: <strong>${avgKcal} ккал/день</strong>` : 'Отмечай «Съел» в Дневнике'}</span>
+        </div>
+
+        <div class="food-cal-weekdays">
+          <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+        </div>
+        <div class="food-cal-grid">${cellsHtml.join('')}</div>
+
+        <div class="panel" style="margin:0; padding:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <div style="font-weight:800; font-size:14.5px;">${selDateHuman}</div>
+            ${activePlanDayIdx >= 0 ? `<button type="button" id="btn-cal-open-day" class="link-btn" style="font-size:12.5px;">Открыть в дневнике ›</button>` : ''}
+          </div>
+          ${selHist && ((selHist.items && selHist.items.length > 0) || selHist.water > 0) ? `
+            <div class="tabular" style="font-size:13px; margin-bottom:10px;">
+              <strong>${selHist.kcal}</strong>${selHist.targetKcal ? ` / ${selHist.targetKcal}` : ''} ккал · Б ${selHist.p} / Ж ${selHist.f} / У ${selHist.c}
+              ${selHist.water > 0 ? ` · 💧 ${selHist.water} ст.` : ''}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${(selHist.items || []).map(it => `
+                <div style="padding:7px 9px; border-radius:9px; background:var(--surface-soft); border:1px solid var(--border);">
+                  <div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--ink-muted); font-weight:700;">
+                    <span>${escapeHtml(it.label)}</span>
+                    <span class="tabular">${escapeHtml(it.qtyStr)}</span>
+                  </div>
+                  <div style="font-weight:700; font-size:13.5px; color:var(--ink); margin-top:2px;">${escapeHtml(it.name)}</div>
+                  <div class="tabular" style="font-size:11.5px; color:var(--ink-muted); margin-top:2px;">${it.kcal} ккал · Б ${it.p} / Ж ${it.f} / У ${it.c}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div style="font-size:13px; color:var(--ink-muted); line-height:1.45;">
+              За этот день пока нет отмеченных блюд. Отметь «✓ Съел» или добавь продукт в Дневнике - и день сохранится в календаре.
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('btn-cal-prev')?.addEventListener('click', () => {
+        viewMonth--;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        renderCalendar();
+      });
+      document.getElementById('btn-cal-next')?.addEventListener('click', () => {
+        viewMonth++;
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        renderCalendar();
+      });
+      document.querySelectorAll('[data-cal-ymd]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedYmd = btn.dataset.calYmd;
+          renderCalendar();
+        });
+      });
+      document.getElementById('btn-cal-open-day')?.addEventListener('click', () => {
+        if (activePlanDayIdx >= 0) {
+          state.activeDay = activePlanDayIdx;
+          state.activeTab = 'diary';
+          closeRecipeModal();
+          render();
+        }
+      });
+    };
+
+    renderCalendar();
+    document.getElementById('recipe-modal').classList.remove('hidden');
   }
 
   function openMyRecipesBookModal(opts = {}) {
