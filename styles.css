@@ -6722,28 +6722,28 @@ html.theme-dark #btn-open-craving:hover {
   background: rgba(251, 146, 60, 0.22);
 }
 
-/* Кнопка «Я в магазине» в едином стиле с «Рецепт» и «Хочу блюдо» */
+/* Кнопка «За покупками!» в оранжевом акценте приложения */
 #btn-toggle-store-mode.btn-primary {
-  background: #E8F6EE;
-  color: #12613C;
-  border: 1.5px solid #168A56;
-  box-shadow: 0 3px 10px rgba(22, 138, 86, 0.12);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 3px 10px rgba(230, 126, 34, 0.14);
   gap: 8px;
 }
 
 #btn-toggle-store-mode.btn-primary:hover {
-  background: #D8F0E2;
+  background: #FCE5CD;
 }
 
 html.theme-dark #btn-toggle-store-mode.btn-primary {
-  background: rgba(34, 197, 94, 0.14);
-  color: #86EFAC;
-  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(240, 140, 52, 0.16);
+  color: #FDBA74;
+  border-color: rgba(240, 140, 52, 0.55);
   box-shadow: none;
 }
 
 html.theme-dark #btn-toggle-store-mode.btn-primary:hover {
-  background: rgba(34, 197, 94, 0.22);
+  background: rgba(240, 140, 52, 0.24);
 }
 
 .custom-period-chip {

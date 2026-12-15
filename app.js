@@ -1264,7 +1264,7 @@
         : 'На следующем шаге выберешь, какие приёмы пищи общие, а какие — только для тебя.';
 
       return `
-        <div class="panel">
+        <div id="fridge-manual-panel" class="panel">
           <div class="panel-label">ВЗРОСЛЫЕ</div>
           <div class="counter-row">
             <button class="counter-btn" id="adults-minus">−</button>
@@ -1274,7 +1274,7 @@
           <div style="text-align:center; font-size:13px; color:var(--ink-muted);">Влияет на размер порций и объём закупки</div>
         </div>
 
-        <div class="panel">
+        <div id="fridge-manual-panel" class="panel">
           <div class="toggle-row">
             <div>
               <div style="font-weight:800; font-size:15px;">Есть дети?</div>
@@ -1476,7 +1476,7 @@
         </div>
 
         ${isCustom ? `
-          <div class="panel">
+          <div id="fridge-manual-panel" class="panel">
             <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
               Укажи желаемую суточную норму в граммах${isMulti ? ` для <strong>${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}</strong>` : ''} — алгоритм подберёт связку блюд на каждый день максимально близко к этим цифрам (погрешность ≈ ±10%).
             </div>
@@ -3050,8 +3050,6 @@
     });
 
     const homeSelected = new Set(state.profile.fridgeIds || []);
-    const homeActiveCat = state.cartFridgeCat || 'popular';
-    const homeListIds = getFilteredHomeIds(state.cartFridgeSearch, homeActiveCat, homeSelected);
 
     return `
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:12px;">
@@ -3060,45 +3058,24 @@
         <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
       </div>
 
-      <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
-        <summary class="cart-home-summary">
-          <div>
-            <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <img class="ui-icon-sm" src="tab_fridge.png" alt="" decoding="async" />
-              <span>Уже есть дома</span>
-              ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
-            </div>
-            <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
-              Отметь продукты — пересоберём меню и корзину вокруг них, чтобы не покупать лишнее
-            </div>
+      <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left;">
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <img class="ui-icon-sm" src="tab_fridge.png" alt="" decoding="async" />
+            <span>Уже есть дома</span>
+            ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
+            ${summary.fridgeSavings > 0 ? `<span class="carry-pill" style="background:var(--brand-soft); color:var(--brand);">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
           </div>
-          <span class="cart-home-arrow">▾</span>
-        </summary>
-        <div class="cart-home-body">
-          <input id="cart-fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: говядина, курица, гречка, яйца, творог, цветная капуста..." value="${escapeHtml(state.cartFridgeSearch || '')}" />
-          ${!(state.cartFridgeSearch || '').trim() ? `
-            <div class="extras-suggest-chips" style="margin-top:8px;">
-              ${FRIDGE_CAT_TABS.map(t => `
-                <button type="button" class="suggest-chip ${homeActiveCat === t.id ? 'active-cat' : ''}" data-cart-fridge-cat="${t.id}" style="${homeActiveCat === t.id ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${t.label}</button>
-              `).join('')}
-            </div>
-          ` : ''}
-          <div class="fridge-chips-grid" style="margin-top:10px;">
-            ${homeListIds.length > 0 ? homeListIds.map(id => {
-              const db = window.INGREDIENTS_DB[id];
-              if (!db) return '';
-              const active = homeSelected.has(id);
-              return `<button type="button" class="fridge-chip ${active ? 'active' : ''}" data-cart-fridge-id="${id}">${active ? '✓ ' : '+ '}${db.name}</button>`;
-            }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено — попробуй выбрать категорию выше.</div>'}
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
-            <button type="button" id="btn-cart-fridge-apply" class="btn-primary" style="width:auto; min-height:40px; padding:9px 16px; font-size:13.5px;">
-              Пересобрать меню и корзину${homeSelected.size > 0 ? ` (${homeSelected.size})` : ''}
-            </button>
-            ${homeSelected.size > 0 ? `<button type="button" id="btn-cart-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
+            ${homeSelected.size > 0
+              ? 'Нажми, чтобы изменить список или перенести остатки во вкладке «Остатки»'
+              : 'Отметь продукты, которые есть дома — пересоберём меню и вычеркнем из чека'}
           </div>
         </div>
-      </details>
+        <span style="display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:700; color:var(--brand); white-space:nowrap; flex-shrink:0;">
+          ${homeSelected.size > 0 ? 'Изменить' : 'Выбрать'} ${window.Visuals.icon('arrowRight', 15)}
+        </span>
+      </button>
 
       <div class="panel" style="padding:12px 14px; margin-bottom:10px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
@@ -3236,7 +3213,7 @@
     const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
 
     return `
-      <div class="panel">
+      <div id="fridge-manual-panel" class="panel">
         <div class="fridge-hero-banner">
           <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="lazy" decoding="async" />
           <div style="flex:1; min-width:180px;">
@@ -3284,7 +3261,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div id="fridge-manual-panel" class="panel">
         <h3 style="margin:0 0 6px; font-size:17px; font-weight:700;">Добавить вручную, что уже лежит дома</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
           Отметь продукты, которые уже есть в холодильнике прямо сейчас — пересоберём текущую неделю вокруг них и вычеркнем из чека.
@@ -3643,7 +3620,7 @@
     const days = Number(summary.periodDays) || 7;
 
     return `
-      <div class="panel">
+      <div id="fridge-manual-panel" class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
           Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
@@ -3652,7 +3629,7 @@
         ${renderPeriodRoulette('dash', days)}
       </div>
 
-      <div class="panel">
+      <div id="fridge-manual-panel" class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">⚙️ Управление меню и данными</h3>
         <p style="margin:0 0 8px; font-size:13.5px; color:var(--ink-muted);">
           Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
@@ -4454,52 +4431,15 @@
       showToast('Файл .txt сохранён.');
     });
 
-    // Блок «Уже лежит дома» прямо сверху Корзины
-    document.getElementById('cart-home-details')?.addEventListener('toggle', e => {
-      state.cartHomeOpen = e.target.open;
-    });
-    const cartFridgeSearchEl = document.getElementById('cart-fridge-search');
-    if (cartFridgeSearchEl) {
-      cartFridgeSearchEl.addEventListener('input', e => {
-        state.cartFridgeSearch = e.target.value;
-        state.cartHomeOpen = true;
-        render();
-        const nextEl = document.getElementById('cart-fridge-search');
-        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
-      });
-    }
-    document.querySelectorAll('[data-cart-fridge-cat]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.cartFridgeCat = btn.dataset.cartFridgeCat;
-        state.cartHomeOpen = true;
-        render();
-      });
-    });
-    document.querySelectorAll('[data-cart-fridge-id]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
-        toggleArr(state.profile.fridgeIds, btn.dataset.cartFridgeId);
-        state.cartHomeOpen = true;
-        render();
-      });
-    });
-    document.getElementById('btn-cart-fridge-clear')?.addEventListener('click', () => {
-      state.profile.fridgeIds = [];
-      state.cartFridgeSearch = '';
-      state.cartHomeOpen = true;
+    // Переход из Корзины во вкладку «Остатки» к блоку «Уже есть дома»
+    document.getElementById('btn-cart-go-fridge')?.addEventListener('click', () => {
+      state.activeTab = 'fridge';
       render();
-    });
-    document.getElementById('btn-cart-fridge-apply')?.addEventListener('click', () => {
-      const cnt = (state.profile.fridgeIds || []).length;
-      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      const expanded = window.RationEngine.expandFridgeIds ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || []) : new Set(state.profile.fridgeIds || []);
-      expanded.forEach(id => { state.ownedIngredients[id] = true; });
-      state.cartHomeOpen = false;
-      render();
-      showToast(cnt > 0
-        ? `Меню и корзина пересобраны с учётом ${cnt} продуктов дома!`
-        : 'Меню и корзина пересобраны.');
+      requestAnimationFrame(() => {
+        const el = document.getElementById('fridge-manual-panel');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
     });
 
     // Перенос остатков на следующую неделю!
