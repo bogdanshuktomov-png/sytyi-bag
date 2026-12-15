@@ -2859,7 +2859,6 @@
           <div class="diary-title">🔥 КБЖУ${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
           <div class="diary-head-pills">
             <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:var(--brand); color:var(--brand);">📅 Календарь</button>
-            <span class="diary-head-chip">${fact.mealsEaten} из ${fact.mealsTotal} блюд${fact.extras.count > 0 ? ` · +${fact.extras.count}` : ''}</span>
             <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
           </div>
         </div>
