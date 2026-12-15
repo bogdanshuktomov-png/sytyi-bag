@@ -1575,7 +1575,7 @@ window.RationEngine = (() => {
       .map(([id, item]) => ({ id, name: item.name }));
   }
 
-  function optimizePlanForBudget(plan, profile, { usePromos = true, customRecipes = [] } = {}) {
+  function optimizePlanForBudget(plan, profile, { usePromos = true, customRecipes = [], ownedIds = null } = {}) {
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
@@ -1584,11 +1584,13 @@ window.RationEngine = (() => {
     const tastePrefs = profile.tastePrefs || {};
     const swipes = profile.swipes || {};
 
+    const extraOwned = ownedIds ? Object.keys(ownedIds).filter(k => ownedIds[k]) : [];
     const fridgeSet = expandFridgeIds([
       ...(profile.fridgeIds || []),
+      ...extraOwned,
       ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
     ]);
-    const fridgeOwnedIds = {};
+    const fridgeOwnedIds = { ...(ownedIds || {}) };
     fridgeSet.forEach(id => { fridgeOwnedIds[id] = true; });
 
     const periodDays = Number(profile.periodDays) || 7;
@@ -1730,7 +1732,7 @@ window.RationEngine = (() => {
 
         if (topSwaps.length === 0) return null;
         topSwaps.sort((a, b) => b.gain - a.gain);
-        const checkLimit = Math.min(6, topSwaps.length);
+        const checkLimit = Math.min(rescueMode ? 18 : 6, topSwaps.length);
         let bestVerified = null;
         let bestNewTotal = summary.remainingToBuyTotal;
 

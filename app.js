@@ -4252,13 +4252,47 @@
     });
 
     document.getElementById('btn-optimize-budget')?.addEventListener('click', () => {
+      const budget = Number(state.profile.weeklyBudget) || 6000;
+      const beforeSum = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIds, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
       state.plan = window.RationEngine.optimizePlanForBudget(state.plan, state.profile, {
         usePromos: state.usePromos,
         customRecipes: state.customRecipes,
+        ownedIds: state.ownedIds,
       });
+      let afterSum = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIds, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
+      // Если точечные замены не смогли дожать чек до бюджета — пробуем полную пересборку под бюджет
+      if (afterSum.remainingToBuyTotal > budget && (beforeSum.remainingToBuyTotal - afterSum.remainingToBuyTotal) < 50) {
+        const freshPlan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+        const freshSum = window.RationEngine.computePlanSummary(freshPlan, state.profile, state.ownedIds, {
+          usePromos: state.usePromos,
+          customRecipes: state.customRecipes,
+          recipeEdits: state.recipeEdits,
+        });
+        if (freshSum.remainingToBuyTotal < afterSum.remainingToBuyTotal) {
+          state.plan = freshPlan;
+          afterSum = freshSum;
+        }
+      }
       saveState();
       render();
-      showToast('Блюда оптимизированы под твой бюджет.');
+      const saved = Math.max(0, Math.round(beforeSum.remainingToBuyTotal - afterSum.remainingToBuyTotal));
+      if (afterSum.remainingToBuyTotal <= budget) {
+        showToast(saved > 0
+          ? `Уложили в бюджет! Чек снижен на ${window.RationEngine.formatRub(saved)}.`
+          : 'Чек уже уложен в твой бюджет.');
+      } else if (saved > 0) {
+        showToast(`Чек снижен на ${window.RationEngine.formatRub(saved)}. Для большей экономии сократи кол-во приёмов или отметь продукты дома.`);
+      } else {
+        showToast('Это минимальный чек для текущих калорий и приёмов пищи. Попробуй убрать перекусы или отметить продукты дома.');
+      }
     });
 
     document.getElementById('btn-hide-hero')?.addEventListener('click', () => {
