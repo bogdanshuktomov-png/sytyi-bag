@@ -2966,7 +2966,15 @@ window.RationEngine = (() => {
   const ROSCHART_GROUP_URL = 'https://roschart.ru/api/catalog?group=d1c7734ab9f0a9c2&limit=1';
   const ROSCHART_FALLBACK_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o';
   const BASE_FX_PER_RUB = { RSD: 1.15, EUR: 0.0097, USD: 0.0105 };
-  const STORE_PRICES_UPDATED_LABEL = 'от 15 декабря 2026';
+  const STORE_PRICES_DEFAULT_DATE = '2026-12-15';
+  const STORE_PRICES_MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  function formatSliceDateLabel(isoDate) {
+    const m = String(isoDate || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return 'от 15 декабря 2026';
+    const monthName = STORE_PRICES_MONTHS_GEN[Number(m[2]) - 1] || '';
+    return monthName ? `от ${Number(m[3])} ${monthName} ${m[1]}` : `от ${m[3]}.${m[2]}.${m[1]}`;
+  }
+  const STORE_PRICES_UPDATED_LABEL = formatSliceDateLabel(STORE_PRICES_DEFAULT_DATE);
   let livePriceMeta = { updatedAt: null, periodLabel: '', storeDateLabel: STORE_PRICES_UPDATED_LABEL, fxRate: null, fxUpdatedAt: null, fxSource: '', crowdCount: 0, updatedCount: 0, directCount: 0, source: '' };
   const crowdPricesCache = {};
   const STORE_PRICES_PREFIX = 'sytyi_store_prices_v1_';
@@ -3195,7 +3203,7 @@ window.RationEngine = (() => {
       livePriceMeta = {
         ...livePriceMeta,
         updatedAt: livePriceMeta.updatedAt || Date.now(),
-        storeDateLabel: STORE_PRICES_UPDATED_LABEL,
+        storeDateLabel: livePriceMeta.storeDateLabel || STORE_PRICES_UPDATED_LABEL,
         source: 'Файлы сетей',
       };
     }
@@ -3293,6 +3301,9 @@ window.RationEngine = (() => {
         if (rawStore) {
           const cachedStore = JSON.parse(rawStore);
           if (cachedStore && cachedStore.updatedAt && (Date.now() - cachedStore.updatedAt) < LIVE_TTL_MS && cachedStore.data) {
+            if (cachedStore.sliceDate) {
+              livePriceMeta = { ...livePriceMeta, storeDateLabel: formatSliceDateLabel(cachedStore.sliceDate) };
+            }
             applyStorePricesPayload(targetCid, cachedStore.data);
           }
         }
@@ -3320,17 +3331,23 @@ window.RationEngine = (() => {
       }
     };
 
-    // 1) Сначала загружаем приоритетный JSON цен по сетям (store-prices-{ru,rs,me,us}.json)
+    // 1) Сначала загружаем приоритетный JSON цен по сетям (store-prices-{ru,rs,me,us}.json) и метаданные даты среза
     if (force || !storePricesByCountry[targetCid] || Object.keys(storePricesByCountry[targetCid]).length === 0) {
       const bustStore = force ? `?t=${Date.now()}` : '';
       const fname = `store-prices-${targetCid}.json${bustStore}`;
-      const storeJson = (await fetchJson(`./${fname}`, 3500)) || (await fetchJson(`./data/${fname}`, 3500));
+      const metaName = `store-prices-meta.json${bustStore}`;
+      const [storeJson, storeMetaJson] = await Promise.all([
+        fetchJson(`./${fname}`, 3500).then(r => r || fetchJson(`./data/${fname}`, 3500)),
+        fetchJson(`./${metaName}`, 2500).then(r => r || fetchJson(`./data/${metaName}`, 2500)),
+      ]);
+      const sliceDate = (storeMetaJson && typeof storeMetaJson[targetCid] === 'string') ? storeMetaJson[targetCid] : STORE_PRICES_DEFAULT_DATE;
+      livePriceMeta = { ...livePriceMeta, storeDateLabel: formatSliceDateLabel(sliceDate) };
       if (storeJson && typeof storeJson === 'object') {
         applyStorePricesPayload(targetCid, storeJson);
         livePriceMeta = { ...livePriceMeta, updatedAt: Date.now() };
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(`${STORE_PRICES_PREFIX}${targetCid}`, JSON.stringify({ updatedAt: Date.now(), data: storeJson }));
+            localStorage.setItem(`${STORE_PRICES_PREFIX}${targetCid}`, JSON.stringify({ updatedAt: Date.now(), sliceDate, data: storeJson }));
           }
         } catch (_) {}
       }
