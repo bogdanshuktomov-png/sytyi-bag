@@ -2364,8 +2364,8 @@
         ` : ''}
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
-          <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:44px; padding:10px 16px; font-size:15px; font-weight:800; box-shadow:0 6px 16px rgba(22,138,86,0.20); justify-content:center; margin-bottom:2px;">
-            ${uiIcon('search_cart', 'ui-icon-md')} В магазине
+          <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:66px; padding:14px 18px; font-size:16.5px; font-weight:800; background:var(--danger); border-color:var(--danger); color:#fff; box-shadow:0 6px 16px rgba(220,38,38,0.24); justify-content:center; margin-bottom:2px;">
+            ${uiIcon('search_cart', 'ui-icon-md')} За покупками!
           </button>
 
           ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
@@ -3065,7 +3065,7 @@
           <div>
             <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <img class="ui-icon-sm" src="tab_fridge.png" alt="" decoding="async" />
-              <span>Добавить вручную, что уже лежит дома</span>
+              <span>Уже есть дома</span>
               ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
             </div>
             <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
