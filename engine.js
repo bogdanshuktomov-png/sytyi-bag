@@ -760,19 +760,67 @@ window.RationEngine = (() => {
   function calcRecommendedBudget(profile) {
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
-    const cMeta = getCountryMeta(store.country || profile.country || 'ru');
+    const cid = store.country || profile.country || 'ru';
+    const cMeta = getCountryMeta(cid);
     const bStep = cMeta.budgetStep || 100;
     const periodDays = Number(profile.periodDays) || 7;
     const periodFactor = periodDays / 7;
     const eqPeople = (Number(profile.adults) || 1) + (profile.hasKids ? (Number(profile.kidsCount) || 0) * 0.6 : 0);
     const targets = calcDailyTargets(profile);
     const calMult = Math.max(0.82, Math.min(1.45, (targets.kcal || 2000) / 2000));
-    const baseScale = storeFactor * eqPeople * periodFactor * calMult;
+
+    // 1. Поправка на реальные живые цены выбранной сети (если загружены)
+    let liveMult = 1.0;
+    const sampleIds = ['chicken_breast', 'eggs', 'milk', 'buckwheat', 'rice', 'potato', 'carrot', 'cottage_cheese', 'cheese', 'tomato'];
+    let ratioSum = 0, ratioCnt = 0;
+    for (const id of sampleIds) {
+      const db = window.INGREDIENTS_DB?.[id];
+      if (!db) continue;
+      const liveP = getStoreJsonPrice(cid, store.id, id);
+      const baseP = (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100) * getIngredientCountryFactor(id, cid) * storeFactor;
+      if (liveP != null && baseP > 0) {
+        ratioSum += liveP / baseP;
+        ratioCnt++;
+      }
+    }
+    if (ratioCnt >= 3) {
+      liveMult = Math.max(0.85, Math.min(1.45, ratioSum / ratioCnt));
+    }
+
+    // 2. Поправка на цель (похудение / набор), число приёмов и готовку на 2 дня
+    const goalMult = profile.goal === 'gain' ? 1.05 : (profile.goal === 'lose' ? 0.96 : 1.0);
+    const activeMealsCount = Object.values(profile.myMeals || {}).filter(Boolean).length || 3;
+    const mealsMult = activeMealsCount >= 5 ? 1.12 : (activeMealsCount === 4 ? 1.06 : 1.0);
+    const batchMult = profile.batchCooking === false ? 1.08 : 1.0;
+
+    // 3. Поправка на диету и вкусовую карту
+    let tasteDietMult = 1.0;
+    if (profile.diet === 'pescatarian') tasteDietMult += 0.16;
+    else if (profile.diet === 'vegan') tasteDietMult += 0.04;
+    const tp = profile.tastePrefs || {};
+    const priceyCats = ['fish', 'sweet', 'streetfood', 'asian', 'balkan'];
+    const budgetCats = ['porridge', 'soups', 'classic'];
+    let tasteDelta = 0;
+    priceyCats.forEach(c => {
+      if (tp[c] === 'like') tasteDelta += 0.04;
+      else if (tp[c] === 'exclude') tasteDelta -= 0.02;
+    });
+    budgetCats.forEach(c => {
+      if (tp[c] === 'like') tasteDelta -= 0.03;
+      else if (tp[c] === 'exclude' || tp[c] === 'dislike') tasteDelta += 0.04;
+    });
+    tasteDietMult = Math.max(0.86, Math.min(1.30, tasteDietMult + tasteDelta));
+
+    // 4. Небольшая поправка, если уже отмечены продукты дома
+    const fridgeCnt = Array.isArray(profile.fridgeIds) ? profile.fridgeIds.length : 0;
+    const fridgeMult = fridgeCnt > 0 ? Math.max(0.72, 1 - Math.min(0.28, fridgeCnt * 0.018)) : 1.0;
+
+    const baseScale = storeFactor * liveMult * eqPeople * periodFactor * calMult * goalMult * mealsMult * batchMult * tasteDietMult * fridgeMult;
     const roundStep = v => Math.max(bStep * 4, Math.round(v / bStep) * bStep);
     return {
-      min: roundStep(4200 * baseScale),
-      recommended: roundStep(5800 * baseScale),
-      comfort: roundStep(8000 * baseScale),
+      min: roundStep(4400 * baseScale),
+      recommended: roundStep(6000 * baseScale),
+      comfort: roundStep(8200 * baseScale),
       storeName: store.name,
     };
   }
