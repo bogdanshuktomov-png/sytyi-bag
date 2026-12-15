@@ -180,26 +180,32 @@
 
   const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
 
-  const renderDayPills = (plan, summary, dayIdx, relMult) => `
-    <div class="day-pills">
-      ${plan.days.map((d, idx) => {
-        const info = getDayDateInfo(idx, plan);
-        return `
-          <button class="day-pill ${idx === dayIdx ? 'active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}">
-            <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
-            <div class="day-pill-name">${d.dayShort}</div>
-            <div class="day-pill-body">
-              <div class="day-pill-meta tabular"><strong>${Math.round(summary.daySummaries[idx].dKcal * relMult)}</strong><span>ккал</span></div>
-              <div class="day-pill-date-row tabular">
-                <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
-                <span class="day-pill-date">${info.dateStr}</span>
+  const renderDayPills = (plan, summary, dayIdx, relMult) => {
+    const periodDays = Math.max(1, Math.min(60, Math.round(Number(summary?.periodDays || state.profile.periodDays) || 7)));
+    const shopDayIdx = periodDays <= plan.days.length ? (periodDays - 1) : -1;
+    return `
+      <div class="day-pills">
+        ${plan.days.map((d, idx) => {
+          const info = getDayDateInfo(idx, plan);
+          const isShopDay = idx === shopDayIdx;
+          return `
+            <button class="day-pill ${idx === dayIdx ? 'active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}${isShopDay ? ', день закупки на следующий цикл' : ''}" title="${isShopDay ? 'День закупки на следующий цикл' : ''}">
+              <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
+              ${isShopDay ? `<span class="day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
+              <div class="day-pill-name">${d.dayShort}</div>
+              <div class="day-pill-body">
+                <div class="day-pill-meta tabular"><strong>${Math.round(summary.daySummaries[idx].dKcal * relMult)}</strong><span>ккал</span></div>
+                <div class="day-pill-date-row tabular">
+                  <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
+                  <span class="day-pill-date">${info.dateStr}</span>
+                </div>
               </div>
-            </div>
-          </button>
-        `;
-      }).join('')}
-    </div>
-  `;
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  };
 
   const defaultState = {
     view: 'wizard',
