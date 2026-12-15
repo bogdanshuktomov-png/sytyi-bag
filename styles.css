@@ -2380,6 +2380,10 @@ html.theme-dark .day-pill.active .day-pill-name {
   background: #F9FCFA;
 }
 
+html.theme-dark .shop-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
 .shop-item:last-child {
   border-bottom: none;
 }
