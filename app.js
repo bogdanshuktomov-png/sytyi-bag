@@ -2364,6 +2364,10 @@
         ` : ''}
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
+          <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:44px; padding:10px 16px; font-size:15px; font-weight:800; box-shadow:0 6px 16px rgba(22,138,86,0.20); justify-content:center; margin-bottom:2px;">
+            ${uiIcon('search_cart', 'ui-icon-md')} В магазине
+          </button>
+
           ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
 
           ${isOver ? `
@@ -3050,15 +3054,10 @@
     const homeListIds = getFilteredHomeIds(state.cartFridgeSearch, homeActiveCat, homeSelected);
 
     return `
-      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-        <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:48px; padding:12px 18px; font-size:15.5px; font-weight:800; box-shadow:0 6px 16px rgba(22,138,86,0.22); justify-content:center;">
-          ${uiIcon('search_cart', 'ui-icon-md')} Я в магазине — начать покупки
-        </button>
-        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
-          <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('checklist')} Список</button>
-          <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('link')} Ссылка</button>
-          <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
-        </div>
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:12px;">
+        <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('checklist')} Список</button>
+        <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('link')} Ссылка</button>
+        <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
       </div>
 
       <details id="cart-home-details" class="cart-home-box" ${state.cartHomeOpen ? 'open' : ''}>
@@ -3124,21 +3123,6 @@
           </div>
         ` : ''}
       </div>
-
-      ${(() => {
-        const lm = window.RationEngine.getLivePriceMeta();
-        const isRu = (summary.store.country || 'ru') === 'ru';
-        const periodTxt = isRu
-          ? (lm && lm.periodLabel ? ` (${lm.periodLabel})` : '')
-          : (lm && lm.fxUpdatedAt ? ' (курс + сеть)' : '');
-        const crowdTxt = (lm && lm.crowdCount > 0) ? ` · 👥 ${lm.crowdCount}` : '';
-        return `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding:8px 12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; font-size:12px;">
-            <span style="color:var(--brand-hover); font-weight:700;" class="tabular">🔄 Актуальные цены${periodTxt}${crowdTxt}</span>
-            <button type="button" id="btn-sync-live-prices" class="link-btn" style="font-size:12px; padding:0;">Обновить</button>
-          </div>
-        `;
-      })()}
 
       ${summary.periodDays > 7 ? `
         <div class="callout good" style="margin-top:0; margin-bottom:12px;">
@@ -3718,6 +3702,24 @@
             </div>
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
           </button>
+
+          ${(() => {
+            const lm = window.RationEngine.getLivePriceMeta();
+            const isRu = (summary.store.country || 'ru') === 'ru';
+            const periodTxt = isRu
+              ? (lm && lm.periodLabel ? ` · Росстат (${lm.periodLabel})` : '')
+              : (lm && lm.fxUpdatedAt ? ' · курс + сеть' : '');
+            const crowdTxt = (lm && lm.crowdCount > 0) ? ` · 👥 ${lm.crowdCount}` : '';
+            return `
+              <div class="settings-action-card" style="cursor:default;">
+                <div>
+                  <div class="settings-action-title">🔄 Актуальные цены</div>
+                  <div class="settings-action-sub tabular">Приоритет файлов сетей${periodTxt}${crowdTxt}</div>
+                </div>
+                <button type="button" id="btn-sync-live-prices" class="btn-secondary" style="min-height:34px; padding:6px 12px; font-size:12.5px; flex-shrink:0;">Обновить</button>
+              </div>
+            `;
+          })()}
         </div>
 
         <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
@@ -4417,9 +4419,9 @@
         customRecipes: state.customRecipes,
         recipeEdits: state.recipeEdits,
       });
-      const extraPantry = new Set(['olive_oil', 'spices', 'soy_sauce', 'flour', 'rice_flour', 'sesame', 'honey', 'cocoa']);
-      Object.entries(window.INGREDIENTS_DB).forEach(([id, db]) => {
-        if (db.cat === 'Масла и соусы' || extraPantry.has(id)) {
+      const pantrySpices = new Set(['olive_oil', 'sunflower_oil', 'spices', 'soy_sauce', 'mustard', 'sesame', 'tomato_paste_conc']);
+      Object.keys(window.INGREDIENTS_DB).forEach(id => {
+        if (pantrySpices.has(id)) {
           state.ownedIngredients[id] = true;
         }
       });
@@ -4437,26 +4439,14 @@
 
     document.getElementById('btn-share-family')?.addEventListener('click', () => {
       const encoded = window.RationEngine.encodeShareState(state);
-      const startParam = window.RationEngine.encodeStartAppParam ? window.RationEngine.encodeStartAppParam(state) : '';
       const webUrl = `${location.origin}${location.pathname}#s=${encoded}`;
-      const shareUrl = (TG_BOT_USERNAME && startParam)
-        ? `https://t.me/${TG_BOT_USERNAME}/${TG_APP_SHORT_NAME}?startapp=${startParam}`
-        : webUrl;
-      const shareText = `🛒 Совместная корзина и меню «Сытый Бэг» (Неделя ${state.weekNumber})`;
-
       haptic('medium');
-      if (isTelegramEnv && tg?.openTelegramLink) {
-        const tgShareHref = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
-        try {
-          tg.openTelegramLink(tgShareHref);
-          return;
-        } catch (_) {}
-      }
-      copyText(shareUrl, 'Короткая ссылка на совместную корзину скопирована.');
+      copyText(webUrl, 'Ссылка на корзину скопирована');
     });
 
     document.getElementById('btn-copy-tg')?.addEventListener('click', () => {
-      copyText(buildTelegramExportText(), 'Список покупок скопирован.');
+      haptic('light');
+      copyText(buildTelegramExportText(), 'Список скопирован');
     });
 
     document.getElementById('btn-download-txt')?.addEventListener('click', () => {
@@ -8472,7 +8462,26 @@
 
   function copyText(text, successMsg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          fallbackCopy(text, successMsg);
+        }
+      }, 350);
+      navigator.clipboard.writeText(text).then(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          showToast(successMsg);
+        }
+      }).catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          fallbackCopy(text, successMsg);
+        }
+      });
     } else {
       fallbackCopy(text, successMsg);
     }
@@ -8481,9 +8490,13 @@
   function fallbackCopy(text, successMsg) {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed; top:0; left:0; width:1px; height:1px; opacity:0; font-size:16px;';
     document.body.appendChild(ta);
+    ta.focus();
     ta.select();
-    document.execCommand('copy');
+    try { ta.setSelectionRange(0, text.length); } catch (_) {}
+    try { document.execCommand('copy'); } catch (_) {}
     document.body.removeChild(ta);
     showToast(successMsg);
   }
