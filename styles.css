@@ -7482,3 +7482,365 @@ html.theme-dark .rem-preview-pre {
 .diary-meal-controls-bar .diary-grams-input-wrap {
   margin-top: 0;
 }
+
+/* ===== Compact Step 5: Family & Budget ===== */
+.wiz-compact-panel {
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.wiz-stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wiz-row-title {
+  font-weight: 800;
+  font-size: 14.5px;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.wiz-row-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  line-height: 1.25;
+}
+
+.wiz-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+.wiz-step-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.wiz-step-btn.plus {
+  background: var(--brand-soft);
+  border-color: rgba(22, 138, 86, 0.35);
+  color: var(--brand-hover);
+}
+
+.wiz-step-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.wiz-step-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wiz-step-val {
+  min-width: 24px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.wiz-step-val.muted {
+  color: var(--ink-muted);
+}
+
+.wiz-row-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 11px 0;
+}
+
+.wiz-family-meals-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wiz-family-meals-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.wiz-family-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.wiz-family-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wiz-fam-chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.wiz-fam-chip.active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-hover);
+}
+
+.wiz-sub-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin-bottom: 7px;
+}
+
+.wiz-period-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wiz-period-chip {
+  flex: 1 1 auto;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  transition: all 140ms ease;
+}
+
+.wiz-period-chip.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(22, 138, 86, 0.22);
+}
+
+.wiz-period-custom-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.wiz-period-custom-input {
+  width: 34px;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  outline: none;
+  padding: 2px 0;
+}
+
+.wiz-budget-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wiz-budget-input-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-soft);
+  flex-shrink: 0;
+  transition: border-color 140ms ease;
+}
+
+.wiz-budget-input-pill:focus-within {
+  border-color: var(--brand);
+  background: var(--surface);
+}
+
+.wiz-budget-num {
+  width: 82px;
+  border: none;
+  background: transparent;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--brand);
+  outline: none;
+  padding: 0;
+}
+
+.wiz-budget-curr {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.wiz-budget-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.wiz-preset-chip {
+  padding: 6px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 140ms ease;
+}
+
+.wiz-preset-chip.active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-hover);
+}
+
+.wiz-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  outline: none;
+  cursor: pointer;
+  margin: 14px 0 6px;
+  touch-action: none;
+}
+
+.wiz-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brand);
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  cursor: grab;
+  transition: transform 120ms ease;
+}
+
+.wiz-range-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.1);
+}
+
+.wiz-range-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brand);
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  cursor: grab;
+}
+
+.wiz-range-bounds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.wiz-budget-status {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--brand-soft);
+  color: var(--ink);
+  border: 1px solid rgba(22, 138, 86, 0.2);
+}
+
+.wiz-budget-status.warm {
+  background: var(--accent-soft);
+  border-color: rgba(230, 126, 34, 0.28);
+}
+
+.wiz-budget-status.warn {
+  background: var(--danger-soft);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.wiz-budget-status strong {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.wiz-budget-status span {
+  color: var(--ink-muted);
+}
+
+html.theme-dark .wiz-period-custom-wrap {
+  background: var(--surface-soft);
+}
+
+html.theme-dark .wiz-step-btn.plus,
+html.theme-dark .wiz-fam-chip.active,
+html.theme-dark .wiz-preset-chip.active {
+  color: var(--brand-hover);
+}

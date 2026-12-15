@@ -14,10 +14,10 @@
 
   const STEP_META = [
     { name: 'Магазин', title: 'Выбери свой магазин', sub: 'Подстроим цены и упаковки под твой магазин' },
-    { name: 'Семья и бюджет', title: 'Кто будет питаться и бюджет', sub: 'Подстроим размер порций, период закупки и чек на кассе' },
     { name: 'Цель и КБЖУ', title: 'Твоя цель и режим питания', sub: 'Рассчитаем точную норму КБЖУ и приёмы пищи на каждый день.' },
     { name: 'Вкусы и фильтры', title: 'Что ты любишь есть?', sub: 'Отметь направления, технику дома и при желании стоп-лист.' },
     { name: 'Что есть дома', title: 'Что уже есть дома?', sub: 'Отметь продукты в холодильнике - подстроим меню и вычтем их из чека (необязательно).' },
+    { name: 'Семья и бюджет', title: 'Кто будет питаться и бюджет', sub: 'Подстроим размер порций, период закупки и чек на кассе' },
   ];
 
   const POPULAR_FRIDGE_IDS = [
@@ -1196,19 +1196,12 @@
     }
     if (step === 2) {
       return `
-        ${renderLegacyBlock(2)}
-        <div class="step-section-divider">${uiIcon('budget_wallet', 'ui-icon-md')} Период закупки и бюджет</div>
-        ${renderLegacyBlock(4)}
-      `;
-    }
-    if (step === 3) {
-      return `
         ${renderLegacyBlock(5)}
         <div class="step-section-divider">${uiIcon('meal_dinner', 'ui-icon-md')} Приёмы пищи в день</div>
         ${renderLegacyBlock(3)}
       `;
     }
-    if (step === 4) {
+    if (step === 3) {
       const matchInfo = window.RationEngine.countMatchingRecipes(p);
       const stopsCount = (p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0);
       return `
@@ -1236,7 +1229,7 @@
         </details>
       `;
     }
-    if (step === 5) {
+    if (step === 4) {
       const selected = new Set(p.fridgeIds || []);
       const fridgeActiveCat = state.fridgeCat || 'popular';
       const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
@@ -1244,7 +1237,7 @@
         <div class="mascot-tip-card">
           <img class="mascot-tip-img" src="tab_fridge.png" alt="Холодильник" loading="lazy" decoding="async" style="object-fit:contain;" />
           <div class="mascot-tip-text">
-            <strong>Экономия с первого дня:</strong> выбери продукты, которые уже лежат дома - мы подберём блюда вокруг них и уберём лишнее из списка покупок. Если ничего нет или лень отмечать - просто жми <strong>«Просчитать рацион»</strong>.
+            <strong>Экономия с первого дня:</strong> выбери продукты, которые уже лежат дома - мы подберём блюда вокруг них и уберём лишнее из списка покупок. Если ничего нет или лень отмечать - просто жми <strong>«Далее»</strong>.
           </div>
         </div>
 
@@ -1272,6 +1265,12 @@
           </div>
           ${selected.size > 0 ? `<button type="button" id="btn-wiz-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
         </div>
+      `;
+    }
+    if (step === 5) {
+      return `
+        ${renderLegacyBlock(2)}
+        ${renderLegacyBlock(4)}
       `;
     }
     return '';
@@ -1399,48 +1398,62 @@
     }
 
     if (step === 2) {
-      const totalPeople = p.adults + (p.hasKids ? p.kidsCount : 0);
-      const infoTitle = totalPeople === 1 ? 'Готовим на одного' : `Готовим на семью (${totalPeople} чел.)`;
-      const infoText = totalPeople === 1
-        ? 'Каждое блюдо - одна порция, без лишних остатков.'
-        : 'На следующем шаге выберешь, какие приёмы пищи общие, а какие - только для тебя.';
+      const kidsVal = p.hasKids ? (p.kidsCount || 1) : 0;
+      const totalPeople = p.adults + kidsVal;
+      const mealChips = [
+        { key: 'breakfast', label: 'Завтрак' },
+        { key: 'second_breakfast', label: '2-й завтрак' },
+        { key: 'lunch', label: 'Обед' },
+        { key: 'lunch_2', label: '2-й обед' },
+        { key: 'snack', label: 'Перекус' },
+        { key: 'afternoon_snack', label: 'Полдник' },
+        { key: 'dinner', label: 'Ужин' },
+      ].filter(m => p.myMeals?.[m.key]);
 
       return `
-        <div class="panel">
-          <div class="panel-label">ВЗРОСЛЫЕ</div>
-          <div class="counter-row">
-            <button class="counter-btn" id="adults-minus">−</button>
-            <div class="counter-val tabular">${p.adults}</div>
-            <button class="counter-btn plus" id="adults-plus">+</button>
-          </div>
-          <div style="text-align:center; font-size:13px; color:var(--ink-muted);">Влияет на размер порций и объём закупки</div>
-        </div>
-
-        <div class="panel">
-          <div class="toggle-row">
+        <div class="panel wiz-compact-panel">
+          <div class="wiz-stepper-row">
             <div>
-              <div style="font-weight:800; font-size:15px;">Есть дети?</div>
-              <div style="font-size:13px; color:var(--ink-muted);">Порции меньше (×0.6), меню мягче</div>
+              <div class="wiz-row-title">Взрослые</div>
+              <div class="wiz-row-sub">от 14 лет · обычная порция</div>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="kids-toggle" ${p.hasKids ? 'checked' : ''} />
-              <span class="slider-pill"></span>
-            </label>
+            <div class="wiz-stepper">
+              <button type="button" class="wiz-step-btn" id="adults-minus" aria-label="Уменьшить взрослых" ${p.adults <= 1 ? 'disabled' : ''}>−</button>
+              <span class="wiz-step-val tabular">${p.adults}</span>
+              <button type="button" class="wiz-step-btn plus" id="adults-plus" aria-label="Увеличить взрослых">+</button>
+            </div>
           </div>
-          ${p.hasKids ? `
-            <div class="counter-row" style="margin-top:14px; margin-bottom:2px;">
-              <button class="counter-btn" id="kids-minus">−</button>
-              <div class="counter-val tabular" style="font-size:30px;">${p.kidsCount}</div>
-              <button class="counter-btn plus" id="kids-plus">+</button>
+
+          <div class="wiz-row-divider"></div>
+
+          <div class="wiz-stepper-row">
+            <div>
+              <div class="wiz-row-title">Дети</div>
+              <div class="wiz-row-sub">порция ×0.6 · мягкое меню</div>
+            </div>
+            <div class="wiz-stepper">
+              <button type="button" class="wiz-step-btn" id="kids-minus" aria-label="Уменьшить детей" ${kidsVal <= 0 ? 'disabled' : ''}>−</button>
+              <span class="wiz-step-val tabular ${kidsVal === 0 ? 'muted' : ''}">${kidsVal}</span>
+              <button type="button" class="wiz-step-btn plus" id="kids-plus" aria-label="Увеличить детей">+</button>
+            </div>
+          </div>
+
+          ${totalPeople > 1 && mealChips.length > 0 ? `
+            <div class="wiz-row-divider"></div>
+            <div class="wiz-family-meals-box">
+              <div class="wiz-family-meals-head">
+                <span>Общие приёмы на ${totalPeople} чел.</span>
+                <span class="wiz-family-hint">одной кастрюлей</span>
+              </div>
+              <div class="wiz-family-chips">
+                ${mealChips.map(m => `
+                  <button type="button" class="wiz-fam-chip ${p.familyMeals?.[m.key] ? 'active' : ''}" data-fam-meal="${m.key}">
+                    ${p.familyMeals?.[m.key] ? '✓ ' : ''}${m.label}
+                  </button>
+                `).join('')}
+              </div>
             </div>
           ` : ''}
-        </div>
-
-        <div class="callout">
-          <div>
-            <strong>${infoTitle}</strong><br/>
-            <span style="color:var(--ink-muted); font-size:13.5px;">${infoText}</span>
-          </div>
         </div>
       `;
     }
@@ -1523,62 +1536,75 @@
       const perPersonWeek = Math.round((p.weeklyBudget / periodFactor) / eqPeople);
       const perDay = Math.round(p.weeklyBudget / periodDays);
 
+      const daysUntilSunday = Math.max(1, Math.min(7, 7 - getTodayWeekIndex()));
+      const periodPresets = [
+        { days: daysUntilSunday, label: `До вс (${daysUntilSunday})` },
+        { days: 7, label: '7 дн.' },
+        { days: 14, label: '14 дн.' },
+        { days: 30, label: '30 дн.' },
+      ];
+
       const recB = window.RationEngine.calcRecommendedBudget(p);
-      let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = `Рекомендуемый бюджет для «${recB.storeName}»`, calloutText = `Эконом: от ${fmtM(recB.min)} · Оптимально: ${fmtM(recB.recommended)} · Комфорт: ${fmtM(recB.comfort)}. Корзина сразу подстроится под твою сумму.`;
+      let tierTitle = 'Оптимально', calloutCls = 'good', calloutText = `Баланс цены и разнообразия для «${recB.storeName}».`;
       if (p.weeklyBudget < recB.min) {
-        tierTitle = 'Ниже минимума целых упаковок';
-        tierSub = `В «${recB.storeName}» минимум на ${periodMeta.genitive} - от ${fmtM(recB.min)}`;
+        tierTitle = 'Ниже минимума';
         calloutCls = 'warn';
-        calloutTitle = `Реалистичный минимум - от ${fmtM(recB.min)}`;
-        calloutText = `Целые упаковки на всю норму КБЖУ стоят минимум ~${fmtM(recB.min)}. Мы максимально сожмём чек, а если отметишь продукты, которые уже есть дома - уложимся точно!`;
+        calloutText = `Минимум целых упаковок в «${recB.storeName}» — от ${fmtM(recB.min)}. Максимально сожмём чек.`;
       } else if (p.weeklyBudget < recB.recommended * 0.92) {
         tierTitle = 'Экономный режим';
-        tierSub = 'Упор на крупы, курицу, яйца и общие упаковки без лишних трат';
         calloutCls = 'warm';
-        calloutTitle = 'Плотный бюджет - включён режим экономии';
-        calloutText = `Подберём сытные блюда из общих продуктов, чтобы уложиться в ${fmtM(p.weeklyBudget)}. Комфортный ориентир - ${fmtM(recB.recommended)}.`;
+        calloutText = `Упор на крупы, курицу, яйца и общие упаковки (ориентир ${fmtM(recB.recommended)}).`;
       } else if (p.weeklyBudget >= recB.comfort) {
         tierTitle = 'Свободно';
-        tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
         calloutCls = 'good';
-        calloutTitle = 'Комфортный бюджет';
-        calloutText = 'Хватит с запасом - сможем добавить лосось, креветки, ягоды и заготовки.';
+        calloutText = 'Хватит с запасом — добавим красную рыбу, креветки, ягоды и заготовки.';
       }
 
+      const isEconActive = Math.abs(p.weeklyBudget - recB.min) <= bStep;
+      const isComfortActive = Math.abs(p.weeklyBudget - recB.comfort) <= bStep;
+      const isRecActive = !isEconActive && !isComfortActive && Math.abs(p.weeklyBudget - recB.recommended) <= bStep * 2;
+
       return `
-        <div class="section-caption" style="margin-top:0;">ПЕРИОД ЗАКУПКИ</div>
-        ${renderPeriodRoulette('wiz', periodDays)}
+        <div class="panel wiz-compact-panel">
+          <div class="wiz-sub-label">ПЕРИОД ЗАКУПКИ</div>
+          <div class="wiz-period-row">
+            ${periodPresets.map(pr => `
+              <button type="button" class="wiz-period-chip ${periodDays === pr.days ? 'active' : ''}" data-wiz-period="${pr.days}">${pr.label}</button>
+            `).join('')}
+            <label class="wiz-period-custom-wrap" title="Указать своё число дней (1–60)">
+              <input id="wiz-period-days-input" class="wiz-period-custom-input tabular" type="number" min="1" max="60" value="${periodDays}" aria-label="Количество дней" />
+              <span>дн.</span>
+            </label>
+          </div>
 
-        <div class="budget-hero">
-          <div style="font-size:12px; font-weight:800; color:var(--ink-muted); letter-spacing:0.04em; margin-bottom:6px;">
-            БЮДЖЕТ НА ${periodMeta.genitive.toUpperCase()}
-          </div>
-          <div class="budget-input-wrap">
-            <input id="budget-input" class="budget-input tabular" type="number" min="${bStep * 2}" max="${maxBudget * 4}" step="${bStep}" value="${p.weeklyBudget}" />
-            <span class="budget-currency">${cMeta.currency}</span>
-          </div>
-          <div id="budget-per-info" style="font-size:13.5px; color:var(--ink-muted); margin-top:8px;" class="tabular">
-            ≈ ${fmtM(perPersonWeek)} на чел. в неделю · ${fmtM(perDay)} в день
-          </div>
-          <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:10px;">
-            <button type="button" class="custom-period-chip" data-set-budget="${recB.min}">Эконом: ${fmtM(recB.min)}</button>
-            <button type="button" class="custom-period-chip active" data-set-budget="${recB.recommended}">💡 Рекомендуем: ${fmtM(recB.recommended)}</button>
-            <button type="button" class="custom-period-chip" data-set-budget="${recB.comfort}">Комфорт: ${fmtM(recB.comfort)}</button>
-          </div>
-          <div id="budget-tier-title" style="margin-top:14px; font-weight:800; font-size:18px;">${tierTitle}</div>
-          <div id="budget-tier-sub" style="font-size:13.5px; color:var(--ink-muted);">${tierSub}</div>
-        </div>
+          <div class="wiz-row-divider"></div>
 
-        <input id="budget-slider" class="range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="${bStep}" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
-        <div class="range-bounds tabular">
-          <span>${fmtM(minBudget)}<br/><small>минимум</small></span>
-          <span style="text-align:right;">${fmtM(maxBudget)}+</span>
-        </div>
+          <div class="wiz-budget-top">
+            <div>
+              <div class="wiz-row-title">Бюджет на ${periodMeta.genitive}</div>
+              <div id="budget-per-info" class="wiz-row-sub tabular">≈ ${fmtM(perPersonWeek)}/нед. на чел. · ${fmtM(perDay)}/день</div>
+            </div>
+            <div class="wiz-budget-input-pill">
+              <input id="budget-input" class="wiz-budget-num tabular" type="number" min="${bStep * 2}" max="${maxBudget * 4}" step="${bStep}" value="${p.weeklyBudget}" aria-label="Бюджет" />
+              <span class="wiz-budget-curr">${cMeta.currency}</span>
+            </div>
+          </div>
 
-        <div id="budget-callout" class="callout ${calloutCls}" style="margin-top:16px;">
-          <div>
-            <strong id="budget-callout-title">${calloutTitle}</strong><br/>
-            <span id="budget-callout-text" style="font-size:13.5px; color:var(--ink-muted);">${calloutText}</span>
+          <div class="wiz-budget-presets">
+            <button type="button" class="wiz-preset-chip ${isEconActive ? 'active' : ''}" data-set-budget="${recB.min}">Эконом · ${fmtM(recB.min)}</button>
+            <button type="button" class="wiz-preset-chip ${isRecActive ? 'active' : ''}" data-set-budget="${recB.recommended}">💡 Оптимум · ${fmtM(recB.recommended)}</button>
+            <button type="button" class="wiz-preset-chip ${isComfortActive ? 'active' : ''}" data-set-budget="${recB.comfort}">Комфорт · ${fmtM(recB.comfort)}</button>
+          </div>
+
+          <input id="budget-slider" class="wiz-range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="${bStep}" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
+          <div class="wiz-range-bounds tabular">
+            <span>от ${fmtM(minBudget)}</span>
+            <span>${fmtM(maxBudget)}+</span>
+          </div>
+
+          <div id="budget-callout" class="wiz-budget-status ${calloutCls}">
+            <strong id="budget-tier-title">${tierTitle}</strong>
+            <span id="budget-callout-text">${calloutText}</span>
           </div>
         </div>
       `;
@@ -2089,9 +2115,26 @@
 
     document.getElementById('adults-minus')?.addEventListener('click', () => { state.profile.adults = Math.max(1, state.profile.adults - 1); render(); });
     document.getElementById('adults-plus')?.addEventListener('click', () => { state.profile.adults = Math.min(8, state.profile.adults + 1); render(); });
-    document.getElementById('kids-toggle')?.addEventListener('change', e => { state.profile.hasKids = e.target.checked; render(); });
-    document.getElementById('kids-minus')?.addEventListener('click', () => { state.profile.kidsCount = Math.max(1, state.profile.kidsCount - 1); render(); });
-    document.getElementById('kids-plus')?.addEventListener('click', () => { state.profile.kidsCount = Math.min(6, state.profile.kidsCount + 1); render(); });
+    document.getElementById('kids-minus')?.addEventListener('click', () => {
+      if (!state.profile.hasKids) return;
+      const cur = state.profile.kidsCount || 1;
+      if (cur <= 1) {
+        state.profile.hasKids = false;
+        state.profile.kidsCount = 1;
+      } else {
+        state.profile.kidsCount = cur - 1;
+      }
+      render();
+    });
+    document.getElementById('kids-plus')?.addEventListener('click', () => {
+      if (!state.profile.hasKids) {
+        state.profile.hasKids = true;
+        state.profile.kidsCount = 1;
+      } else {
+        state.profile.kidsCount = Math.min(6, (state.profile.kidsCount || 1) + 1);
+      }
+      render();
+    });
 
     document.querySelectorAll('[data-meal-preset]').forEach(el => {
       el.addEventListener('click', () => {
@@ -2128,7 +2171,12 @@
       }
     };
 
-    bindPeriodRoulette('wiz', state.profile.periodDays, applyWizardPeriodDays);
+    document.querySelectorAll('[data-wiz-period]').forEach(btn => {
+      btn.addEventListener('click', () => applyWizardPeriodDays(btn.dataset.wizPeriod));
+    });
+    document.getElementById('wiz-period-days-input')?.addEventListener('change', e => {
+      applyWizardPeriodDays(e.target.value);
+    });
 
     document.querySelectorAll('[data-set-budget]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2140,25 +2188,29 @@
     const updateBudgetLiveUI = (val, fromInput = false) => {
       state.profile.weeklyBudget = val;
       const p = state.profile;
+      const cMeta = window.RationEngine.getCountryMeta(p.country || 'ru');
+      const fmtM = v => window.RationEngine.formatMoney(v, p.country || 'ru');
+      const bStep = cMeta.budgetStep || 100;
       const periodDays = Number(p.periodDays) || 7;
       const periodFactor = periodDays / 7;
       const eqPeople = p.adults + (p.hasKids ? p.kidsCount * 0.6 : 0);
       const perPersonWeek = Math.round((val / periodFactor) / eqPeople);
       const perDay = Math.round(val / periodDays);
 
-      let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = 'Хороший бюджет', calloutText = 'Хватит на птицу, рыбу, сезонные овощи и фрукты.';
-      if (perPersonWeek < 3200) {
+      const recB = window.RationEngine.calcRecommendedBudget(p);
+      let tierTitle = 'Оптимально', calloutCls = 'good', calloutText = `Баланс цены и разнообразия для «${recB.storeName}».`;
+      if (val < recB.min) {
+        tierTitle = 'Ниже минимума';
+        calloutCls = 'warn';
+        calloutText = `Минимум целых упаковок в «${recB.storeName}» — от ${fmtM(recB.min)}. Максимально сожмём чек.`;
+      } else if (val < recB.recommended * 0.92) {
         tierTitle = 'Экономный режим';
-        tierSub = 'Упор на крупы, курицу, яйца и сезонные овощи';
         calloutCls = 'warm';
-        calloutTitle = 'Плотный бюджет';
-        calloutText = 'Соберём сытное и недорогое меню без дорогих деликатесов.';
-      } else if (perPersonWeek >= 5500) {
+        calloutText = `Упор на крупы, курицу, яйца и общие упаковки (ориентир ${fmtM(recB.recommended)}).`;
+      } else if (val >= recB.comfort) {
         tierTitle = 'Свободно';
-        tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
         calloutCls = 'good';
-        calloutTitle = 'Комфортный бюджет';
-        calloutText = 'Хватит с запасом - сможем добавить лосось, креветки, ягоды и заготовки.';
+        calloutText = 'Хватит с запасом — добавим красную рыбу, креветки, ягоды и заготовки.';
       }
 
       const inp = document.getElementById('budget-input');
@@ -2167,17 +2219,18 @@
       if (sld && fromInput) sld.value = String(Math.min(Number(sld.max), Math.max(Number(sld.min), val)));
 
       const perInfo = document.getElementById('budget-per-info');
-      if (perInfo) perInfo.textContent = `≈ ${window.RationEngine.formatRub(perPersonWeek)} на чел. в неделю · ${window.RationEngine.formatRub(perDay)} в день`;
+      if (perInfo) perInfo.textContent = `≈ ${fmtM(perPersonWeek)}/нед. на чел. · ${fmtM(perDay)}/день`;
       const tTitle = document.getElementById('budget-tier-title');
       if (tTitle) tTitle.textContent = tierTitle;
-      const tSub = document.getElementById('budget-tier-sub');
-      if (tSub) tSub.textContent = tierSub;
       const callout = document.getElementById('budget-callout');
-      if (callout) callout.className = `callout ${calloutCls}`;
-      const cTitle = document.getElementById('budget-callout-title');
-      if (cTitle) cTitle.textContent = calloutTitle;
+      if (callout) callout.className = `wiz-budget-status ${calloutCls}`;
       const cText = document.getElementById('budget-callout-text');
       if (cText) cText.textContent = calloutText;
+
+      document.querySelectorAll('[data-set-budget]').forEach(btn => {
+        const target = Number(btn.dataset.setBudget);
+        btn.classList.toggle('active', Math.abs(val - target) <= bStep);
+      });
     };
 
     document.getElementById('budget-slider')?.addEventListener('input', e => {
@@ -2188,10 +2241,14 @@
     });
     document.getElementById('budget-input')?.addEventListener('input', e => {
       const val = Number(e.target.value);
-      if (val >= 1500 && val <= 500000) updateBudgetLiveUI(val, true);
+      const bStep = window.RationEngine.getCountryMeta(state.profile.country || 'ru').budgetStep || 100;
+      if (val >= bStep * 2 && val <= 1000000) updateBudgetLiveUI(val, true);
     });
     document.getElementById('budget-input')?.addEventListener('change', e => {
-      const val = Math.max(1500, Math.min(500000, Number(e.target.value) || 6000));
+      const cMeta = window.RationEngine.getCountryMeta(state.profile.country || 'ru');
+      const bStep = cMeta.budgetStep || 100;
+      const fallback = Math.round(6000 * (cMeta.priceScale || 1));
+      const val = Math.max(bStep * 2, Math.min(1000000, Number(e.target.value) || fallback));
       updateBudgetLiveUI(val, false);
       saveState();
     });
