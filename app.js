@@ -6317,7 +6317,7 @@
 
     document.getElementById('modal-body').innerHTML = `
       <div style="font-size:13.5px; color:var(--ink-muted); line-height:1.48; margin-bottom:16px;">
-        Все текущие настройки, профиль, выбранный магазин, меню, корзина, стоп-лист, остатки и дневник будут удалены. Приложение откроется с первого шага, как при первом запуске.
+        Все текущие настройки, профиль, выбранный магазин, меню, корзина, стоп-лист, остатки и дневник будут удалены (твои сохранённые рецепты останутся). Приложение откроется с первого шага, как при первом запуске.
       </div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
         <button type="button" id="btn-confirm-reset-cancel" class="btn-secondary" style="justify-content:center; min-height:44px; font-weight:800;">
@@ -6334,15 +6334,20 @@
     });
 
     document.getElementById('btn-confirm-reset-yes')?.addEventListener('click', () => {
+      const savedCustomRecipes = Array.isArray(state.customRecipes) ? JSON.parse(JSON.stringify(state.customRecipes)) : [];
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       state = JSON.parse(JSON.stringify(defaultState));
+      state.customRecipes = savedCustomRecipes;
       state.activeDay = 0;
+      saveState();
       try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('warning'); } catch (_) {}
       closeRecipeModal();
       applyTheme();
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast('🔄 Всё сброшено - можно настроить с чистого листа!');
+      showToast(savedCustomRecipes.length > 0
+        ? '🔄 Всё сброшено, твои рецепты сохранены!'
+        : '🔄 Всё сброшено - можно настроить с чистого листа!');
     });
 
     document.getElementById('recipe-modal').classList.remove('hidden');
