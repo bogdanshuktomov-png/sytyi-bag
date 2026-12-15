@@ -3139,15 +3139,24 @@
         : summary.store.name;
 
       const toBuyGrouped = {};
-      const boughtItems = [];
+      const boughtInStore = [];
+      const atHomeItems = [];
       activeItems.forEach(item => {
         if (item.owned) {
-          boughtItems.push(item);
+          if (item.fromFridge || item.coveredByCarryover) {
+            atHomeItems.push(item);
+          } else {
+            boughtInStore.push(item);
+          }
         } else {
           if (!toBuyGrouped[item.cat]) toBuyGrouped[item.cat] = [];
           toBuyGrouped[item.cat].push(item);
         }
       });
+      const toBuyCount = activeItems.length - boughtInStore.length - atHomeItems.length;
+      const smShopTotal = toBuyCount + boughtInStore.length;
+      const smShopBought = boughtInStore.length;
+      const smShopPct = smShopTotal > 0 ? Math.round((smShopBought / smShopTotal) * 100) : 100;
 
       return `
         <div class="store-mode-bar">
@@ -3155,7 +3164,7 @@
             <div>
               <div style="font-weight:800; font-size:15px;">🛍️ В магазине · ${smTitle}</div>
               <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
-                Куплено <strong>${smBoughtCount} из ${smTotalCount}</strong> · весь закуп ≈ <strong>${window.RationEngine.formatRub(smTotalCost)}</strong>
+                В тележке <strong>${smShopBought} из ${smShopTotal}</strong> · к оплате ≈ <strong>${window.RationEngine.formatRub(smTotalCost)}</strong>
               </div>
             </div>
             <button type="button" id="btn-toggle-store-mode" class="btn-secondary" style="padding:7px 12px; font-size:12.5px;">Выйти</button>
@@ -3169,7 +3178,7 @@
             </div>
           ` : ''}
           <div class="store-progress-track">
-            <div class="store-progress-fill" style="width:${smPct}%;"></div>
+            <div class="store-progress-fill" style="width:${smShopPct}%;"></div>
           </div>
         </div>
 
@@ -3177,7 +3186,7 @@
           <div class="panel" style="text-align:center; padding:24px 16px;">
             <div style="font-size:32px; margin-bottom:6px;">🎉</div>
             <div style="font-weight:800; font-size:17px;">Всё в тележке!</div>
-            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${smTotalCount} позиций отмечены - можно на кассу.</div>
+            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${smShopTotal} позиций к покупке отмечены - можно на кассу.</div>
           </div>
         ` : Object.entries(toBuyGrouped).map(([cat, items]) => `
           <div class="shop-cat-card">
@@ -3218,15 +3227,32 @@
           </div>
         `).join('')}
 
-        ${boughtItems.length > 0 ? `
+        ${boughtInStore.length > 0 ? `
           <details class="store-bought-box">
-            <summary>✓ В тележке (${boughtItems.length})</summary>
+            <summary>✓ В тележке (${boughtInStore.length})</summary>
             <div style="margin-top:8px;">
-              ${boughtItems.map(item => `
+              ${boughtInStore.map(item => `
                 <div class="shop-item owned" data-toggle-owned="${item.id}">
                   <div class="shop-item-left">
                     <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
                     <span style="font-weight:700; font-size:14px;">${item.name}</span>
+                  </div>
+                  <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        ` : ''}
+
+        ${atHomeItems.length > 0 ? `
+          <details class="store-bought-box" style="margin-top:8px;">
+            <summary>🏠 Уже дома (${atHomeItems.length})</summary>
+            <div style="margin-top:8px;">
+              ${atHomeItems.map(item => `
+                <div class="shop-item owned" data-toggle-owned="${item.id}">
+                  <div class="shop-item-left">
+                    <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
+                    <span style="font-weight:700; font-size:14px;">${item.name} <span class="fridge-pill">дома</span></span>
                   </div>
                   <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
                 </div>
