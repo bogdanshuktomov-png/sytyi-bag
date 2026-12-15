@@ -2364,7 +2364,7 @@
         ` : ''}
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
-          <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:66px; padding:14px 18px; font-size:16.5px; font-weight:800; background:var(--danger); border-color:var(--danger); color:#fff; box-shadow:0 6px 16px rgba(220,38,38,0.24); justify-content:center; margin-bottom:2px;">
+          <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:66px; padding:14px 18px; font-size:16.5px; font-weight:800; justify-content:center; margin-bottom:2px;">
             ${uiIcon('search_cart', 'ui-icon-md')} За покупками!
           </button>
 
