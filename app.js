@@ -6849,7 +6849,7 @@
         : 100;
       const emoji = f.type === 'chain' ? '🍔' : (f.type === 'branded' ? '🏷️' : '🥗');
       return {
-        id: `pk_${f.id || idx}`,
+        id: f.id ? `pk_${f.id}` : `pk_${Date.now()}_${idx}`,
         perekId: f.id || null,
         name: `${String(f.name || '').trim()}${brandName}`,
         emoji,
@@ -6922,7 +6922,7 @@
           const rawBrand = Array.isArray(pr.brands) ? pr.brands[0] : (pr.brands ? String(pr.brands).split(',')[0] : '');
           const brand = rawBrand && rawBrand.trim() ? ` (${rawBrand.trim()})` : '';
           return {
-            id: `off_${pr.code || i}`,
+            id: pr.code ? `off_${pr.code}` : `off_${Date.now()}_${i}`,
             name: `${String(pr.product_name).trim()}${brand}`,
             emoji: '🌐',
             photo: pr.image_front_small_url || '',
@@ -7356,7 +7356,7 @@
             `).join('')}
           </div>
           <div class="extra-picker-list">
-            ${filtered.map(item => `
+            ${filtered.map((item, idx) => `
               <div class="extra-picker-row">
                 <div class="extra-picker-info">
                   <div class="extra-picker-name" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -7369,9 +7369,9 @@
                   <div class="extra-picker-meta tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
                 </div>
                 <div class="extra-picker-actions">
-                  <input type="number" class="extra-qty-inp tabular" data-qty-for="${item.id}" min="1" max="2000" value="${item.defaultQty}" />
+                  <input type="number" class="extra-qty-inp tabular" data-qty-idx="${idx}" min="1" max="2000" value="${item.defaultQty}" />
                   <span class="extra-unit-lbl">${item.unit}</span>
-                  <button type="button" class="btn-primary extra-add-btn" data-add-extra-id="${item.id}">+</button>
+                  <button type="button" class="btn-primary extra-add-btn" data-add-extra-idx="${idx}">+</button>
                 </div>
               </div>
             `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено - попробуй «🌐 Онлайн» или «➕ Своё».</div>'}
@@ -7407,7 +7407,7 @@
           ${offError ? `<div style="padding:10px; font-size:13px; color:var(--ink-muted); text-align:center;">${offError}</div>` : ''}
           ${offResults.length > 0 ? `
             <div class="extra-picker-list" style="margin-bottom:12px;">
-              ${offResults.map(item => `
+              ${offResults.map((item, idx) => `
                 <div class="extra-picker-row">
                   <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
                     ${item.photo ? `<img class="off-thumb" src="${item.photo}" alt="" loading="lazy" decoding="async" />` : `<span style="font-size:20px; width:34px; text-align:center; flex-shrink:0;">${item.emoji || '🌐'}</span>`}
@@ -7420,9 +7420,9 @@
                     </div>
                   </div>
                   <div class="extra-picker-actions">
-                    <input type="number" class="extra-qty-inp tabular" data-off-qty="${item.id}" min="1" max="2000" value="${item.defaultQty}" />
+                    <input type="number" class="extra-qty-inp tabular" data-off-qty-idx="${idx}" min="1" max="2000" value="${item.defaultQty}" />
                     <span class="extra-unit-lbl">${item.unit || 'г'}</span>
-                    <button type="button" class="btn-primary extra-add-btn" data-add-off-id="${item.id}">+</button>
+                    <button type="button" class="btn-primary extra-add-btn" data-add-off-idx="${idx}">+</button>
                   </div>
                 </div>
               `).join('')}
@@ -8265,12 +8265,12 @@
           e.target.value = '';
         }
       });
-      document.querySelectorAll('[data-add-off-id]').forEach(btn => {
+      document.querySelectorAll('[data-add-off-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const id = btn.dataset.addOffId;
-          const item = offResults.find(x => x.id === id);
+          const idx = Number(btn.dataset.addOffIdx);
+          const item = offResults[idx];
           if (!item) return;
-          const qtyInp = document.querySelector(`[data-off-qty="${id}"]`);
+          const qtyInp = document.querySelector(`[data-off-qty-idx="${idx}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
           document.getElementById('recipe-modal').classList.add('hidden');
           addExtraToDay(dayIdx, item, qty, diaryMealKey);
@@ -8344,12 +8344,12 @@
         startScanner();
       });
 
-      document.querySelectorAll('[data-add-extra-id]').forEach(btn => {
+      document.querySelectorAll('[data-add-extra-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const id = btn.dataset.addExtraId;
-          const item = filtered.find(x => x.id === id) || catalog.find(x => x.id === id);
+          const idx = Number(btn.dataset.addExtraIdx);
+          const item = filtered[idx];
           if (!item) return;
-          const qtyInp = document.querySelector(`[data-qty-for="${id}"]`);
+          const qtyInp = document.querySelector(`[data-qty-idx="${idx}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
           document.getElementById('recipe-modal').classList.add('hidden');
           addExtraToDay(dayIdx, item, qty, diaryMealKey);
