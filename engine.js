@@ -610,6 +610,12 @@ window.RationEngine = (() => {
 
       if (!hasRequiredAppliances(r, selectedAppliances)) return false;
 
+      const tastePrefs = profile.tastePrefs || {};
+      if (Object.values(tastePrefs).includes('exclude')) {
+        const rCats = getRecipeTasteCategories(r);
+        if (rCats.some(cid => tastePrefs[cid] === 'exclude')) return false;
+      }
+
       if (!ignoreTime && profile.maxCookTime && profile.maxCookTime < 99) {
         if (r.time > profile.maxCookTime) return false;
       }
@@ -693,6 +699,8 @@ window.RationEngine = (() => {
     { id: 'fish', label: 'Рыба и морепродукты', emoji: '🐟', photo: 'lunch_fish.jpg' },
     { id: 'bowls', label: 'Салаты и боулы', emoji: '🥗', photo: 'dinner_salad.jpg' },
     { id: 'balkan', label: 'Балканская кухня', emoji: '🇷🇸', photo: 'ext_l_1.jpg' },
+    { id: 'vegetarian', label: 'Вегетарианское', emoji: '🥬', photo: 'bean_chickpea_bowl.jpg' },
+    { id: 'vegan', label: 'Веганские блюда', emoji: '🌱', photo: 'b26_vegan_chickpea_toast.jpg' },
   ];
 
   function getRecipeTasteCategories(recipe) {
@@ -712,6 +720,10 @@ window.RationEngine = (() => {
     if (text.includes('каш') || text.includes('овсян') || text.includes('гречк') || text.includes('булгур')) cats.push('porridge');
     if (text.includes('сладк') || text.includes('панкейк') || text.includes('брауни') || text.includes('мусс') || text.includes('десерт') || text.includes('кекс') || text.includes('пудинг') || text.includes('смузи')) cats.push('sweet');
     if (text.includes('салат') || text.includes('боул') || text.includes('поке')) cats.push('bowls');
+    if (Array.isArray(recipe.diets)) {
+      if (recipe.diets.includes('vegetarian')) cats.push('vegetarian');
+      if (recipe.diets.includes('vegan')) cats.push('vegan');
+    }
     if (cats.length === 0 || text.includes('домашн') || text.includes('классик') || text.includes('котлет') || text.includes('плов') || text.includes('тефтел') || text.includes('голубц') || text.includes('рагу') || text.includes('запеканк')) cats.push('classic');
 
     return cats;

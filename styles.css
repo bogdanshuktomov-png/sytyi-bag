@@ -4039,6 +4039,16 @@ html.theme-dark .ing-stop-trigger {
   color: var(--danger);
 }
 
+.taste-leg-pill.exclude {
+  background: rgba(153, 27, 27, 0.14);
+  color: #991B1B;
+}
+
+html.theme-dark .taste-leg-pill.exclude {
+  background: rgba(248, 113, 113, 0.18);
+  color: #FCA5A5;
+}
+
 .taste-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -4082,6 +4092,15 @@ html.theme-dark .ing-stop-trigger {
   filter: grayscale(75%) brightness(0.6);
 }
 
+.taste-tile.is-exclude {
+  border-color: #991B1B;
+  opacity: 0.88;
+}
+
+.taste-tile.is-exclude .taste-tile-img {
+  filter: grayscale(100%) brightness(0.42);
+}
+
 .taste-tile-img {
   width: 100%;
   height: 100%;
@@ -4119,6 +4138,10 @@ html.theme-dark .ing-stop-trigger {
 
 .taste-state-badge.nope {
   background: var(--danger);
+}
+
+.taste-state-badge.exclude {
+  background: #991B1B;
 }
 
 .taste-tile-label {

@@ -1735,24 +1735,28 @@
       const prefs = p.tastePrefs || {};
       const liked = cats.filter(c => prefs[c.id] === 'like');
       const disliked = cats.filter(c => prefs[c.id] === 'dislike');
+      const excluded = cats.filter(c => prefs[c.id] === 'exclude');
 
       return `
         <div class="taste-legend">
           <span>Нажимай на плитки:</span>
           <span class="taste-leg-pill like">${uiIcon('heart')} 1 тап - чаще</span>
           <span class="taste-leg-pill nope">${uiIcon('thumb_down')} 2 тапа - реже</span>
+          <span class="taste-leg-pill exclude">🚫 3 тапа - исключить</span>
         </div>
 
         <div class="taste-grid">
           ${cats.map(cat => {
             const st = prefs[cat.id] || '';
+            const tileCls = st === 'like' ? 'is-like' : (st === 'dislike' ? 'is-nope' : (st === 'exclude' ? 'is-exclude' : ''));
             return `
-              <button type="button" class="taste-tile ${st === 'like' ? 'is-like' : (st === 'dislike' ? 'is-nope' : '')}" data-taste-cat="${cat.id}">
+              <button type="button" class="taste-tile ${tileCls}" data-taste-cat="${cat.id}">
                 <img class="taste-tile-img" src="${cat.photo}" alt="${cat.label}" loading="lazy" decoding="async" />
                 <div class="taste-tile-scrim">
                   <div class="taste-tile-top">
                     ${st === 'like' ? `<span class="taste-state-badge like">${uiIcon('heart')} Чаще</span>` : ''}
                     ${st === 'dislike' ? `<span class="taste-state-badge nope">${uiIcon('thumb_down')} Реже</span>` : ''}
+                    ${st === 'exclude' ? `<span class="taste-state-badge exclude">🚫 Исключено</span>` : ''}
                   </div>
                   <div class="taste-tile-label">${cat.emoji} ${cat.label}</div>
                 </div>
@@ -1763,11 +1767,15 @@
 
         <div class="callout good" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="font-size:13px;">
-            ${(liked.length === 0 && disliked.length === 0)
+            ${(liked.length === 0 && disliked.length === 0 && excluded.length === 0)
               ? '<strong>Все направления включены равномерно</strong> - отметь любимое или сразу жми «Далее».'
-              : `<strong>Твоя вкусовая карта:</strong> ${liked.length > 0 ? `❤️ ${liked.map(c => c.label).join(', ')}` : ''}${liked.length > 0 && disliked.length > 0 ? ' · ' : ''}${disliked.length > 0 ? `👎 ${disliked.map(c => c.label).join(', ')}` : ''}`}
+              : `<strong>Твоя вкусовая карта:</strong> ${[
+                  liked.length > 0 ? `❤️ ${liked.map(c => c.label).join(', ')}` : '',
+                  disliked.length > 0 ? `👎 ${disliked.map(c => c.label).join(', ')}` : '',
+                  excluded.length > 0 ? `🚫 ${excluded.map(c => c.label).join(', ')}` : '',
+                ].filter(Boolean).join(' · ')}`}
           </div>
-          ${(liked.length > 0 || disliked.length > 0) ? '<button type="button" id="btn-reset-taste" class="link-btn" style="font-size:12.5px;">Сбросить</button>' : ''}
+          ${(liked.length > 0 || disliked.length > 0 || excluded.length > 0) ? '<button type="button" id="btn-reset-taste" class="link-btn" style="font-size:12.5px;">Сбросить</button>' : ''}
         </div>
       `;
     }
@@ -2254,6 +2262,7 @@
         const cur = state.profile.tastePrefs[id];
         if (!cur) state.profile.tastePrefs[id] = 'like';
         else if (cur === 'like') state.profile.tastePrefs[id] = 'dislike';
+        else if (cur === 'dislike') state.profile.tastePrefs[id] = 'exclude';
         else delete state.profile.tastePrefs[id];
         render();
       });
