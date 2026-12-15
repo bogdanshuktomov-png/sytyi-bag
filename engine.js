@@ -2966,7 +2966,8 @@ window.RationEngine = (() => {
   const ROSCHART_GROUP_URL = 'https://roschart.ru/api/catalog?group=d1c7734ab9f0a9c2&limit=1';
   const ROSCHART_FALLBACK_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o';
   const BASE_FX_PER_RUB = { RSD: 1.15, EUR: 0.0097, USD: 0.0105 };
-  let livePriceMeta = { updatedAt: null, periodLabel: '', fxRate: null, fxUpdatedAt: null, fxSource: '', crowdCount: 0, updatedCount: 0, directCount: 0, source: '' };
+  const STORE_PRICES_UPDATED_LABEL = 'от 15 декабря 2026';
+  let livePriceMeta = { updatedAt: null, periodLabel: '', storeDateLabel: STORE_PRICES_UPDATED_LABEL, fxRate: null, fxUpdatedAt: null, fxSource: '', crowdCount: 0, updatedCount: 0, directCount: 0, source: '' };
   const crowdPricesCache = {};
   const STORE_PRICES_PREFIX = 'sytyi_store_prices_v1_';
   let storePricesByCountry = {};
@@ -3190,6 +3191,14 @@ window.RationEngine = (() => {
       next[storeId] = storeMap;
     }
     storePricesByCountry[country] = next;
+    if (count > 0) {
+      livePriceMeta = {
+        ...livePriceMeta,
+        updatedAt: livePriceMeta.updatedAt || Date.now(),
+        storeDateLabel: STORE_PRICES_UPDATED_LABEL,
+        source: 'Файлы сетей',
+      };
+    }
     return count;
   }
 
@@ -3278,8 +3287,6 @@ window.RationEngine = (() => {
   async function syncLivePrices({ force = false, country = null, storeId = null } = {}) {
     const targetCid = ['ru', 'rs', 'me', 'us'].includes(country) ? country : 'ru';
     restoreBaseIngredientPrices();
-    let haveRosstatFromCache = false;
-    let cachedRosstatPayload = null;
     try {
       if (!force && typeof localStorage !== 'undefined') {
         const rawStore = localStorage.getItem(`${STORE_PRICES_PREFIX}${targetCid}`);
@@ -3294,16 +3301,6 @@ window.RationEngine = (() => {
           const cachedFx = JSON.parse(rawFx);
           if (cachedFx && cachedFx.updatedAt && (Date.now() - cachedFx.updatedAt) < LIVE_TTL_MS && cachedFx.scaleMultipliers) {
             applyFxPayload(cachedFx);
-          }
-        }
-        if (targetCid === 'ru') {
-          const raw = localStorage.getItem(LIVE_PRICES_KEY);
-          if (raw) {
-            const cached = JSON.parse(raw);
-            if (cached && cached.updatedAt && (Date.now() - cached.updatedAt) < LIVE_TTL_MS && cached.overrides) {
-              cachedRosstatPayload = cached;
-              haveRosstatFromCache = true;
-            }
           }
         }
       }
@@ -3330,68 +3327,12 @@ window.RationEngine = (() => {
       const storeJson = (await fetchJson(`./${fname}`, 3500)) || (await fetchJson(`./data/${fname}`, 3500));
       if (storeJson && typeof storeJson === 'object') {
         applyStorePricesPayload(targetCid, storeJson);
+        livePriceMeta = { ...livePriceMeta, updatedAt: Date.now() };
         try {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem(`${STORE_PRICES_PREFIX}${targetCid}`, JSON.stringify({ updatedAt: Date.now(), data: storeJson }));
           }
         } catch (_) {}
-      }
-    }
-
-    // 2) Только для РФ загружаем Росстат исключительно для сравнения с store-prices-ru.json (без замены цен)
-    if (targetCid === 'ru') {
-      if (haveRosstatFromCache && !force && cachedRosstatPayload) {
-        applyLivePricePayload(cachedRosstatPayload);
-      } else {
-        let payload = null;
-        const bust = force ? `?t=${Date.now()}` : '';
-        const repoPayload = (await fetchJson(`./live-prices-ru.json${bust}`, 3500)) || (await fetchJson(`./data/live-prices-ru.json${bust}`, 3500));
-        const validRepo = (repoPayload && repoPayload.overrides && Object.keys(repoPayload.overrides).length >= 10)
-          ? repoPayload
-          : null;
-
-        if (!force && validRepo) {
-          const ageDays = validRepo.updatedAt ? (Date.now() - validRepo.updatedAt) / (86400 * 1000) : 999;
-          if (ageDays <= 10) {
-            payload = validRepo;
-          }
-        }
-
-        if (!payload) {
-          let dsUrl = ROSCHART_FALLBACK_URL;
-          const catJson = await fetchJson(ROSCHART_GROUP_URL, 5500);
-          const latestDsId = catJson && Array.isArray(catJson.items) && catJson.items[0] && catJson.items[0].ds_id;
-          if (latestDsId) {
-            dsUrl = `https://roschart.ru/api/dataset/${encodeURIComponent(latestDsId)}`;
-          }
-          const rawRoschart = await fetchJson(dsUrl, 8000);
-          const roschartPayload = parseRoschartPayload(rawRoschart);
-
-          if (validRepo && roschartPayload) {
-            const parsePeriodTs = (lbl) => {
-              const m = String(lbl || '').toLowerCase().match(/(\d{1,2})\s+([а-яё]+)\s+(\d{4})/);
-              if (!m) return 0;
-              const months = ['январ', 'феврал', 'март', 'апрел', 'ма', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
-              const mi = months.findIndex(pfx => m[2].startsWith(pfx));
-              return mi >= 0 ? Date.UTC(Number(m[3]), mi, Number(m[1])) : 0;
-            };
-            const repoP = parsePeriodTs(validRepo.periodLabel);
-            const rosP = parsePeriodTs(roschartPayload.periodLabel);
-            const repoMoreOrEqual = Object.keys(validRepo.overrides).length >= Object.keys(roschartPayload.overrides).length;
-            payload = (repoP > rosP || (repoP === rosP && repoMoreOrEqual)) ? validRepo : roschartPayload;
-          } else {
-            payload = roschartPayload || validRepo;
-          }
-        }
-
-        if (payload) {
-          applyLivePricePayload(payload);
-          try {
-            if (typeof localStorage !== 'undefined') {
-              localStorage.setItem(LIVE_PRICES_KEY, JSON.stringify(payload));
-            }
-          } catch (_) {}
-        }
       }
     }
 

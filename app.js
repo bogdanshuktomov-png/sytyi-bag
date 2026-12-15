@@ -3931,15 +3931,14 @@
           ${(() => {
             const lm = window.RationEngine.getLivePriceMeta();
             const isRu = (summary.store.country || 'ru') === 'ru';
-            const periodTxt = isRu
-              ? (lm && lm.periodLabel ? ` · Росстат (${lm.periodLabel})` : '')
-              : (lm && lm.fxUpdatedAt ? ' · курс + сеть' : '');
+            const storeDateTxt = (lm && lm.storeDateLabel) ? ` · ${lm.storeDateLabel}` : ' · от 15 декабря 2026';
+            const fxTxt = (!isRu && lm && lm.fxUpdatedAt) ? ' · курс' : '';
             const crowdTxt = (lm && lm.crowdCount > 0) ? ` · 👥 ${lm.crowdCount}` : '';
             return `
               <div class="settings-action-card" style="cursor:default;">
                 <div>
                   <div class="settings-action-title">🔄 Актуальные цены</div>
-                  <div class="settings-action-sub tabular">Приоритет файлов сетей${periodTxt}${crowdTxt}</div>
+                  <div class="settings-action-sub tabular">Файлы сетей${storeDateTxt}${fxTxt}${crowdTxt}</div>
                 </div>
                 <button type="button" id="btn-sync-live-prices" class="btn-secondary" style="min-height:34px; padding:6px 12px; font-size:12.5px; flex-shrink:0;">Обновить</button>
               </div>
@@ -4685,7 +4684,7 @@
       });
       render();
       if (meta?.updatedAt || meta?.fxUpdatedAt) {
-        const pTxt = (state.profile.country || 'ru') === 'ru' && meta.periodLabel ? ` (${meta.periodLabel})` : '';
+        const pTxt = meta?.storeDateLabel ? ` (${meta.storeDateLabel})` : '';
         showToast(`Цены обновлены${pTxt}.`);
       } else {
         showToast('Не удалось обновить цены - оставлены сохранённые.');
