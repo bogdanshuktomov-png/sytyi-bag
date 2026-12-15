@@ -3340,6 +3340,15 @@
           </div>
         </div>
 
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin:12px 0;">
+          <button id="btn-carryover-next-week" class="btn-primary" style="width:auto; min-height:42px; padding:10px 18px; font-size:14px;">
+            Перенести остатки в Неделю ${state.weekNumber + 1} ${window.Visuals.icon('arrowRight', 16)}
+          </button>
+          ${(state.weekNumber > 1 || hasCarryover) ? `
+            <button id="btn-reset-carryover" class="btn-secondary">Сбросить перенос (Неделя 1)</button>
+          ` : ''}
+        </div>
+
         ${leftovers.length > 0 ? `
           <div class="leftover-table tabular">
             ${leftovers.slice(0, 14).map(item => `
@@ -3361,15 +3370,6 @@
             ` : ''}
           </div>
         ` : `<div style="font-size:14px; color:var(--ink-muted); margin:10px 0;">Все купленные продукты расходуются полностью.</div>`}
-
-        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
-          <button id="btn-carryover-next-week" class="btn-primary" style="width:auto; min-height:42px; padding:10px 18px; font-size:14px;">
-            Перенести остатки в Неделю ${state.weekNumber + 1} ${window.Visuals.icon('arrowRight', 16)}
-          </button>
-          ${(state.weekNumber > 1 || hasCarryover) ? `
-            <button id="btn-reset-carryover" class="btn-secondary">Сбросить перенос (Неделя 1)</button>
-          ` : ''}
-        </div>
       </div>
 
       <div id="fridge-manual-panel" class="panel">
