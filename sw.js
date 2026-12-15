@@ -1,5 +1,5 @@
 // Лёгкий офлайн-кэш «Сытый Бэг» - HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
-const CACHE_NAME = 'sytyi-bag-cache-v146';
+const CACHE_NAME = 'sytyi-bag-cache-v147';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

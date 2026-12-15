@@ -826,14 +826,20 @@ window.RationEngine = (() => {
 
     if (budgetCtx && budgetCtx.usedIngs) {
       let reused = 0;
+      let newNonFridge = 0;
       let luxCount = 0;
       let freqBonus = 0;
       for (const ing of recipe.ingredients) {
-        if (budgetCtx.usedIngs.has(ing.id)) reused++;
+        if (budgetCtx.usedIngs.has(ing.id)) {
+          reused++;
+        } else if (!fridgeSet.has(ing.id)) {
+          newNonFridge++;
+        }
         if (isUltraTight && LUXURY_INGREDIENTS.has(ing.id)) luxCount++;
         if (budgetCtx.ingFreq && (budgetCtx.ingFreq[ing.id] || 0) >= 3) freqBonus += 2;
       }
-      score += reused * (isTight ? 11 : 4);
+      score += reused * (isUltraTight ? 18 : (isTight ? 13 : 4));
+      if (isTight) score -= newNonFridge * (isUltraTight ? 12 : 7);
       score -= luxCount * 38;
       score += Math.min(8, freqBonus);
     }
@@ -1581,11 +1587,67 @@ window.RationEngine = (() => {
     const fridgeOwnedIds = {};
     fridgeSet.forEach(id => { fridgeOwnedIds[id] = true; });
 
-    for (let iter = 0; iter < 22; iter++) {
+    const periodDays = Number(profile.periodDays) || 7;
+    const periodFactor = periodDays / 7;
+
+    const estimateIngPackCost = (ingId, needQty) => {
+      if (!needQty || needQty <= 0) return 0;
+      const db = window.INGREDIENTS_DB[ingId];
+      if (!db) return 0;
+      let boughtQty = needQty;
+      if (db.packQty && !db.soldByWeight) {
+        boughtQty = Math.max(1, Math.ceil(needQty / db.packQty)) * db.packQty;
+      } else if (db.soldByWeight) {
+        boughtQty = Math.max(100, Math.ceil(needQty / 50) * 50);
+      }
+      const { price } = getIngredientUnitPrice(ingId, storeFactor, promos);
+      return db.pricePerUnit != null ? boughtQty * price : (boughtQty / 100) * price;
+    };
+
+    const estimateSwapPackDelta = (curRecipe, candRecipe, entry, cartById) => {
+      const mult = (entry.portionFactor || 1) * (entry.calScale || 1) * periodFactor;
+      const deltaQty = {};
+      for (const ing of (curRecipe.ingredients || [])) {
+        if (!ing.qty || ing.qty <= 0) continue;
+        deltaQty[ing.id] = (deltaQty[ing.id] || 0) - ing.qty * mult;
+      }
+      for (const ing of (candRecipe.ingredients || [])) {
+        if (!ing.qty || ing.qty <= 0) continue;
+        deltaQty[ing.id] = (deltaQty[ing.id] || 0) + ing.qty * mult;
+      }
+
+      let checkoutDelta = 0; // positive = money saved on receipt
+      for (const [ingId, dQty] of Object.entries(deltaQty)) {
+        if (Math.abs(dQty) < 0.01 || fridgeSet.has(ingId)) continue;
+        const cartItem = cartById[ingId];
+        if (cartItem && cartItem.owned) continue;
+        const db = window.INGREDIENTS_DB[ingId];
+        if (!db) continue;
+
+        const curNeeded = cartItem ? cartItem.qty : 0;
+        const newNeeded = Math.max(0, curNeeded + dQty);
+        const curPackCost = cartItem ? cartItem.price : 0;
+        if (newNeeded <= 0.01) {
+          checkoutDelta += curPackCost;
+        } else if (dQty > 0 && cartItem && dQty <= (cartItem.leftoverQty || 0)) {
+          // Fits completely inside the leftover of an already-bought pack -> 0 extra receipt cost
+          continue;
+        } else {
+          const newPackCost = estimateIngPackCost(ingId, newNeeded);
+          checkoutDelta += (curPackCost - newPackCost);
+        }
+      }
+      return checkoutDelta;
+    };
+
+    for (let iter = 0; iter < 35; iter++) {
       const summary = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
       if (summary.remainingToBuyTotal <= budget) break;
 
       const cartIngs = new Set((summary.shoppingList || []).map(i => i.id));
+      const cartById = {};
+      (summary.shoppingList || []).forEach(i => { cartById[i.id] = i; });
+
       const tryPass = (allowRep) => {
         const usedWeekIds = new Set();
         plan.days.forEach(d => Object.values(d.meals || {}).forEach(e => { if (e && e.recipeId) usedWeekIds.add(e.recipeId); }));
@@ -1615,7 +1677,8 @@ window.RationEngine = (() => {
               if (sameDayIds.has(cand.id)) continue;
               if (!allowRep && usedWeekIds.has(cand.id)) continue;
               const candCost = calcRecipeBaseCost(cand, storeFactor, promos, fridgeSet) * entry.portionFactor * entry.calScale;
-              if (candCost >= curCost * 0.99) continue;
+              const packDelta = estimateSwapPackDelta(curRecipe, cand, entry, cartById);
+              if (candCost >= curCost * 0.99 && packDelta <= 5 * storeFactor) continue;
 
               const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
               const reusedIngs = (cand.ingredients || []).filter(i => cartIngs.has(i.id)).length;
@@ -1633,7 +1696,8 @@ window.RationEngine = (() => {
                 : 0;
               const proteinPenalty = Math.max(0, candDayEval.proteinRepeatPenalty - curDayEval.proteinRepeatPenalty) * 0.8 * storeFactor;
 
-              const gain = (curCost - candCost)
+              const gain = (curCost - candCost) * 0.5
+                + packDelta * 0.85
                 + (curLux - candLux) * (45 * storeFactor)
                 + (reusedIngs - newIngs) * (18 * storeFactor)
                 + macroDelta
@@ -1650,8 +1714,11 @@ window.RationEngine = (() => {
         return foundSwap;
       };
 
-      // Укладываем в бюджет без принудительных повторов (если пользователь не включил повторы)
+      // Сначала укладываем без принудительных повторов; если бюджет всё ещё превышен — разрешаем повторы
       let bestSwap = tryPass(Boolean(profile.allowRepeats));
+      if (!bestSwap && !profile.allowRepeats) {
+        bestSwap = tryPass(true);
+      }
 
       if (!bestSwap) break;
       const prev = plan.days[bestSwap.dIdx].meals[bestSwap.mealKey];
