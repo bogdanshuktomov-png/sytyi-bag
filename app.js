@@ -2818,6 +2818,8 @@
               ? Math.round(cInfo.per100.c * eatenGrams / 100)
               : Math.round(r.c * scale * mult);
 
+            const mealExtras = dayExtras.filter(ex => ex.mealKey === mealKey);
+
             return `
               <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''}">
                 <div class="diary-meal-top">
@@ -2833,10 +2835,31 @@
                     <div class="diary-meal-name">${escapeHtml(r.name)}</div>
                     <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
                   </div>
-                  <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
-                    ${log.eaten ? '✓ Съел' : '○ Съел'}
-                  </button>
+                  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
+                    <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
+                      ${log.eaten ? '✓ Съел' : '○ Съел'}
+                    </button>
+                    <button type="button" class="suggest-chip" style="margin:0; padding:4px 9px; font-size:11.5px; font-weight:700;" data-add-extra-to-meal="${mealKey}" data-day-idx="${day.dayIndex}">+ Добор</button>
+                  </div>
                 </div>
+                ${mealExtras.length > 0 ? `
+                  <div class="extras-list tabular" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                    ${mealExtras.map(ex => `
+                      <div class="extra-row" style="padding:6px 8px;">
+                        <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
+                          <span style="margin-right:5px;">${ex.emoji || '🍽️'}</span>
+                          <strong>${escapeHtml(ex.name)}</strong>
+                          <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
+                          <div class="extra-macros" style="margin-top:3px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
+                        </div>
+                        <div class="extra-row-actions">
+                          <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить">✎</button>
+                          <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">✕</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
                 ${log.eaten ? `
                   <div class="diary-meal-controls-bar tabular">
                     <div class="diary-per100-line">на 100 г: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} · Ж ${cInfo.per100.f} · У ${cInfo.per100.c}</div>
@@ -2882,9 +2905,11 @@
           <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">+ Добавить продукт</button>
         </div>
 
-        ${dayExtras.length > 0 ? `
+        ${(() => {
+          const unassignedExtras = dayExtras.filter(ex => !ex.mealKey || ex.mealKey === 'extra' || !day.meals?.[ex.mealKey]);
+          return unassignedExtras.length > 0 ? `
           <div class="extras-list tabular">
-            ${dayExtras.map(ex => `
+            ${unassignedExtras.map(ex => `
               <div class="extra-row">
                 <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
                   <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
@@ -2899,7 +2924,8 @@
               </div>
             `).join('')}
           </div>
-        ` : ''}
+        ` : '';
+        })()}
 
         ${fact.suggestions.length > 0 ? `
           <div class="extras-suggest">
@@ -4323,6 +4349,12 @@
       });
     });
 
+    document.querySelectorAll('[data-add-extra-to-meal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openExtraModal(Number(btn.dataset.dayIdx), { diaryMealKey: btn.dataset.addExtraToMeal });
+      });
+    });
+
     document.querySelectorAll('[data-quick-extra]').forEach(btn => {
       btn.addEventListener('click', () => {
         const dIdx = Number(btn.dataset.dayIdx);
@@ -4982,14 +5014,16 @@
   }
 
   // ===== Помощник добавления продукта-добора в день =====
-  function addExtraToDay(dayIdx, item, qty) {
+  function addExtraToDay(dayIdx, item, qty, mealKey = 'extra') {
     const q = Math.max(1, Number(qty) || item.defaultQty || 50);
     const mult = item.unit === 'шт' ? q : (q / 100);
     const dKey = getDiaryKey(dayIdx);
+    const targetMealKey = mealKey || 'extra';
     if (!state.dayExtras) state.dayExtras = {};
     if (!Array.isArray(state.dayExtras[dKey])) state.dayExtras[dKey] = [];
     state.dayExtras[dKey].push({
       uid: `ex_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      mealKey: targetMealKey,
       name: item.name,
       emoji: item.emoji || '🍽️',
       qty: q,
@@ -5007,7 +5041,8 @@
     });
     recordRecentFood(item, q);
     render();
-    showToast(`Добавили: ${item.name} (${q} ${item.unit || 'г'})`);
+    const mealSuffix = targetMealKey !== 'extra' ? ` в «${window.RationEngine.getMealLabel(targetMealKey)}»` : '';
+    showToast(`Добавили${mealSuffix}: ${item.name} (${q} ${item.unit || 'г'})`);
   }
 
   function openEditExtraModal(dayIdx, uid) {
@@ -5052,7 +5087,19 @@
           { d: 20, lbl: '+20 г' },
         ];
 
+    const dayMealsForEdit = state.plan?.days?.[dayIdx]?.meals || {};
+    const curExMeal = ex.mealKey || 'extra';
+
     document.getElementById('modal-body').innerHTML = `
+      <div class="stat-field" style="margin-bottom:10px;">
+        <label for="ex-edit-meal">Приём пищи</label>
+        <select id="ex-edit-meal" class="select-field" style="min-height:40px;">
+          <option value="extra" ${curExMeal === 'extra' ? 'selected' : ''}>🍬 Внепланово (общий добор)</option>
+          ${Object.entries(dayMealsForEdit).map(([mk, e]) => `
+            <option value="${mk}" ${curExMeal === mk ? 'selected' : ''}>${escapeHtml(e?.extraMealLabel || window.RationEngine.getMealLabel(mk))}</option>
+          `).join('')}
+        </select>
+      </div>
       <div class="stat-field" style="margin-bottom:10px;">
         <label for="ex-edit-name">Название</label>
         <input id="ex-edit-name" type="text" enterkeyhint="next" value="${escapeHtml(ex.name || '')}" />
@@ -5154,6 +5201,7 @@
 
     document.getElementById('btn-save-ex-edit')?.addEventListener('click', () => {
       const v = readValues();
+      ex.mealKey = document.getElementById('ex-edit-meal')?.value || 'extra';
       ex.name = v.name;
       ex.qty = v.qty;
       ex.kcal = v.kcal;
@@ -6111,6 +6159,7 @@
       : `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или поиск продукта`;
 
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
+    let diaryMealKey = opts.diaryMealKey || 'extra';
     let editingCustomFoodId = null;
     let cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
     let crPlanDay = Number.isInteger(dayIdx) ? dayIdx : (state.activeDay || 0);
@@ -6821,11 +6870,27 @@
 
       document.getElementById('modal-body').innerHTML = `
         ${mode !== 'recipe' ? `
-          <div class="pill-group modal-tabs-3" style="margin-bottom:12px; gap:4px;">
+          <div class="pill-group modal-tabs-3" style="margin-bottom:10px; gap:4px;">
             <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
             <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
             <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
           </div>
+          ${(() => {
+            const targetDayMeals = state.plan?.days?.[dayIdx]?.meals || {};
+            const mealKeys = Object.keys(targetDayMeals);
+            if (!mealKeys.length) return '';
+            return `
+              <div style="margin-bottom:10px;">
+                <div style="font-size:11px; font-weight:800; color:var(--ink-muted); margin-bottom:5px; letter-spacing:0.02em;">КУДА ДОБАВИТЬ</div>
+                <div class="extras-suggest-chips" style="gap:5px;">
+                  ${mealKeys.map(mk => `
+                    <button type="button" class="suggest-chip ${diaryMealKey === mk ? 'active-cat' : ''}" data-diary-target-meal="${mk}" style="${diaryMealKey === mk ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${escapeHtml(targetDayMeals[mk]?.extraMealLabel || window.RationEngine.getMealLabel(mk))}</button>
+                  `).join('')}
+                  <button type="button" class="suggest-chip ${diaryMealKey === 'extra' ? 'active-cat' : ''}" data-diary-target-meal="extra" style="${diaryMealKey === 'extra' ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">🍬 Внепланово</button>
+                </div>
+              </div>
+            `;
+          })()}
         ` : ''}
 
         ${mode === 'search' ? `
@@ -7321,7 +7386,7 @@
             p: cInfo.per100.p,
             f: cInfo.per100.f,
             c: cInfo.per100.c,
-          }, eaten);
+          }, eaten, diaryMealKey);
         });
       });
       document.querySelectorAll('[data-sr-to-plan]').forEach(btn => {
@@ -7347,6 +7412,13 @@
           closeRecipeModal();
           render();
           showToast(`📅 «${rec.name}» поставлен в план (${state.plan.days[crPlanDay].dayShort}) и Корзину!`);
+        });
+      });
+
+      document.querySelectorAll('[data-diary-target-meal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          diaryMealKey = btn.dataset.diaryTargetMeal || 'extra';
+          renderModalBody();
         });
       });
 
@@ -7744,7 +7816,7 @@
           const qtyInp = document.querySelector(`[data-off-qty="${id}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
           document.getElementById('recipe-modal').classList.add('hidden');
-          addExtraToDay(dayIdx, item, qty);
+          addExtraToDay(dayIdx, item, qty, diaryMealKey);
         });
       });
 
@@ -7792,7 +7864,7 @@
             p: Number(pVal.toFixed(1)),
             f: Number(fVal.toFixed(1)),
             c: Number(cVal.toFixed(1)),
-          }, grams);
+          }, grams, diaryMealKey);
         });
       });
 
@@ -7823,7 +7895,7 @@
           const qtyInp = document.querySelector(`[data-qty-for="${id}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
           document.getElementById('recipe-modal').classList.add('hidden');
-          addExtraToDay(dayIdx, item, qty);
+          addExtraToDay(dayIdx, item, qty, diaryMealKey);
         });
       });
 
@@ -7903,7 +7975,7 @@
         saveState();
         if (andAddToDay) {
           document.getElementById('recipe-modal').classList.add('hidden');
-          addExtraToDay(dayIdx, savedFood, qty);
+          addExtraToDay(dayIdx, savedFood, qty, diaryMealKey);
         } else {
           showToast(`✅ Продукт «${savedFood.name}» обновлён`);
           renderModalBody();
