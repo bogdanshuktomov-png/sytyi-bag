@@ -5286,6 +5286,7 @@ textarea::placeholder {
   object-fit: contain;
   flex-shrink: 0;
   border: none;
+  outline: none;
   background: transparent;
   mix-blend-mode: multiply;
 }
