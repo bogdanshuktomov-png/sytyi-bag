@@ -2209,6 +2209,111 @@
     return { hasMembers: true, mIdx, member, relMult, targetKcal: member.kcal, members, baseTargets };
   }
 
+  function renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount }) {
+    const isSplit = Boolean(state.cartSplitMode && summary.multiStoreSplit);
+    const store = summary.store;
+    const checkoutTotal = isSplit ? summary.multiStoreSplit.remainingTotal : summary.remainingToBuyTotal;
+    const expanded = Boolean(state.receiptExpanded);
+    const toBuyItems = (summary.shoppingList || []).filter(i => !i.owned);
+
+    const storeBadgesHtml = isSplit
+      ? `<div class="receipt-store-stack">${summary.multiStoreSplit.groups.slice(0, 3).map(g =>
+          `<span class="receipt-store-logo" style="background:${g.store.bg || 'var(--brand-soft)'}; color:${g.store.color || 'var(--brand)'};">${escapeHtml(g.store.short || g.store.name[0])}</span>`
+        ).join('')}</div>`
+      : `<span class="receipt-store-logo" style="background:${store.bg || 'var(--brand-soft)'}; color:${store.color || 'var(--brand)'};">${escapeHtml(store.short || store.name[0])}</span>`;
+
+    const storeTitle = isSplit
+      ? `Выгодно по ${summary.multiStoreSplit.groups.length} маг.`
+      : store.name;
+
+    const savingsLine = ownedSavings > 0
+      ? `Уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
+      : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'Целые упаковки как на кассе');
+
+    const totalFormatted = window.RationEngine.formatRub(checkoutTotal);
+
+    return `
+      <div class="receipt-checkout-card ${expanded ? 'is-expanded' : ''} ${isOver ? 'is-over' : ''}">
+        <div class="receipt-paper">
+          <div class="receipt-roll" aria-hidden="true">
+            <svg class="receipt-roll-curl" viewBox="0 0 32 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 22V12C2 6.477 6.477 2 12 2H31V22H2Z" fill="var(--receipt-paper)" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12 22C7.582 22 4 18.418 4 14C4 9.582 7.582 6 12 6C15.314 6 18 8.686 18 12C18 14.209 16.209 16 14 16C12.343 16 11 14.657 11 13C11 11.895 11.895 11 13 11" stroke="var(--brand)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="receipt-roll-bar"></div>
+          </div>
+
+          <div class="receipt-body">
+            <button type="button" class="receipt-header-btn" data-toggle-receipt aria-expanded="${expanded}">
+              <div class="receipt-store-row">
+                ${storeBadgesHtml}
+                <div class="receipt-store-meta">
+                  <div class="receipt-store-name">${escapeHtml(storeTitle)}</div>
+                  <div class="receipt-store-sub">${summary.periodMeta.short} · ${toBuyCount > 0 ? `${toBuyCount} поз. к покупке` : 'всё в тележке'}</div>
+                </div>
+              </div>
+              <span class="receipt-expand-pill">${expanded ? 'Свернуть ▴' : 'Чек ▾'}</span>
+            </button>
+
+            <div class="receipt-meta-lines tabular">
+              <div class="receipt-meta-row">
+                <span>Весь набор (${window.RationEngine.formatRub(summary.totalCost)})</span>
+                <span>съедим ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</span>
+              </div>
+              <div class="receipt-meta-row receipt-meta-accent">
+                <span>${savingsLine}</span>
+                ${isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
+                  ? `<span>экономия −${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}</span>`
+                  : ''}
+              </div>
+            </div>
+
+            ${expanded ? `
+              <div class="receipt-items-drawer tabular">
+                ${toBuyItems.length === 0 ? `
+                  <div class="receipt-empty-msg">✓ Все позиции уже отмечены — можно на кассу!</div>
+                ` : toBuyItems.map(item => {
+                  const qtyTxt = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
+                  return `
+                    <div class="receipt-line-item" data-toggle-owned="${item.id}" title="Нажми, чтобы отметить как купленное">
+                      <span class="receipt-line-check"></span>
+                      <span class="receipt-line-name">${escapeHtml(item.name)}</span>
+                      <span class="receipt-line-qty">${escapeHtml(qtyTxt)}</span>
+                      <span class="receipt-line-price">${window.RationEngine.formatRub(item.price)}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+
+            <div class="receipt-divider" aria-hidden="true"></div>
+
+            <div class="receipt-total-label">ИТОГО:</div>
+            <button type="button" class="receipt-total-box tabular" data-toggle-receipt aria-label="Итоговая сумма чека на кассе: ${escapeHtml(totalFormatted)}">
+              <span class="receipt-total-hint">${isOver ? `сверх бюджета на ${window.RationEngine.formatRub(-diff)}` : 'к оплате на кассе'}</span>
+              <span class="receipt-total-amount">${totalFormatted}</span>
+            </button>
+
+            <div class="receipt-footer-row">
+              <svg class="receipt-barcode" viewBox="0 0 120 26" aria-hidden="true">
+                <rect x="0" y="0" width="3" height="26"/><rect x="5" y="0" width="2" height="26"/><rect x="10" y="0" width="5" height="26"/>
+                <rect x="17" y="0" width="2" height="26"/><rect x="22" y="0" width="4" height="26"/><rect x="29" y="0" width="1.5" height="26"/>
+                <rect x="33" y="0" width="5" height="26"/><rect x="41" y="0" width="2" height="26"/><rect x="46" y="0" width="3" height="26"/>
+                <rect x="52" y="0" width="1.5" height="26"/><rect x="56" y="0" width="4" height="26"/><rect x="63" y="0" width="2.5" height="26"/>
+                <rect x="68" y="0" width="5" height="26"/><rect x="76" y="0" width="2" height="26"/><rect x="81" y="0" width="3.5" height="26"/>
+                <rect x="87" y="0" width="1.5" height="26"/><rect x="91" y="0" width="4" height="26"/><rect x="98" y="0" width="2" height="26"/>
+                <rect x="103" y="0" width="5" height="26"/><rect x="111" y="0" width="2.5" height="26"/><rect x="116" y="0" width="4" height="26"/>
+              </svg>
+              <span class="receipt-footer-hint" data-toggle-receipt>${expanded ? 'Скрыть список' : 'Нажми для детализации'}</span>
+            </div>
+          </div>
+
+          <div class="receipt-zigzag" aria-hidden="true"></div>
+        </div>
+      </div>
+    `;
+  }
+
   // ==================== RESULTS DASHBOARD ====================
   function renderDashboard() {
     const p = state.profile;
@@ -2275,20 +2380,7 @@
         ` : ''}
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
-          <div class="dash-summary-strip dash-summary-2 tabular">
-            <div class="kpi-card">
-              <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('budget_wallet')} Чек на кассе (${summary.periodMeta.short})</div>
-              <div class="kpi-value" style="color:${isOver ? 'var(--danger)' : 'var(--brand)'};">${window.RationEngine.formatRub(summary.remainingToBuyTotal)}</div>
-              <div class="kpi-sub">${ownedSavings > 0
-                ? `уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
-                : (summary.promoSavings > 0 ? `${uiIcon('promo_tag')} скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'с учётом «уже дома»')}</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Весь набор продуктов</div>
-              <div class="kpi-value">${window.RationEngine.formatRub(summary.totalCost)}</div>
-              <div class="kpi-sub">съедим на ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</div>
-            </div>
-          </div>
+          ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
 
           ${isOver ? `
             <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
@@ -3858,6 +3950,14 @@
           render();
           showToast('Блюдо возвращено в меню и корзину.');
         }
+      });
+    });
+
+    // 🧾 Интерактивный чек на кассе: раскрыть / свернуть позиции
+    document.querySelectorAll('[data-toggle-receipt]').forEach(el => {
+      el.addEventListener('click', () => {
+        state.receiptExpanded = !state.receiptExpanded;
+        render();
       });
     });
 
