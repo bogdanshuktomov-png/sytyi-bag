@@ -5280,10 +5280,19 @@ textarea::placeholder {
 }
 
 .cart-home-fridge-img {
-  width: 52px;
-  align-self: stretch;
+  width: 66px;
+  height: 66px;
+  align-self: center;
   object-fit: contain;
   flex-shrink: 0;
+  border: none;
+  background: transparent;
+  mix-blend-mode: multiply;
+}
+
+html.theme-dark .cart-home-fridge-img {
+  mix-blend-mode: normal;
+  border-radius: 10px;
 }
 
 .cart-home-summary::-webkit-details-marker {
