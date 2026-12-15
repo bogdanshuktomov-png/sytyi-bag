@@ -935,15 +935,19 @@ window.RationEngine = (() => {
       totalWeeklyPortions += 7 * getPortionFactor(m, profile) * baseCalScale;
     }
     const weeklyBudgetEq = (profile.weeklyBudget || getCountryMeta(store.country).defaultWeeklyBudget) / periodFactor;
-    const targetMealCost = weeklyBudgetEq / Math.max(1, totalWeeklyPortions);
     const recBudget = calcRecommendedBudget(profile);
     const userBudget = Number(profile.weeklyBudget) || recBudget.recommended;
+    const isTight = userBudget < recBudget.recommended * 0.95;
+    const isUltraTight = userBudget <= recBudget.min * 1.15;
+    // Закладываем запас на округление до целых упаковок, чтобы первичный чек сразу целился в бюджет
+    const packMargin = isUltraTight ? 0.72 : (isTight ? 0.80 : 0.90);
+    const targetMealCost = (weeklyBudgetEq * packMargin) / Math.max(1, totalWeeklyPortions);
     return {
       targetMealCost,
       recBudget,
       userBudget,
-      isTight: userBudget < recBudget.recommended * 0.95,
-      isUltraTight: userBudget <= recBudget.min * 1.15,
+      isTight,
+      isUltraTight,
     };
   }
 
@@ -1640,7 +1644,7 @@ window.RationEngine = (() => {
       return checkoutDelta;
     };
 
-    for (let iter = 0; iter < 35; iter++) {
+    for (let iter = 0; iter < 60; iter++) {
       const summary = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
       if (summary.remainingToBuyTotal <= budget) break;
 

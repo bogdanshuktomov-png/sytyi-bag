@@ -4788,6 +4788,7 @@
       resetOwnedFromFridge();
       state.activeDay = 0;
       state.activeTab = 'menu';
+      saveState();
       render();
       showToast('Меню пересобрано с учётом твоего холодильника.');
     });
