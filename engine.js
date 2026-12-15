@@ -576,18 +576,41 @@ window.RationEngine = (() => {
     return true;
   }
 
+  function normalizeStopText(str) {
+    return String(str || '').toLowerCase().replace(/ё/g, 'е');
+  }
+
+  function stemRuStopWord(word) {
+    if (word.length < 5) return word;
+    return word.replace(/(ами|ями|ого|его|ому|ему|ыми|ими|ая|яя|ое|ее|ые|ие|ой|ей|ий|ый|ом|ем|ам|ям|ах|ях|ов|ев|у|ю|а|я|о|е|ы|и|ь)$/, '');
+  }
+
+  function tokensMatchStopWord(tokens, sw) {
+    const stem = stemRuStopWord(sw);
+    return tokens.some(t => t.startsWith(sw) || (stem.length >= 4 && t.startsWith(stem)));
+  }
+
   function hasCustomStopConflict(r, customStops) {
     if (!Array.isArray(customStops) || customStops.length === 0) return false;
-    const haystack = [
-      (r.name || '').toLowerCase(),
-      ...(r.ingredients || []).map(i => (window.INGREDIENTS_DB[i.id]?.name || '').toLowerCase()),
-      ...(r.steps || []).map(s => String(s || '').toLowerCase()),
-      String(r.tip || '').toLowerCase(),
-    ].join(' ');
+    const parts = [
+      normalizeStopText(r.name),
+      ...(r.ingredients || []).map(i => normalizeStopText(window.INGREDIENTS_DB[i.id]?.name)),
+    ].filter(Boolean);
+    const partTokensList = parts.map(p => p.split(/[^а-яa-z0-9]+/i).filter(Boolean));
+    const allTokens = partTokensList.flat();
     const effAllergens = getEffectiveAllergens(r);
+
     for (const stop of customStops) {
-      if (haystack.includes(stop)) return true;
-      if (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(stop) && effAllergens.has('nuts')) return true;
+      const sNorm = normalizeStopText(stop).trim();
+      if (!sNorm) continue;
+      if (/кедр|миндал|грецк|кешью|фундук|фисташ|орех/.test(sNorm) && effAllergens.has('nuts')) return true;
+      const stopWords = sNorm.split(/[^а-яa-z0-9]+/i).filter(Boolean);
+      if (stopWords.length === 0) continue;
+      if (stopWords.length === 1) {
+        if (tokensMatchStopWord(allTokens, stopWords[0])) return true;
+      } else if (partTokensList.some(pTokens => stopWords.every(sw => tokensMatchStopWord(pTokens, sw)))) {
+        return true;
+      }
     }
     return false;
   }
