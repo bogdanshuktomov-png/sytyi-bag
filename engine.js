@@ -2981,6 +2981,7 @@ window.RationEngine = (() => {
   let storePricesByCountry = {};
   const STORE_JSON_KG_PRICED_IDS = new Set([
     'garlic', 'broccoli', 'lemon', 'mushrooms', 'eggs',
+    'cabbage', 'chinese_cabbage', 'pumpkin', 'zucchini', 'eggplant', 'sweet_potato',
     'cheese', 'milk', 'milk_05', 'kefir', 'plant_milk', 'flour',
     'chicken_breast', 'turkey_fillet', 'shrimp', 'salmon', 'chicken_mince',
     'pollock', 'chicken_thigh', 'beef_mince', 'mackerel', 'beef', 'pork_loin', 'chicken_liver',
