@@ -1648,11 +1648,10 @@ window.RationEngine = (() => {
       const cartById = {};
       (summary.shoppingList || []).forEach(i => { cartById[i.id] = i; });
 
-      const tryPass = (allowRep) => {
+      const tryPass = (allowRep, rescueMode = false) => {
         const usedWeekIds = new Set();
         plan.days.forEach(d => Object.values(d.meals || {}).forEach(e => { if (e && e.recipeId) usedWeekIds.add(e.recipeId); }));
-        let foundSwap = null;
-        let foundGain = 0;
+        const topSwaps = [];
 
         plan.days.forEach((day, dIdx) => {
           Object.entries(day.meals).forEach(([mealKey, entry]) => {
@@ -1669,7 +1668,7 @@ window.RationEngine = (() => {
               const r2 = findRecipe(e2.recipeId, customRecipes);
               if (r2) otherDayRecipes.push(r2);
             });
-            const curDayEval = evaluateDayCombo([...otherDayRecipes, curRecipe], targets);
+            const curDayEval = rescueMode ? null : evaluateDayCombo([...otherDayRecipes, curRecipe], targets);
             const sameDayIds = new Set(otherDayRecipes.map(r2 => r2.id));
 
             for (const cand of pool) {
@@ -1678,7 +1677,11 @@ window.RationEngine = (() => {
               if (!allowRep && usedWeekIds.has(cand.id)) continue;
               const candCost = calcRecipeBaseCost(cand, storeFactor, promos, fridgeSet) * entry.portionFactor * entry.calScale;
               const packDelta = estimateSwapPackDelta(curRecipe, cand, entry, cartById);
-              if (candCost >= curCost * 0.99 && packDelta <= 5 * storeFactor) continue;
+              if (rescueMode) {
+                if (packDelta <= 1 && candCost >= curCost) continue;
+              } else {
+                if (candCost >= curCost * 0.99 && packDelta <= 5 * storeFactor) continue;
+              }
 
               const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
               const reusedIngs = (cand.ingredients || []).filter(i => cartIngs.has(i.id)).length;
@@ -1686,38 +1689,77 @@ window.RationEngine = (() => {
 
               let prefPenalty = 0;
               if (swipes[cand.id] === 'dislike') prefPenalty += 120 * storeFactor;
-              for (const cid of getRecipeTasteCategories(cand)) {
-                if (tastePrefs[cid] === 'dislike') prefPenalty += 45 * storeFactor;
+              if (!rescueMode) {
+                for (const cid of getRecipeTasteCategories(cand)) {
+                  if (tastePrefs[cid] === 'dislike') prefPenalty += 45 * storeFactor;
+                }
               }
 
-              const candDayEval = evaluateDayCombo([...otherDayRecipes, cand], targets);
-              const macroDelta = (curDayEval.valid && candDayEval.valid)
-                ? (curDayEval.macroError - candDayEval.macroError) * 35 * storeFactor
-                : 0;
-              const proteinPenalty = Math.max(0, candDayEval.proteinRepeatPenalty - curDayEval.proteinRepeatPenalty) * 0.8 * storeFactor;
+              let gain;
+              if (rescueMode) {
+                gain = packDelta * 1.2
+                  + (curCost - candCost) * 0.4
+                  + (curLux - candLux) * (35 * storeFactor)
+                  + (reusedIngs - newIngs) * (15 * storeFactor)
+                  - prefPenalty;
+              } else {
+                const candDayEval = evaluateDayCombo([...otherDayRecipes, cand], targets);
+                const macroDelta = (curDayEval.valid && candDayEval.valid)
+                  ? (curDayEval.macroError - candDayEval.macroError) * 35 * storeFactor
+                  : 0;
+                const proteinPenalty = Math.max(0, candDayEval.proteinRepeatPenalty - curDayEval.proteinRepeatPenalty) * 0.8 * storeFactor;
+                gain = (curCost - candCost) * 0.5
+                  + packDelta * 0.85
+                  + (curLux - candLux) * (45 * storeFactor)
+                  + (reusedIngs - newIngs) * (18 * storeFactor)
+                  + macroDelta
+                  - prefPenalty
+                  - proteinPenalty;
+              }
 
-              const gain = (curCost - candCost) * 0.5
-                + packDelta * 0.85
-                + (curLux - candLux) * (45 * storeFactor)
-                + (reusedIngs - newIngs) * (18 * storeFactor)
-                + macroDelta
-                - prefPenalty
-                - proteinPenalty;
-
-              if (gain > foundGain) {
-                foundGain = gain;
-                foundSwap = { dIdx, mealKey, recipeId: cand.id };
+              if (gain > 0) {
+                topSwaps.push({ dIdx, mealKey, recipeId: cand.id, gain });
               }
             }
           });
         });
-        return foundSwap;
+
+        if (topSwaps.length === 0) return null;
+        topSwaps.sort((a, b) => b.gain - a.gain);
+        const checkLimit = Math.min(6, topSwaps.length);
+        let bestVerified = null;
+        let bestNewTotal = summary.remainingToBuyTotal;
+
+        for (let i = 0; i < checkLimit; i++) {
+          const cand = topSwaps[i];
+          const dayMeals = plan.days[cand.dIdx].meals;
+          const origEntry = { ...dayMeals[cand.mealKey] };
+          const origScales = {};
+          Object.keys(dayMeals).forEach(k => { origScales[k] = dayMeals[k].calScale; });
+
+          dayMeals[cand.mealKey] = { ...origEntry, recipeId: cand.recipeId };
+          recalcDayCalScale(dayMeals, targets, customRecipes);
+          const testSum = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
+
+          // Restore before picking the winner
+          dayMeals[cand.mealKey] = origEntry;
+          Object.keys(origScales).forEach(k => { dayMeals[k].calScale = origScales[k]; });
+
+          if (testSum.remainingToBuyTotal < bestNewTotal) {
+            bestNewTotal = testSum.remainingToBuyTotal;
+            bestVerified = cand;
+          }
+        }
+        return bestVerified;
       };
 
-      // Сначала укладываем без принудительных повторов; если бюджет всё ещё превышен — разрешаем повторы
-      let bestSwap = tryPass(Boolean(profile.allowRepeats));
+      // 1) Сбалансированный проход; 2) С повторами; 3) Жёсткий бюджет-режим (максимум экономии на чеке)
+      let bestSwap = tryPass(Boolean(profile.allowRepeats), false);
       if (!bestSwap && !profile.allowRepeats) {
-        bestSwap = tryPass(true);
+        bestSwap = tryPass(true, false);
+      }
+      if (!bestSwap) {
+        bestSwap = tryPass(true, true);
       }
 
       if (!bestSwap) break;

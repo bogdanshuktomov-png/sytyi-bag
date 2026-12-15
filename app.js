@@ -4256,6 +4256,7 @@
         usePromos: state.usePromos,
         customRecipes: state.customRecipes,
       });
+      saveState();
       render();
       showToast('Блюда оптимизированы под твой бюджет.');
     });
