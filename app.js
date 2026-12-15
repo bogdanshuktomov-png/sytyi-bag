@@ -1877,7 +1877,10 @@
         state.profile.carryoverStock = {};
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
         state.ownedIngredients = {};
-        (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+        const expandedWizFridge = window.RationEngine.expandFridgeIds
+          ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
+          : new Set(state.profile.fridgeIds || []);
+        expandedWizFridge.forEach(id => { state.ownedIngredients[id] = true; });
         state.view = 'dashboard';
         state.activeTab = 'menu';
         state.activeDay = 0;
@@ -4033,7 +4036,10 @@
         applyMealRegimePreset(state.profile, presetId);
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
         state.ownedIngredients = {};
-        (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+        const expandedWizFridge = window.RationEngine.expandFridgeIds
+          ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
+          : new Set(state.profile.fridgeIds || []);
+        expandedWizFridge.forEach(id => { state.ownedIngredients[id] = true; });
         state.activeDay = 0;
         state.activeTab = 'menu';
         render();
@@ -4695,11 +4701,31 @@
     document.querySelectorAll('[data-fridge-id]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
-        toggleArr(state.profile.fridgeIds, btn.dataset.fridgeId);
+        const fid = btn.dataset.fridgeId;
+        const wasSelected = state.profile.fridgeIds.includes(fid);
+        toggleArr(state.profile.fridgeIds, fid);
+        if (!state.ownedIngredients) state.ownedIngredients = {};
+        const expSingle = window.RationEngine.expandFridgeIds
+          ? window.RationEngine.expandFridgeIds([fid])
+          : new Set([fid]);
+        if (wasSelected) {
+          const remainingExp = window.RationEngine.expandFridgeIds
+            ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds)
+            : new Set(state.profile.fridgeIds);
+          expSingle.forEach(id => { if (!remainingExp.has(id)) delete state.ownedIngredients[id]; });
+        } else {
+          expSingle.forEach(id => { state.ownedIngredients[id] = true; });
+        }
         render();
       });
     });
     document.getElementById('btn-fridge-clear')?.addEventListener('click', () => {
+      const prevExp = window.RationEngine.expandFridgeIds
+        ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
+        : new Set(state.profile.fridgeIds || []);
+      if (state.ownedIngredients) {
+        prevExp.forEach(id => { delete state.ownedIngredients[id]; });
+      }
       state.profile.fridgeIds = [];
       render();
     });
