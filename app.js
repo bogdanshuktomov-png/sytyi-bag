@@ -2213,8 +2213,6 @@
     const isSplit = Boolean(state.cartSplitMode && summary.multiStoreSplit);
     const store = summary.store;
     const checkoutTotal = isSplit ? summary.multiStoreSplit.remainingTotal : summary.remainingToBuyTotal;
-    const expanded = Boolean(state.receiptExpanded);
-    const toBuyItems = (summary.shoppingList || []).filter(i => !i.owned);
 
     const storeBadgesHtml = isSplit
       ? `<div class="receipt-store-stack">${summary.multiStoreSplit.groups.slice(0, 3).map(g =>
@@ -2228,87 +2226,85 @@
 
     const savingsLine = ownedSavings > 0
       ? `Уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
-      : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : 'Целые упаковки как на кассе');
+      : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : '');
 
     const totalFormatted = window.RationEngine.formatRub(checkoutTotal);
 
     return `
-      <div class="receipt-checkout-card ${expanded ? 'is-expanded' : ''} ${isOver ? 'is-over' : ''}">
+      <div class="receipt-checkout-card ${isOver ? 'is-over' : ''}">
         <div class="receipt-paper">
           <div class="receipt-roll" aria-hidden="true">
-            <svg class="receipt-roll-curl" viewBox="0 0 32 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M2 22V12C2 6.477 6.477 2 12 2H31V22H2Z" fill="var(--receipt-paper)" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M12 22C7.582 22 4 18.418 4 14C4 9.582 7.582 6 12 6C15.314 6 18 8.686 18 12C18 14.209 16.209 16 14 16C12.343 16 11 14.657 11 13C11 11.895 11.895 11 13 11" stroke="var(--brand)" stroke-width="2" stroke-linecap="round"/>
+            <svg class="receipt-roll-svg" viewBox="0 0 320 26" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="receiptRollGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--receipt-paper)"/>
+                  <stop offset="70%" stop-color="var(--receipt-paper)"/>
+                  <stop offset="100%" stop-color="var(--receipt-roll-shade)"/>
+                </linearGradient>
+              </defs>
+              <path d="M12 2 H306 C313 2 318 7 318 13 C318 19 313 24 306 24 H22 V26 H12 Z" fill="url(#receiptRollGrad)" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+              <line x1="22" y1="24" x2="306" y2="24" stroke="var(--brand)" stroke-width="2" vector-effect="non-scaling-stroke"/>
             </svg>
-            <div class="receipt-roll-bar"></div>
+            <svg class="receipt-curl-svg" viewBox="0 0 28 26" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 26 V13 C2 6.925 6.925 2 13 2 C19.075 2 24 6.925 24 13 C24 19.075 19.075 24 13 24 H24 V26 H2 Z" fill="var(--receipt-paper)"/>
+              <path d="M2 26 V13 C2 6.925 6.925 2 13 2 C19.075 2 24 6.925 24 13 C24 19.075 19.075 24 13 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round"/>
+              <path d="M13 24 C8.582 24 5 20.418 5 16 C5 11.582 8.582 8 13 8 C16.314 8 19 10.686 19 14 C19 16.209 17.209 18 15 18 C13.343 18 12 16.657 12 15 C12 13.895 12.895 13 14 13" fill="none" stroke="var(--brand)" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
           </div>
 
           <div class="receipt-body">
-            <button type="button" class="receipt-header-btn" data-toggle-receipt aria-expanded="${expanded}">
+            <div class="receipt-header">
               <div class="receipt-store-row">
                 ${storeBadgesHtml}
                 <div class="receipt-store-meta">
                   <div class="receipt-store-name">${escapeHtml(storeTitle)}</div>
-                  <div class="receipt-store-sub">${summary.periodMeta.short} · ${toBuyCount > 0 ? `${toBuyCount} поз. к покупке` : 'всё в тележке'}</div>
+                  <div class="receipt-store-sub">${toBuyCount > 0 ? `${toBuyCount} поз. к покупке` : 'всё в тележке'}</div>
                 </div>
               </div>
-              <span class="receipt-expand-pill">${expanded ? 'Свернуть ▴' : 'Чек ▾'}</span>
-            </button>
+              <div class="receipt-period-badge">${summary.periodMeta.short}</div>
+            </div>
 
             <div class="receipt-meta-lines tabular">
               <div class="receipt-meta-row">
-                <span>Весь набор (${window.RationEngine.formatRub(summary.totalCost)})</span>
+                <span>Весь набор: <strong>${window.RationEngine.formatRub(summary.totalCost)}</strong></span>
                 <span>съедим ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</span>
               </div>
-              <div class="receipt-meta-row receipt-meta-accent">
-                <span>${savingsLine}</span>
-                ${isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
-                  ? `<span>экономия −${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}</span>`
-                  : ''}
-              </div>
+              ${savingsLine || (isSplit && summary.multiStoreSplit.savingsVsCurrent > 0) ? `
+                <div class="receipt-meta-row receipt-meta-accent">
+                  <span>${savingsLine || 'Сплит по сетям'}</span>
+                  ${isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
+                    ? `<span>экономия −${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}</span>`
+                    : ''}
+                </div>
+              ` : ''}
             </div>
-
-            ${expanded ? `
-              <div class="receipt-items-drawer tabular">
-                ${toBuyItems.length === 0 ? `
-                  <div class="receipt-empty-msg">✓ Все позиции уже отмечены — можно на кассу!</div>
-                ` : toBuyItems.map(item => {
-                  const qtyTxt = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
-                  return `
-                    <div class="receipt-line-item" data-toggle-owned="${item.id}" title="Нажми, чтобы отметить как купленное">
-                      <span class="receipt-line-check"></span>
-                      <span class="receipt-line-name">${escapeHtml(item.name)}</span>
-                      <span class="receipt-line-qty">${escapeHtml(qtyTxt)}</span>
-                      <span class="receipt-line-price">${window.RationEngine.formatRub(item.price)}</span>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            ` : ''}
 
             <div class="receipt-divider" aria-hidden="true"></div>
 
             <div class="receipt-total-label">ИТОГО:</div>
-            <button type="button" class="receipt-total-box tabular" data-toggle-receipt aria-label="Итоговая сумма чека на кассе: ${escapeHtml(totalFormatted)}">
+            <div class="receipt-total-box tabular">
               <span class="receipt-total-hint">${isOver ? `сверх бюджета на ${window.RationEngine.formatRub(-diff)}` : 'к оплате на кассе'}</span>
               <span class="receipt-total-amount">${totalFormatted}</span>
-            </button>
+            </div>
 
             <div class="receipt-footer-row">
-              <svg class="receipt-barcode" viewBox="0 0 120 26" aria-hidden="true">
-                <rect x="0" y="0" width="3" height="26"/><rect x="5" y="0" width="2" height="26"/><rect x="10" y="0" width="5" height="26"/>
-                <rect x="17" y="0" width="2" height="26"/><rect x="22" y="0" width="4" height="26"/><rect x="29" y="0" width="1.5" height="26"/>
-                <rect x="33" y="0" width="5" height="26"/><rect x="41" y="0" width="2" height="26"/><rect x="46" y="0" width="3" height="26"/>
-                <rect x="52" y="0" width="1.5" height="26"/><rect x="56" y="0" width="4" height="26"/><rect x="63" y="0" width="2.5" height="26"/>
-                <rect x="68" y="0" width="5" height="26"/><rect x="76" y="0" width="2" height="26"/><rect x="81" y="0" width="3.5" height="26"/>
-                <rect x="87" y="0" width="1.5" height="26"/><rect x="91" y="0" width="4" height="26"/><rect x="98" y="0" width="2" height="26"/>
-                <rect x="103" y="0" width="5" height="26"/><rect x="111" y="0" width="2.5" height="26"/><rect x="116" y="0" width="4" height="26"/>
+              <svg class="receipt-barcode" viewBox="0 0 120 22" aria-hidden="true">
+                <rect x="0" y="0" width="3" height="22"/><rect x="5" y="0" width="2" height="22"/><rect x="10" y="0" width="5" height="22"/>
+                <rect x="17" y="0" width="2" height="22"/><rect x="22" y="0" width="4" height="22"/><rect x="29" y="0" width="1.5" height="22"/>
+                <rect x="33" y="0" width="5" height="22"/><rect x="41" y="0" width="2" height="22"/><rect x="46" y="0" width="3" height="22"/>
+                <rect x="52" y="0" width="1.5" height="22"/><rect x="56" y="0" width="4" height="22"/><rect x="63" y="0" width="2.5" height="22"/>
+                <rect x="68" y="0" width="5" height="22"/><rect x="76" y="0" width="2" height="22"/><rect x="81" y="0" width="3.5" height="22"/>
+                <rect x="87" y="0" width="1.5" height="22"/><rect x="91" y="0" width="4" height="22"/><rect x="98" y="0" width="2" height="22"/>
+                <rect x="103" y="0" width="5" height="22"/><rect x="111" y="0" width="2.5" height="22"/><rect x="116" y="0" width="4" height="22"/>
               </svg>
-              <span class="receipt-footer-hint" data-toggle-receipt>${expanded ? 'Скрыть список' : 'Нажми для детализации'}</span>
+              <span class="receipt-footer-note">целые упаковки</span>
             </div>
           </div>
 
-          <div class="receipt-zigzag" aria-hidden="true"></div>
+          <svg class="receipt-zigzag-svg" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="0,0 300,0 300,10 290,2 280,10 270,2 260,10 250,2 240,10 230,2 220,10 210,2 200,10 190,2 180,10 170,2 160,10 150,2 140,10 130,2 120,10 110,2 100,10 90,2 80,10 70,2 60,10 50,2 40,10 30,2 20,10 10,2 0,10" fill="var(--receipt-paper)"/>
+            <polyline points="1,0 1,10 10,2 20,10 30,2 40,10 50,2 60,10 70,2 80,10 90,2 100,10 110,2 120,10 130,2 140,10 150,2 160,10 170,2 180,10 190,2 200,10 210,2 220,10 230,2 240,10 250,2 260,10 270,2 280,10 290,2 299,10 299,0" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          </svg>
         </div>
       </div>
     `;
@@ -3950,14 +3946,6 @@
           render();
           showToast('Блюдо возвращено в меню и корзину.');
         }
-      });
-    });
-
-    // 🧾 Интерактивный чек на кассе: раскрыть / свернуть позиции
-    document.querySelectorAll('[data-toggle-receipt]').forEach(el => {
-      el.addEventListener('click', () => {
-        state.receiptExpanded = !state.receiptExpanded;
-        render();
       });
     });
 
