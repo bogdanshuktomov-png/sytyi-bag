@@ -445,10 +445,11 @@ window.RationEngine = (() => {
   }
 
   // Стоимость 1 базовой взрослой порции рецепта
-  function calcRecipeBaseCost(recipe, storeMultiplier = 1.0, promos = null) {
+  function calcRecipeBaseCost(recipe, storeMultiplier = 1.0, promos = null, excludeIds = null) {
     let total = 0;
     for (const item of recipe.ingredients) {
       if (!item.qty || item.qty <= 0) continue;
+      if (excludeIds && excludeIds.has(item.id)) continue;
       const db = window.INGREDIENTS_DB[item.id];
       if (!db) continue;
       const { price } = getIngredientUnitPrice(item.id, storeMultiplier, promos);
@@ -786,7 +787,8 @@ window.RationEngine = (() => {
       for (const ing of recipe.ingredients) {
         if (fridgeSet.has(ing.id)) matches++;
       }
-      score += Math.min(54, matches * 18);
+      const coverageRatio = matches / Math.max(1, recipe.ingredients.length);
+      score += Math.min(72, matches * 22) + (coverageRatio >= 0.75 ? 25 : 0);
     }
 
     // Бонус за акционные товары недели
@@ -798,7 +800,7 @@ window.RationEngine = (() => {
       score += promoMatches * 10;
     }
 
-    const cost = calcRecipeBaseCost(recipe, storeMultiplier, promos);
+    const cost = calcRecipeBaseCost(recipe, storeMultiplier, promos, fridgeSet.size > 0 ? fridgeSet : null);
     const isTight = Boolean(budgetCtx && budgetCtx.isTight);
     const isUltraTight = Boolean(budgetCtx && budgetCtx.isUltraTight);
     if (cost <= targetMealCost) {
@@ -1213,8 +1215,12 @@ window.RationEngine = (() => {
     };
 
     // Автоматически укладываем корзину в бюджет пользователя с первого раза (с учётом продуктов из холодильника)
+    const fridgeSet = expandFridgeIds([
+      ...(profile.fridgeIds || []),
+      ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
+    ]);
     const fridgeOwnedIds = {};
-    expandFridgeIds(profile.fridgeIds || []).forEach(id => { fridgeOwnedIds[id] = true; });
+    fridgeSet.forEach(id => { fridgeOwnedIds[id] = true; });
     const initialSum = computePlanSummary(generatedPlan, profile, fridgeOwnedIds, { usePromos });
     if (initialSum.remainingToBuyTotal > userBudget) {
       optimizePlanForBudget(generatedPlan, profile, { usePromos });
@@ -1556,8 +1562,12 @@ window.RationEngine = (() => {
     const tastePrefs = profile.tastePrefs || {};
     const swipes = profile.swipes || {};
 
+    const fridgeSet = expandFridgeIds([
+      ...(profile.fridgeIds || []),
+      ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
+    ]);
     const fridgeOwnedIds = {};
-    expandFridgeIds(profile.fridgeIds || []).forEach(id => { fridgeOwnedIds[id] = true; });
+    fridgeSet.forEach(id => { fridgeOwnedIds[id] = true; });
 
     for (let iter = 0; iter < 22; iter++) {
       const summary = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
@@ -1575,7 +1585,7 @@ window.RationEngine = (() => {
             if (entry.skipped) return;
             const curRecipe = findRecipe(entry.recipeId, customRecipes);
             if (!curRecipe) return;
-            const curCost = calcRecipeBaseCost(curRecipe, storeFactor, promos) * entry.portionFactor * entry.calScale;
+            const curCost = calcRecipeBaseCost(curRecipe, storeFactor, promos, fridgeSet) * entry.portionFactor * entry.calScale;
             const curLux = (curRecipe.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
             const pool = getCandidatePool(getSlotPoolKey(mealKey), profile);
 
@@ -1592,7 +1602,7 @@ window.RationEngine = (() => {
               if (cand.id === curRecipe.id) continue;
               if (sameDayIds.has(cand.id)) continue;
               if (!allowRep && usedWeekIds.has(cand.id)) continue;
-              const candCost = calcRecipeBaseCost(cand, storeFactor, promos) * entry.portionFactor * entry.calScale;
+              const candCost = calcRecipeBaseCost(cand, storeFactor, promos, fridgeSet) * entry.portionFactor * entry.calScale;
               if (candCost >= curCost * 0.99) continue;
 
               const candLux = (cand.ingredients || []).filter(i => LUXURY_INGREDIENTS.has(i.id)).length;
