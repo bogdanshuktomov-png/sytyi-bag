@@ -2229,28 +2229,16 @@
       : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : '');
 
     const totalFormatted = window.RationEngine.formatRub(checkoutTotal);
+    const zigzagTopPts = '0,8 10,1 20,8 30,1 40,8 50,1 60,8 70,1 80,8 90,1 100,8 110,1 120,8 130,1 140,8 150,1 160,8 170,1 180,8 190,1 200,8 210,1 220,8 230,1 240,8 250,1 260,8 270,1 280,8 290,1 300,8';
+    const zigzagBotPts = '300,8 290,1 280,8 270,1 260,8 250,1 240,8 230,1 220,8 210,1 200,8 190,1 180,8 170,1 160,8 150,1 140,8 130,1 120,8 110,1 100,8 90,1 80,8 70,1 60,8 50,1 40,8 30,1 20,8 10,1 0,8';
 
     return `
       <div class="receipt-checkout-card ${isOver ? 'is-over' : ''}">
         <div class="receipt-paper">
-          <div class="receipt-roll" aria-hidden="true">
-            <svg class="receipt-roll-svg" viewBox="0 0 320 26" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="receiptRollGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="var(--receipt-paper)"/>
-                  <stop offset="70%" stop-color="var(--receipt-paper)"/>
-                  <stop offset="100%" stop-color="var(--receipt-roll-shade)"/>
-                </linearGradient>
-              </defs>
-              <path d="M12 2 H306 C313 2 318 7 318 13 C318 19 313 24 306 24 H22 V26 H12 Z" fill="url(#receiptRollGrad)" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-              <line x1="22" y1="24" x2="306" y2="24" stroke="var(--brand)" stroke-width="2" vector-effect="non-scaling-stroke"/>
-            </svg>
-            <svg class="receipt-curl-svg" viewBox="0 0 28 26" xmlns="http://www.w3.org/2000/svg">
-              <path d="M2 26 V13 C2 6.925 6.925 2 13 2 C19.075 2 24 6.925 24 13 C24 19.075 19.075 24 13 24 H24 V26 H2 Z" fill="var(--receipt-paper)"/>
-              <path d="M2 26 V13 C2 6.925 6.925 2 13 2 C19.075 2 24 6.925 24 13 C24 19.075 19.075 24 13 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round"/>
-              <path d="M13 24 C8.582 24 5 20.418 5 16 C5 11.582 8.582 8 13 8 C16.314 8 19 10.686 19 14 C19 16.209 17.209 18 15 18 C13.343 18 12 16.657 12 15 C12 13.895 12.895 13 14 13" fill="none" stroke="var(--brand)" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
-          </div>
+          <svg class="receipt-zigzag-svg" viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="0,10 ${zigzagTopPts} 300,10" fill="var(--receipt-paper)"/>
+            <polyline points="1,10 1,8 10,1 20,8 30,1 40,8 50,1 60,8 70,1 80,8 90,1 100,8 110,1 120,8 130,1 140,8 150,1 160,8 170,1 180,8 190,1 200,8 210,1 220,8 230,1 240,8 250,1 260,8 270,1 280,8 290,1 299,8 299,10" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          </svg>
 
           <div class="receipt-body">
             <div class="receipt-header">
@@ -2301,9 +2289,9 @@
             </div>
           </div>
 
-          <svg class="receipt-zigzag-svg" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <polygon points="0,0 300,0 300,10 290,2 280,10 270,2 260,10 250,2 240,10 230,2 220,10 210,2 200,10 190,2 180,10 170,2 160,10 150,2 140,10 130,2 120,10 110,2 100,10 90,2 80,10 70,2 60,10 50,2 40,10 30,2 20,10 10,2 0,10" fill="var(--receipt-paper)"/>
-            <polyline points="1,0 1,10 10,2 20,10 30,2 40,10 50,2 60,10 70,2 80,10 90,2 100,10 110,2 120,10 130,2 140,10 150,2 160,10 170,2 180,10 190,2 200,10 210,2 220,10 230,2 240,10 250,2 260,10 270,2 280,10 290,2 299,10 299,0" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          <svg class="receipt-zigzag-svg" viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="0,0 300,0 ${zigzagBotPts}" fill="var(--receipt-paper)"/>
+            <polyline points="1,0 1,8 10,1 20,8 30,1 40,8 50,1 60,8 70,1 80,8 90,1 100,8 110,1 120,8 130,1 140,8 150,1 160,8 170,1 180,8 190,1 200,8 210,1 220,8 230,1 240,8 250,1 260,8 270,1 280,8 290,1 299,8 299,0" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
           </svg>
         </div>
       </div>

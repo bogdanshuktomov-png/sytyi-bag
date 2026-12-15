@@ -1561,54 +1561,26 @@ img {
 /* ==================== CHECKOUT RECEIPT CARD ==================== */
 .receipt-checkout-card {
   --receipt-paper: #FFFFFF;
-  --receipt-mint: #EBF7F0;
-  --receipt-roll-shade: #E3F1E8;
   --receipt-line: rgba(22, 138, 86, 0.22);
-  background: var(--receipt-mint);
-  border: 2px solid var(--brand);
-  border-radius: 18px;
-  padding: 12px 14px 14px;
-  box-shadow: var(--shadow-sm);
+  background: transparent;
+  padding: 2px 0 4px;
 }
 
 html.theme-dark .receipt-checkout-card {
   --receipt-paper: #1B241F;
-  --receipt-mint: rgba(34, 168, 107, 0.12);
-  --receipt-roll-shade: #151C18;
   --receipt-line: rgba(45, 194, 125, 0.24);
 }
 
 .receipt-paper {
   position: relative;
-  filter: drop-shadow(0 4px 10px rgba(22, 138, 86, 0.08));
-}
-
-.receipt-roll {
-  position: relative;
-  height: 26px;
-  width: 100%;
-}
-
-.receipt-roll-svg {
-  display: block;
-  width: 100%;
-  height: 26px;
-}
-
-.receipt-curl-svg {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 28px;
-  height: 26px;
-  display: block;
+  filter: drop-shadow(0 4px 12px rgba(22, 138, 86, 0.10));
 }
 
 .receipt-body {
   background: var(--receipt-paper);
   border-left: 2px solid var(--brand);
   border-right: 2px solid var(--brand);
-  margin: 0 11px;
+  margin: 0;
   padding: 10px 14px 8px;
 }
 
@@ -1777,9 +1749,9 @@ html.theme-dark .receipt-checkout-card {
 
 .receipt-zigzag-svg {
   display: block;
-  width: calc(100% - 22px);
-  height: 12px;
-  margin: 0 11px;
+  width: 100%;
+  height: 10px;
+  margin: 0;
 }
 
 /* Concentric tab-bar: outer 10px, padding 4px -> inner 6px (6 + 4 = 10px!) */
