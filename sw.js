@@ -1,4 +1,4 @@
-﻿// Лёгкий офлайн-кэш «Сытый Бэг» — HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
+// Лёгкий офлайн-кэш «Сытый Бэг» - HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
 const CACHE_NAME = 'sytyi-bag-cache-v131';
 
 self.addEventListener('install', () => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', event => {
   // Не кэшируем внешние API (геолокация, Overpass, Open Food Facts, Telegram SDK)
   if (url.origin !== self.location.origin) return;
 
-  // Для HTML, JS и CSS — network-first (чтобы все обновления приходили с 1-го раза, но при офлайне работало из кэша)
+  // Для HTML, JS и CSS - network-first (чтобы все обновления приходили с 1-го раза, но при офлайне работало из кэша)
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.json') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(req)
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Для фото и прочих статических ресурсов — stale-while-revalidate (мгновенный старт + тихое фоновое обновление)
+  // Для фото и прочих статических ресурсов - stale-while-revalidate (мгновенный старт + тихое фоновое обновление)
   event.respondWith(
     caches.match(req).then(cached => {
       const fetchPromise = fetch(req).then(resp => {

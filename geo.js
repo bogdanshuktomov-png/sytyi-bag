@@ -257,7 +257,7 @@ window.GeoStores = (() => {
         result.cogimar_me = { available: true, reason: 'в городе', distance: null };
       }
       if (hasGlovo) {
-        result.glovo_me = { available: true, reason: 'доставка 25–45 мин', distance: null };
+        result.glovo_me = { available: true, reason: 'доставка 25-45 мин', distance: null };
       }
       return result;
     }
@@ -273,7 +273,7 @@ window.GeoStores = (() => {
         ? ['winco_us', 'groceryoutlet_us', 'walmart_us', 'costco_us', 'traderjoes_us', 'safeway_us', 'raleys_us', 'target_us', 'sprouts_us', 'nugget_us', 'kroger_us', 'wholefoods_us', 'amazonfresh_us']
         : ['walmart_us', 'aldi_us', 'traderjoes_us', 'costco_us', 'target_us', 'kroger_us', 'publix_us', 'safeway_us', 'sprouts_us', 'wholefoods_us', 'amazonfresh_us'];
       ids.forEach(id => {
-        result[id] = { available: true, reason: id === 'amazonfresh_us' ? 'доставка 1–2 ч' : 'в городе', distance: null };
+        result[id] = { available: true, reason: id === 'amazonfresh_us' ? 'доставка 1-2 ч' : 'в городе', distance: null };
       });
       return result;
     }
@@ -299,8 +299,8 @@ window.GeoStores = (() => {
         result.sunce_rs = { available: true, reason: 'в городе', distance: null };
       }
       if (hasWolt) {
-        result.wolt_rs = { available: true, reason: 'доставка 20–35 мин', distance: null };
-        result.glovo_rs = { available: true, reason: 'доставка 20–40 мин', distance: null };
+        result.wolt_rs = { available: true, reason: 'доставка 20-35 мин', distance: null };
+        result.glovo_rs = { available: true, reason: 'доставка 20-40 мин', distance: null };
       }
       return result;
     }
@@ -343,10 +343,10 @@ window.GeoStores = (() => {
       result.azbuka = { available: true, reason: 'в городе', distance: null };
     }
     if (norm && cityMatchesList(norm, SAMOKAT_CITIES)) {
-      result.samokat = { available: true, reason: 'доставка 15–30 мин', distance: null };
+      result.samokat = { available: true, reason: 'доставка 15-30 мин', distance: null };
     }
     if (norm && cityMatchesList(norm, LAVKA_CITIES)) {
-      result.lavka = { available: true, reason: 'доставка 15–30 мин', distance: null };
+      result.lavka = { available: true, reason: 'доставка 15-30 мин', distance: null };
     }
     if (norm && cityMatchesList(norm, MONETKA_CITIES)) {
       result.monetka = { available: true, reason: 'в городе', distance: null };
@@ -552,7 +552,7 @@ window.GeoStores = (() => {
     };
   }
 
-  // Поиск по строке: если найдено несколько городов-тёзок — возвращаем список на выбор!
+  // Поиск по строке: если найдено несколько городов-тёзок - возвращаем список на выбор!
   async function detectByCityName(cityInput, preferredCountry = null) {
     const cleanCity = String(cityInput || '').trim();
     if (!cleanCity) throw new Error('Введи название города');

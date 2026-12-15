@@ -28,7 +28,7 @@ window.Visuals = (() => {
     b26_vegan_chickpea_toast: 'b26_vegan_chickpea_toast.jpg',
     b26_salmon_cottage_wrap: 'b26_salmon_cottage_wrap.jpg',
 
-    // --- Расширенные завтраки №24–68 (все 68/68 завтраков с индивидуальными фото!) ---
+    // --- Расширенные завтраки №24-68 (все 68/68 завтраков с индивидуальными фото!) ---
     ext_b_1: 'ext_b_1.jpg',
     ext_b_2: 'ext_b_2.jpg',
     ext_b_3: 'ext_b_3.jpg',

@@ -95,10 +95,10 @@ window.STORE_CAT_MULTIPLIERS = {
 };
 
 // Базовая база продуктов (цены ориентировочно для Пятёрочки = 1.0x)
-// packQty + packLabel — реальная фасовка на полке (целая упаковка / банка / бутылка / лоток)
-// soldByWeight: true — весовые овощи/фрукты (берём на развес с шагом 50–100 г)
+// packQty + packLabel - реальная фасовка на полке (целая упаковка / банка / бутылка / лоток)
+// soldByWeight: true - весовые овощи/фрукты (берём на развес с шагом 50-100 г)
 window.INGREDIENTS_DB = {
-  // Мясо, птица, рыба (kcal, p, f, c — на 100 г/мл; для шт — на 1 шт)
+  // Мясо, птица, рыба (kcal, p, f, c - на 100 г/мл; для шт - на 1 шт)
   chicken_breast: { name: 'Куриное филе', cat: 'Мясо и рыба', unit: 'г', pricePer100: 42, packQty: 700, packLabel: 'лоток 700 г', kcal: 113, p: 23.6, f: 1.9, c: 0.4 },
   chicken_thigh: { name: 'Куриные бёдра (филе)', cat: 'Мясо и рыба', unit: 'г', pricePer100: 36, packQty: 700, packLabel: 'лоток 700 г', kcal: 185, p: 19.5, f: 11.5, c: 0 },
   turkey_fillet: { name: 'Филе индейки', cat: 'Мясо и рыба', unit: 'г', pricePer100: 54, packQty: 500, packLabel: 'лоток 500 г', kcal: 110, p: 22.0, f: 2.0, c: 0.4 },
@@ -205,7 +205,7 @@ window.INGREDIENTS_DB = {
   herring: { name: 'Сельдь слабосолёная (филе)', cat: 'Мясо и рыба', unit: 'г', pricePer100: 48, packQty: 250, packLabel: 'уп. 250 г', kcal: 195, p: 17.5, f: 14.0, c: 0 },
   ham: { name: 'Ветчина из индейки / курицы', cat: 'Мясо и рыба', unit: 'г', pricePer100: 58, packQty: 200, packLabel: 'нарезка 200 г', kcal: 126, p: 16.0, f: 6.0, c: 2.0 },
   sausages: { name: 'Сосиски молочные / куриные', cat: 'Мясо и рыба', unit: 'г', pricePer100: 52, packQty: 400, packLabel: 'уп. 400 г', kcal: 235, p: 12.0, f: 20.0, c: 2.5 },
-  ryazhenka: { name: 'Ряженка 2.5–4%', cat: 'Молочка и яйца', unit: 'мл', pricePer100: 11, packQty: 500, packLabel: 'бутылка 500 мл', kcal: 54, p: 2.9, f: 2.5, c: 4.2 },
+  ryazhenka: { name: 'Ряженка 2.5-4%', cat: 'Молочка и яйца', unit: 'мл', pricePer100: 11, packQty: 500, packLabel: 'бутылка 500 мл', kcal: 54, p: 2.9, f: 2.5, c: 4.2 },
   parmesan: { name: 'Сыр пармезан', cat: 'Молочка и яйца', unit: 'г', pricePer100: 145, packQty: 150, packLabel: 'уп. 150 г', kcal: 392, p: 35.8, f: 25.8, c: 0 },
   couscous: { name: 'Кускус', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 29, packQty: 450, packLabel: 'пачка 450 г', kcal: 356, p: 12.8, f: 0.6, c: 72.4 },
   pearl_barley: { name: 'Перловка', cat: 'Бакалея и крупы', unit: 'г', pricePer100: 7, packQty: 800, packLabel: 'пачка 800 г', kcal: 320, p: 9.3, f: 1.1, c: 66.9 },
@@ -296,7 +296,7 @@ window.INGREDIENT_SWAPS = {
   tomato_paste_conc: ['tomato_paste', 'tomato'],
 };
 
-// Расширенная быстрая база продуктов-доборов (115+ популярных мировых, российских и сербских брендов, напитков и блюд кафе — работает мгновенно и офлайн!)
+// Расширенная быстрая база продуктов-доборов (115+ популярных мировых, российских и сербских брендов, напитков и блюд кафе - работает мгновенно и офлайн!)
 window.EXTRAS_DB = [
   // ===== СЛАДОСТИ И БАТОНЧИКИ =====
   { id: 'ex_marmalade', name: 'Мармелад фруктовый (Бон Пари / Haribo)', emoji: '🍬', cat: 'Сладости', unit: 'г', defaultQty: 40, kcal: 325, p: 0.5, f: 0.1, c: 79.0, macroTag: 'c' },
@@ -316,7 +316,7 @@ window.EXTRAS_DB = [
   { id: 'ex_milka', name: 'Milka / Милка шоколад молочный', emoji: '🍫', cat: 'Сладости', unit: 'г', defaultQty: 25, kcal: 530, p: 6.3, f: 29.0, c: 59.0, macroTag: 'c' },
   { id: 'ex_ritter', name: 'Ritter Sport с цельным орехом', emoji: '🍫', cat: 'Сладости', unit: 'г', defaultQty: 25, kcal: 562, p: 8.5, f: 37.0, c: 46.0, macroTag: 'f' },
   { id: 'ex_alenka', name: 'Алёнка шоколад молочный', emoji: '🍫', cat: 'Сладости', unit: 'г', defaultQty: 25, kcal: 550, p: 7.0, f: 34.0, c: 53.0, macroTag: 'c' },
-  { id: 'ex_dark_choc', name: 'Шоколад горький 70–85% (Lindt / Бабаевский)', emoji: '🍫', cat: 'Сладости', unit: 'г', defaultQty: 20, kcal: 546, p: 7.8, f: 35.0, c: 46.0, macroTag: 'f' },
+  { id: 'ex_dark_choc', name: 'Шоколад горький 70-85% (Lindt / Бабаевский)', emoji: '🍫', cat: 'Сладости', unit: 'г', defaultQty: 20, kcal: 546, p: 7.8, f: 35.0, c: 46.0, macroTag: 'f' },
   { id: 'ex_chocopie', name: 'Choco Pie / Чокопай (1 шт = 30 г)', emoji: '🧁', cat: 'Сладости', unit: 'г', defaultQty: 30, kcal: 440, p: 4.5, f: 18.0, c: 65.0, macroTag: 'c' },
   { id: 'ex_plazma', name: 'Plazma / Плазма печенье (Bambi, Сербия)', emoji: '🍪', cat: 'Сладости', unit: 'г', defaultQty: 35, kcal: 438, p: 11.9, f: 12.0, c: 69.0, macroTag: 'c' },
   { id: 'ex_eurocrem', name: 'Eurocrem / Еврокрем (Сербия)', emoji: '🌰', cat: 'Сладости', unit: 'г', defaultQty: 20, kcal: 535, p: 6.0, f: 30.0, c: 60.0, macroTag: 'f' },
@@ -378,7 +378,7 @@ window.EXTRAS_DB = [
   { id: 'ex_peach', name: 'Персик / Нектарин', emoji: '🍑', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 150, kcal: 42, p: 0.9, f: 0.2, c: 9.5, macroTag: 'c' },
   { id: 'ex_mango', name: 'Манго спелое', emoji: '🥭', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 150, kcal: 60, p: 0.8, f: 0.4, c: 15.0, macroTag: 'c' },
   { id: 'ex_avocado', name: 'Авокадо (половинка = 70 г)', emoji: '🥑', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 70, kcal: 160, p: 2.0, f: 14.7, c: 1.8, macroTag: 'f' },
-  { id: 'ex_dates', name: 'Финики (4–5 шт = 35 г)', emoji: '🌴', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 35, kcal: 282, p: 2.5, f: 0.4, c: 69.2, macroTag: 'c' },
+  { id: 'ex_dates', name: 'Финики (4-5 шт = 35 г)', emoji: '🌴', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 35, kcal: 282, p: 2.5, f: 0.4, c: 69.2, macroTag: 'c' },
   { id: 'ex_raisins', name: 'Изюм / Курага / Чернослив', emoji: '🍇', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 40, kcal: 265, p: 3.0, f: 0.5, c: 66.0, macroTag: 'c' },
   { id: 'ex_almond', name: 'Миндаль (горсть = 25 г)', emoji: '🌰', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 25, kcal: 609, p: 21.2, f: 53.7, c: 13.0, macroTag: 'f' },
   { id: 'ex_walnut', name: 'Грецкий орех (горсть = 25 г)', emoji: '🌰', cat: 'Фрукты и орехи', unit: 'г', defaultQty: 25, kcal: 654, p: 15.2, f: 65.2, c: 7.0, macroTag: 'f' },

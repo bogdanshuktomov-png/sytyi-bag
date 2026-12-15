@@ -116,7 +116,7 @@ window.RationEngine = (() => {
     return 1.0;
   }
 
-  // Кулинарные эквиваленты домашних продуктов (если дома лежит аналог — рецепты с парой тоже приоритизируются и засчитываются в корзине)
+  // Кулинарные эквиваленты домашних продуктов (если дома лежит аналог - рецепты с парой тоже приоритизируются и засчитываются в корзине)
   const FRIDGE_EQUIVALENTS = {
     sunflower_oil: ['olive_oil'],
     tomato_paste_conc: ['tomato_paste'],
@@ -194,7 +194,7 @@ window.RationEngine = (() => {
     );
   }
 
-  // ===== 1. СКИДКИ ПО МАГАЗИНУ (симуляция отключена — считаем честные регулярные цены полки) =====
+  // ===== 1. СКИДКИ ПО МАГАЗИНУ (симуляция отключена - считаем честные регулярные цены полки) =====
   function getStorePromos() {
     return {};
   }
@@ -365,7 +365,7 @@ window.RationEngine = (() => {
       });
   }
 
-  // Расчёт дневной нормы КБЖУ для одного человека по Миффлину — Сан-Жеора
+  // Расчёт дневной нормы КБЖУ для одного человека по Миффлину - Сан-Жеора
   function calcPersonTargets(person) {
     if (person.macroMode === 'custom') {
       const p = Math.max(40, Math.min(350, Number(person.customP) || 140));
@@ -496,7 +496,7 @@ window.RationEngine = (() => {
   }
 
   function isBlockedByDislike(recipe, d, allowSoftSwap = false) {
-    // Добавки (лук, чеснок, оливки, кинза, острое) не вырезают рецепт — они автоматически убираются при готовке
+    // Добавки (лук, чеснок, оливки, кинза, острое) не вырезают рецепт - они автоматически убираются при готовке
     if (d === 'onion' || d === 'garlic' || d === 'olives' || d === 'cilantro' || d === 'spicy' || d === 'caffeine') {
       return false;
     }
@@ -845,17 +845,17 @@ window.RationEngine = (() => {
 
     const ingIds = new Set((recipe.ingredients || []).map(i => i.id));
 
-    // 1. Молочные супы: 12–24 ч (не растягиваем на 2 дня)
+    // 1. Молочные супы: 12-24 ч (не растягиваем на 2 дня)
     if (text.includes('молочн')) {
       return {
         maxDays: 1,
-        label: '12–24 ч',
+        label: '12-24 ч',
         category: 'milk',
-        note: 'Молочный суп лучше есть свежим в день приготовления (хранится 12–24 ч).',
+        note: 'Молочный суп лучше есть свежим в день приготовления (хранится 12-24 ч).',
       };
     }
 
-    // 2. С рыбой, морепродуктами, сливками, сыром или грибами: 1–2 дня (до 36 ч)
+    // 2. С рыбой, морепродуктами, сливками, сыром или грибами: 1-2 дня (до 36 ч)
     const isDelicate =
       text.includes('рыб') || text.includes('уха') || text.includes('лосос') ||
       text.includes('сёмг') || text.includes('форел') || text.includes('кревет') ||
@@ -868,13 +868,13 @@ window.RationEngine = (() => {
     if (isDelicate) {
       return {
         maxDays: 2,
-        label: '1–2 дня (до 36 ч)',
+        label: '1-2 дня (до 36 ч)',
         category: 'delicate',
-        note: 'Супы со сливками, сыром, рыбой или грибами хранятся 1–2 дня (оптимально до 36 часов).',
+        note: 'Супы со сливками, сыром, рыбой или грибами хранятся 1-2 дня (оптимально до 36 часов).',
       };
     }
 
-    // 3. Куриные и с крупами/лапшой: 2–3 дня (+ совет хранить лапшу/крупу отдельно)
+    // 3. Куриные и с крупами/лапшой: 2-3 дня (+ совет хранить лапшу/крупу отдельно)
     const hasGrainOrNoodle =
       text.includes('лапш') || text.includes('вермишел') || text.includes('макарон') ||
       text.includes('рис') || text.includes('гречк') || text.includes('перлов') ||
@@ -886,21 +886,21 @@ window.RationEngine = (() => {
     if (hasGrainOrNoodle || isChicken) {
       return {
         maxDays: 3,
-        label: '2–3 дня',
+        label: '2-3 дня',
         category: 'chicken_grain',
         hasGrainOrNoodle,
         note: hasGrainOrNoodle
-          ? 'Хранится 2–3 дня. Совет: лапшу или крупу лучше варить отдельно и добавлять в тарелку, чтобы не разбухли.'
-          : 'Куриный суп отлично хранится в холодильнике 2–3 дня.',
+          ? 'Хранится 2-3 дня. Совет: лапшу или крупу лучше варить отдельно и добавлять в тарелку, чтобы не разбухли.'
+          : 'Куриный суп отлично хранится в холодильнике 2-3 дня.',
       };
     }
 
-    // 4. Мясные, борщ, щи, овощные и бобовые без сливок: 2–4 дня
+    // 4. Мясные, борщ, щи, овощные и бобовые без сливок: 2-4 дня
     return {
       maxDays: 3,
-      label: '2–4 дня',
+      label: '2-4 дня',
       category: 'classic',
-      note: 'Борщ, щи, мясные и овощные супы без сливок отлично держатся 2–4 дня — на второй день вкус ещё насыщеннее.',
+      note: 'Борщ, щи, мясные и овощные супы без сливок отлично держатся 2-4 дня - на второй день вкус ещё насыщеннее.',
     };
   }
 
@@ -1245,7 +1245,7 @@ window.RationEngine = (() => {
       });
     });
 
-    // Остальные блюда этого дня — для проверки КБЖУ и основного белка
+    // Остальные блюда этого дня - для проверки КБЖУ и основного белка
     const otherDayRecipes = [];
     Object.entries(plan.days[dayIndex].meals).forEach(([mk, entry]) => {
       if (mk === mealKey || !entry || entry.skipped) return;
@@ -1277,7 +1277,7 @@ window.RationEngine = (() => {
     alternatives.sort((a, b) => rank(b) - rank(a));
 
     const prevSlot = plan.days[dayIndex].meals[mealKey];
-    // Если меняем один из дней «кастрюли супа» — аккуратно отвязываем парный день
+    // Если меняем один из дней «кастрюли супа» - аккуратно отвязываем парный день
     if (prevSlot.isSoupPotCookDay && plan.days[dayIndex + 1]?.meals?.[mealKey]?.isSoupPotRepeat) {
       plan.days[dayIndex + 1].meals[mealKey].isSoupPotRepeat = false;
     }
@@ -1515,8 +1515,8 @@ window.RationEngine = (() => {
       { name: 'Куриное филе' },
     ],
     greek_yogurt: [
-      { name: 'Сметана 10–15%', allergens: ['lactose'] },
-      { name: 'Мягкий творог 0–5%', allergens: ['lactose'] },
+      { name: 'Сметана 10-15%', allergens: ['lactose'] },
+      { name: 'Мягкий творог 0-5%', allergens: ['lactose'] },
       { name: 'Кефир 2.5%', allergens: ['lactose'] },
       { name: 'Кокосовый йогурт (без лактозы)' },
     ],
@@ -1623,7 +1623,7 @@ window.RationEngine = (() => {
         return foundSwap;
       };
 
-      // Сначала пробуем без повторов, а если бюджет всё равно превышен — разрешаем повторы ради экономии
+      // Сначала пробуем без повторов, а если бюджет всё равно превышен - разрешаем повторы ради экономии
       let bestSwap = tryPass(Boolean(profile.allowRepeats));
       if (!bestSwap && !profile.allowRepeats) {
         bestSwap = tryPass(true);
@@ -1665,7 +1665,7 @@ window.RationEngine = (() => {
         const clone = structuredClone(tpl.recipe);
         clone.id = `custom_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
         clone.meal = mealKey || clone.meal;
-        // Если задан жёсткий лимит цены — слегка оптимизируем дорогие ингредиенты
+        // Если задан жёсткий лимит цены - слегка оптимизируем дорогие ингредиенты
         if (maxPrice && maxPrice > 60) {
           const curCost = calcRecipeBaseCost(clone, store.multiplier, promos);
           if (curCost > maxPrice) {
@@ -1746,7 +1746,7 @@ window.RationEngine = (() => {
       ingredients: matchedIngs.slice(0, 6),
       steps: [
         'Подготовьте и нарежьте все основные ингредиенты.',
-        'Приготовьте белковую основу и гарнир на сковороде или в духовке с минимальным количеством масла (12–15 минут).',
+        'Приготовьте белковую основу и гарнир на сковороде или в духовке с минимальным количеством масла (12-15 минут).',
         'Подавайте со свежими овощами и любимыми специями.'
       ]
     };
@@ -2109,7 +2109,7 @@ window.RationEngine = (() => {
 
     const prepTips = [];
     if (store.country === 'me') {
-      prepTips.push('🇲🇪 В Черногории супермаркеты закрыты по воскресеньям — планируй основную закупку в пятницу или субботу.');
+      prepTips.push('🇲🇪 В Черногории супермаркеты закрыты по воскресеньям - планируй основную закупку в пятницу или субботу.');
     }
     const soupPots = [];
     const batchDishes = [];
@@ -2125,22 +2125,22 @@ window.RationEngine = (() => {
       });
     });
     if (soupPots.length > 0) {
-      prepTips.push(`🍲 Суп варим одной кастрюлей сразу на 2 дня: ${soupPots.join(', ')} — во 2-й день просто разогреть за 5 мин.`);
+      prepTips.push(`🍲 Суп варим одной кастрюлей сразу на 2 дня: ${soupPots.join(', ')} - во 2-й день просто разогреть за 5 мин.`);
     }
     if (batchDishes.length > 0) {
-      prepTips.push(`Готовка на 2 дня включена для: ${batchDishes.slice(0, 3).join(', ')} — сэкономит ~1.5 часа на неделе.`);
+      prepTips.push(`Готовка на 2 дня включена для: ${batchDishes.slice(0, 3).join(', ')} - сэкономит ~1.5 часа на неделе.`);
     }
     if (ingredientsMap.chicken_breast || ingredientsMap.turkey_fillet) {
-      prepTips.push('Разделайте и замаринуйте птицу сразу после магазина в 2 контейнера — вечером останется только обжарить или запечь.');
+      prepTips.push('Разделайте и замаринуйте птицу сразу после магазина в 2 контейнера - вечером останется только обжарить или запечь.');
     }
     if (ingredientsMap.buckwheat || ingredientsMap.rice || ingredientsMap.bulgur) {
-      prepTips.push('Отварите базовую крупу (гречку или рис) на 2–3 дня вперёд — это ускорит сборку обедов до 10 минут.');
+      prepTips.push('Отварите базовую крупу (гречку или рис) на 2-3 дня вперёд - это ускорит сборку обедов до 10 минут.');
     }
     if (ingredientsMap.carrot || ingredientsMap.cabbage || ingredientsMap.broccoli) {
       prepTips.push('Вымойте и просушите овощи/зелень заранее, чтобы салаты и гарниры собирались за 3 минуты.');
     }
     if (prepTips.length === 0) {
-      prepTips.push('Проверьте специи, соль и масло дома перед походом в магазин — вычеркните их в «Корзине», чтобы не переплачивать.');
+      prepTips.push('Проверьте специи, соль и масло дома перед походом в магазин - вычеркните их в «Корзине», чтобы не переплачивать.');
     }
 
     return {
@@ -2172,7 +2172,7 @@ window.RationEngine = (() => {
     };
   }
 
-  // ===== 3. СОВМЕСТНАЯ КОРЗИНА (УЛЬТРА-КОМПАКТНАЯ ССЫЛКА v2 — В 20+ РАЗ КОРОЧЕ!) =====
+  // ===== 3. СОВМЕСТНАЯ КОРЗИНА (УЛЬТРА-КОМПАКТНАЯ ССЫЛКА v2 - В 20+ РАЗ КОРОЧЕ!) =====
   const DIET_ORDER = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'];
   const SLOT_TO_CHAR = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' };
   const CHAR_TO_SLOT = { b: 'breakfast', l: 'lunch', d: 'dinner', s: 'snack' };
@@ -2490,7 +2490,7 @@ window.RationEngine = (() => {
     const defrostLines = defrostItems.map(item => {
       const qtyStr = formatQty(item.qty, item.unit);
       const statusTag = item.inFridge ? ' (уже дома)' : (item.isBought ? ' (куплено)' : '');
-      return `• ${item.name} — ${qtyStr}${statusTag}`;
+      return `• ${item.name} - ${qtyStr}${statusTag}`;
     });
     const defrostText = defrostLines.length > 0
       ? `Переложи из морозилки в холодильник на завтра:\n${defrostLines.join('\n')}`
@@ -2540,7 +2540,7 @@ window.RationEngine = (() => {
       'VERSION:2.0',
       'PRODID:-//Sytyi Bag//Meal Planner RU//RU',
       'CALSCALE:GREGORIAN',
-      'X-WR-CALNAME:Сытый Бэг — Меню и разморозка',
+      'X-WR-CALNAME:Сытый Бэг - Меню и разморозка',
     ];
 
     const start = new Date();
@@ -3285,7 +3285,7 @@ window.RationEngine = (() => {
 
   // ===== КОЭФФИЦИЕНТЫ УЖАРКИ / РАЗВАРКИ ДЛЯ СВОИХ РЕЦЕПТОВ (сырое -> готовое) =====
   const COOK_YIELD_BY_ID = {
-    // Жидкости и мука — НЕ развариваются как крупы (×1.0)
+    // Жидкости и мука - НЕ развариваются как крупы (×1.0)
     plant_milk: 1.0, milk: 1.0, milk_05: 1.0, kefir: 1.0, ryazhenka: 1.0, coconut_milk: 1.0, cream: 1.0,
     flour: 1.0, rice_flour: 1.0,
     pasta: 2.5, oats: 3.0, buckwheat: 2.6, rice: 2.6, bulgur: 2.5, couscous: 2.4, pearl_barley: 2.8, millet: 2.9, quinoa: 2.6,

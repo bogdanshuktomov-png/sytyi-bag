@@ -1029,7 +1029,7 @@
     }
   }
 
-  // ==================== WIZARD (3 БЫСТРЫХ ШАГА — ВАРИАНТ 1) ====================
+  // ==================== WIZARD (3 БЫСТРЫХ ШАГА - ВАРИАНТ 1) ====================
   function renderWizard() {
     const totalSteps = STEP_META.length;
     if (state.step > totalSteps) state.step = totalSteps;
@@ -1111,8 +1111,8 @@
         <div class="mascot-tip-card">
           <img class="mascot-tip-img" src="brand_mascot.jpg" alt="Маскот Сытый Бэг" loading="lazy" decoding="async" />
           <div class="mascot-tip-text">
-            <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда ${uiIcon('thumb_up')} и убери нелюбимые ${uiIcon('thumb_down')} — мы пересчитаем чек и остатки автоматически.
-            <div style="margin-top:6px; font-size:12.5px; color:var(--ink-muted); display:flex; align-items:center; gap:5px; flex-wrap:wrap;">${uiIcon('allergy_shield')} Выбор аллергий и исключение продуктов из рациона — <a href="#adv-filters-details" onclick="event.preventDefault(); const d=document.getElementById('adv-filters-details'); if(d){d.open=true; d.scrollIntoView({behavior:'smooth', block:'start'});}" style="color:var(--green-600); font-weight:700; text-decoration:underline;">внизу страницы</a>.</div>
+            <strong>Бэг подстроит меню под твои вкусы:</strong> отметь любимые блюда ${uiIcon('thumb_up')} и убери нелюбимые ${uiIcon('thumb_down')} - мы пересчитаем чек и остатки автоматически.
+            <div style="margin-top:6px; font-size:12.5px; color:var(--ink-muted); display:flex; align-items:center; gap:5px; flex-wrap:wrap;">${uiIcon('allergy_shield')} Выбор аллергий и исключение продуктов из рациона - <a href="#adv-filters-details" onclick="event.preventDefault(); const d=document.getElementById('adv-filters-details'); if(d){d.open=true; d.scrollIntoView({behavior:'smooth', block:'start'});}" style="color:var(--green-600); font-weight:700; text-decoration:underline;">внизу страницы</a>.</div>
           </div>
         </div>
         <div class="section-caption" style="margin-top:0;">ТИП ПИТАНИЯ</div>
@@ -1249,8 +1249,8 @@
         <div class="callout good" style="margin-top:14px;">
           <span>${uiIcon('store_pin', 'ui-icon-md')}</span>
           <div>
-            <strong>${store.name}</strong> — ${store.tier}.<br/>
-            <span style="color:var(--ink-muted); font-size:13px;">Отметь галочкой <strong>✓</strong> слева 2–3 магазина, если закупаешься в нескольких сетях сразу — сравним чек по каждой.</span>
+            <strong>${store.name}</strong> - ${store.tier}.<br/>
+            <span style="color:var(--ink-muted); font-size:13px;">Отметь галочкой <strong>✓</strong> слева 2-3 магазина, если закупаешься в нескольких сетях сразу - сравним чек по каждой.</span>
           </div>
         </div>
       `;
@@ -1260,8 +1260,8 @@
       const totalPeople = p.adults + (p.hasKids ? p.kidsCount : 0);
       const infoTitle = totalPeople === 1 ? 'Готовим на одного' : `Готовим на семью (${totalPeople} чел.)`;
       const infoText = totalPeople === 1
-        ? 'Каждое блюдо — одна порция, без лишних остатков.'
-        : 'На следующем шаге выберешь, какие приёмы пищи общие, а какие — только для тебя.';
+        ? 'Каждое блюдо - одна порция, без лишних остатков.'
+        : 'На следующем шаге выберешь, какие приёмы пищи общие, а какие - только для тебя.';
 
       return `
         <div class="panel">
@@ -1333,7 +1333,7 @@
         ${targets.kcal >= 2400 && activeMealCount <= 3 ? `
           <div class="callout warn" style="margin-bottom:12px;">
             <span>💪</span>
-            <div>У тебя высокая норма (<strong>${targets.kcal} ккал/день</strong>) — советуем выбрать <strong>4 или 5 приёмов</strong>, чтобы порции не были огромными.</div>
+            <div>У тебя высокая норма (<strong>${targets.kcal} ккал/день</strong>) - советуем выбрать <strong>4 или 5 приёмов</strong>, чтобы порции не были огромными.</div>
           </div>
         ` : ''}
 
@@ -1362,7 +1362,7 @@
         <div class="callout">
           <span>⏰</span>
           <div>${hasFamily
-            ? 'Общие приёмы считаем сразу на всех, остальные — одной порцией для тебя.'
+            ? 'Общие приёмы считаем сразу на всех, остальные - одной порцией для тебя.'
             : 'Все выбранные приёмы пищи рассчитаем точно под твои калории.'}</div>
         </div>
       `;
@@ -1385,22 +1385,22 @@
       let tierTitle = 'Оптимально', tierSub = 'Баланс цены и разнообразия', calloutCls = 'good', calloutTitle = `Рекомендуемый бюджет для «${recB.storeName}»`, calloutText = `Эконом: от ${fmtM(recB.min)} · Оптимально: ${fmtM(recB.recommended)} · Комфорт: ${fmtM(recB.comfort)}. Корзина сразу подстроится под твою сумму.`;
       if (p.weeklyBudget < recB.min) {
         tierTitle = 'Ниже минимума целых упаковок';
-        tierSub = `В «${recB.storeName}» минимум на ${periodMeta.genitive} — от ${fmtM(recB.min)}`;
+        tierSub = `В «${recB.storeName}» минимум на ${periodMeta.genitive} - от ${fmtM(recB.min)}`;
         calloutCls = 'warn';
-        calloutTitle = `Реалистичный минимум — от ${fmtM(recB.min)}`;
-        calloutText = `Целые упаковки на всю норму КБЖУ стоят минимум ~${fmtM(recB.min)}. Мы максимально сожмём чек, а если отметишь продукты, которые уже есть дома — уложимся точно!`;
+        calloutTitle = `Реалистичный минимум - от ${fmtM(recB.min)}`;
+        calloutText = `Целые упаковки на всю норму КБЖУ стоят минимум ~${fmtM(recB.min)}. Мы максимально сожмём чек, а если отметишь продукты, которые уже есть дома - уложимся точно!`;
       } else if (p.weeklyBudget < recB.recommended * 0.92) {
         tierTitle = 'Экономный режим';
         tierSub = 'Упор на крупы, курицу, яйца и общие упаковки без лишних трат';
         calloutCls = 'warm';
-        calloutTitle = 'Плотный бюджет — включён режим экономии';
-        calloutText = `Подберём сытные блюда из общих продуктов, чтобы уложиться в ${fmtM(p.weeklyBudget)}. Комфортный ориентир — ${fmtM(recB.recommended)}.`;
+        calloutTitle = 'Плотный бюджет - включён режим экономии';
+        calloutText = `Подберём сытные блюда из общих продуктов, чтобы уложиться в ${fmtM(p.weeklyBudget)}. Комфортный ориентир - ${fmtM(recB.recommended)}.`;
       } else if (p.weeklyBudget >= recB.comfort) {
         tierTitle = 'Свободно';
         tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
         calloutCls = 'good';
         calloutTitle = 'Комфортный бюджет';
-        calloutText = 'Хватит с запасом — сможем добавить лосось, креветки, ягоды и заготовки.';
+        calloutText = 'Хватит с запасом - сможем добавить лосось, креветки, ягоды и заготовки.';
       }
 
       return `
@@ -1478,7 +1478,7 @@
         ${isCustom ? `
           <div class="panel">
             <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
-              Укажи желаемую суточную норму в граммах${isMulti ? ` для <strong>${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}</strong>` : ''} — алгоритм подберёт связку блюд на каждый день максимально близко к этим цифрам (погрешность ≈ ±10%).
+              Укажи желаемую суточную норму в граммах${isMulti ? ` для <strong>${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}</strong>` : ''} - алгоритм подберёт связку блюд на каждый день максимально близко к этим цифрам (погрешность ≈ ±10%).
             </div>
             <div class="stats-grid" style="margin-top:0;">
               <div class="stat-field">
@@ -1597,8 +1597,8 @@
       return `
         <div class="taste-legend">
           <span>Нажимай на плитки:</span>
-          <span class="taste-leg-pill like">${uiIcon('heart')} 1 тап — чаще</span>
-          <span class="taste-leg-pill nope">${uiIcon('thumb_down')} 2 тапа — реже</span>
+          <span class="taste-leg-pill like">${uiIcon('heart')} 1 тап - чаще</span>
+          <span class="taste-leg-pill nope">${uiIcon('thumb_down')} 2 тапа - реже</span>
         </div>
 
         <div class="taste-grid">
@@ -1622,7 +1622,7 @@
         <div class="callout good" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="font-size:13px;">
             ${(liked.length === 0 && disliked.length === 0)
-              ? '<strong>Все направления включены равномерно</strong> — отметь любимое или сразу жми «Далее».'
+              ? '<strong>Все направления включены равномерно</strong> - отметь любимое или сразу жми «Далее».'
               : `<strong>Твоя вкусовая карта:</strong> ${liked.length > 0 ? `❤️ ${liked.map(c => c.label).join(', ')}` : ''}${liked.length > 0 && disliked.length > 0 ? ' · ' : ''}${disliked.length > 0 ? `👎 ${disliked.map(c => c.label).join(', ')}` : ''}`}
           </div>
           ${(liked.length > 0 || disliked.length > 0) ? '<button type="button" id="btn-reset-taste" class="link-btn" style="font-size:12.5px;">Сбросить</button>' : ''}
@@ -1678,7 +1678,7 @@
         <div class="callout ${isLowPool ? 'warn' : 'good'}" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div class="tabular" style="font-size:13px;">
             ${isLowPool
-              ? `<strong>⚠️ Осталось ${matchInfo.matched} из ${matchInfo.total} блюд</strong> — если снять пару ограничений, меню будет разнообразнее.`
+              ? `<strong>⚠️ Осталось ${matchInfo.matched} из ${matchInfo.total} блюд</strong> - если снять пару ограничений, меню будет разнообразнее.`
               : `<strong>✅ Под твои фильтры подходит ${matchInfo.matched} из ${matchInfo.total} блюд</strong>`}
           </div>
           ${hasAnyStop ? '<button type="button" id="btn-reset-stops" class="link-btn" style="font-size:12.5px;">Сбросить всё</button>' : ''}
@@ -1711,7 +1711,7 @@
               ${uiIcon('batch_cooking', 'ui-icon-md')}
               <div>
                 <div style="font-weight:800; font-size:14.5px;">Готовка на 2 дня</div>
-                <div style="font-size:12.5px; color:var(--ink-muted);">Обед и ужин сразу на 2 дня — экономит до 3 часов в неделю</div>
+                <div style="font-size:12.5px; color:var(--ink-muted);">Обед и ужин сразу на 2 дня - экономит до 3 часов в неделю</div>
               </div>
             </div>
             <label class="switch">
@@ -1792,7 +1792,7 @@
         const res = await window.GeoStores.detectByGPS();
         state.location = { city: res.city, source: res.source, availability: res.availability };
         state.showAllStores = false;
-        // Если текущий магазин недоступен рядом — автоматически выбираем ближайший доступный
+        // Если текущий магазин недоступен рядом - автоматически выбираем ближайший доступный
         if (!res.availability[state.profile.storeId]?.available) {
           const best = window.STORES_DATA
             .filter(s => res.availability[s.id]?.available)
@@ -1852,7 +1852,7 @@
           state.cityCandidates = res.candidates;
           state.geoLoading = false;
           render();
-          showToast('Найдено несколько городов с таким названием — выбери свой регион.');
+          showToast('Найдено несколько городов с таким названием - выбери свой регион.');
           return;
         }
         applyCityResult(res);
@@ -2009,7 +2009,7 @@
         tierSub = 'Любые продукты, красная рыба, авокадо, орехи';
         calloutCls = 'good';
         calloutTitle = 'Комфортный бюджет';
-        calloutText = 'Хватит с запасом — сможем добавить лосось, креветки, ягоды и заготовки.';
+        calloutText = 'Хватит с запасом - сможем добавить лосось, креветки, ягоды и заготовки.';
       }
 
       const inp = document.getElementById('budget-input');
@@ -2326,7 +2326,7 @@
       <div class="dashboard-container">
         ${state.isSharedView && !isStoreFocus ? `
           <div class="share-banner">
-            <div><strong>Открыта совместная корзина семьи</strong> — вычёркивай купленное и делись обновлённой ссылкой.</div>
+            <div><strong>Открыта совместная корзина семьи</strong> - вычёркивай купленное и делись обновлённой ссылкой.</div>
             <button id="btn-dismiss-shared" class="btn-secondary" style="padding:6px 10px; font-size:12px;">Скрыть</button>
           </div>
         ` : ''}
@@ -2407,7 +2407,7 @@
           <div class="feedback-cta-bar">
             <div class="feedback-cta-copy">
               <div class="feedback-cta-title">💡 Делаем «Сытый Бэг» ещё круче!</div>
-              <div class="feedback-cta-sub">Есть идея, не хватает магазина или нашёлся косяк? Напиши сюда — читаем каждое сообщение.</div>
+              <div class="feedback-cta-sub">Есть идея, не хватает магазина или нашёлся косяк? Напиши сюда - читаем каждое сообщение.</div>
             </div>
             <button type="button" class="btn-secondary feedback-cta-btn" data-open-feedback>Предложить идею →</button>
           </div>
@@ -2562,7 +2562,7 @@
                   ${sharedHint ? `
                     <div class="shared-base-hint">
                       ${sharedHint.type === 'cook'
-                        ? `🔄 Заготовь ${sharedHint.baseName} с запасом — пригодится в ${sharedHint.partnerDay}`
+                        ? `🔄 Заготовь ${sharedHint.baseName} с запасом - пригодится в ${sharedHint.partnerDay}`
                         : `⚡ Быстрее: ${sharedHint.baseName} уже с ${sharedHint.partnerDay}`}
                     </div>
                   ` : ''}
@@ -2877,7 +2877,7 @@
         <div class="extras-header">
           <div>
             <div style="font-weight:800; font-size:15px;">🍬 Доборы и внеплановое за день</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Съели мармелад, кофе или батончик сверх меню? Добавьте сюда — счётчик КБЖУ пересчитается.</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Съели мармелад, кофе или батончик сверх меню? Добавьте сюда - счётчик КБЖУ пересчитается.</div>
           </div>
           <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">+ Добавить продукт</button>
         </div>
@@ -2923,7 +2923,7 @@
     const boughtCount = allItems.filter(i => i.owned).length;
     const pct = totalCount > 0 ? Math.round((boughtCount / totalCount) * 100) : 0;
 
-    // 🛍️ РЕЖИМ «Я В МАГАЗИНЕ» — чистый крупный чек-лист для одной руки (с поддержкой мульти-магазинов)
+    // 🛍️ РЕЖИМ «Я В МАГАЗИНЕ» - чистый крупный чек-лист для одной руки (с поддержкой мульти-магазинов)
     if (state.storeMode) {
       const splitGroups = (summary.multiStoreSplit && summary.multiStoreSplit.groups.length >= 2)
         ? summary.multiStoreSplit.groups
@@ -2983,7 +2983,7 @@
           <div class="panel" style="text-align:center; padding:24px 16px;">
             <div style="font-size:32px; margin-bottom:6px;">🎉</div>
             <div style="font-weight:800; font-size:17px;">Всё в тележке!</div>
-            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${smTotalCount} позиций отмечены — можно на кассу.</div>
+            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${smTotalCount} позиций отмечены - можно на кассу.</div>
           </div>
         ` : Object.entries(toBuyGrouped).map(([cat, items]) => `
           <div class="shop-cat-card">
@@ -3007,7 +3007,7 @@
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
                       <div class="tabular" style="font-weight:800; font-size:14.5px; white-space:nowrap;">${window.RationEngine.formatRub(item.price)}</div>
-                      <button type="button" class="store-sub-btn ${subOpen ? 'active' : ''}" data-store-sub-toggle="${item.id}" title="Нет в магазине — чем заменить">⇄ Нет?</button>
+                      <button type="button" class="store-sub-btn ${subOpen ? 'active' : ''}" data-store-sub-toggle="${item.id}" title="Нет в магазине - чем заменить">⇄ Нет?</button>
                     </div>
                   </div>
                   ${subOpen ? `
@@ -3097,7 +3097,7 @@
             <strong>Умный график закупки на ${summary.periodMeta.genitive} (${summary.periodDays} дн.)</strong><br/>
             <span style="font-size:13px; color:var(--ink-muted);">
               Впрок 1 раз (крупы, бакалея, масла, заморозка): <strong>${window.RationEngine.formatRub(summary.pantryTotal)}</strong> ·
-              Свежее (докупать раз в неделю — овощи, молочка, мясо): <strong>${window.RationEngine.formatRub(summary.freshTotal)}</strong>
+              Свежее (докупать раз в неделю - овощи, молочка, мясо): <strong>${window.RationEngine.formatRub(summary.freshTotal)}</strong>
               (≈ ${window.RationEngine.formatRub(summary.freshTotal / (summary.periodDays / 7))} / нед.)
             </span>
           </div>
@@ -3213,7 +3213,7 @@
               </div>
             </div>
             <p style="margin:0; font-size:13px; color:var(--ink-muted); line-height:1.4;">
-              Продукты покупаются целыми упаковками — перенеси эти остатки в Неделю ${state.weekNumber + 1}, чтобы не покупать лишнее.
+              Продукты покупаются целыми упаковками - перенеси эти остатки в Неделю ${state.weekNumber + 1}, чтобы не покупать лишнее.
             </p>
           </div>
         </div>
@@ -3253,7 +3253,7 @@
       <div id="fridge-manual-panel" class="panel">
         <h3 style="margin:0 0 6px; font-size:17px; font-weight:700;">Добавить вручную, что уже лежит дома</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
-          Отметь продукты, которые уже есть в холодильнике прямо сейчас — пересоберём текущую неделю вокруг них и вычеркнем из чека.
+          Отметь продукты, которые уже есть в холодильнике прямо сейчас - пересоберём текущую неделю вокруг них и вычеркнем из чека.
         </p>
 
         <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: говядина, курица, творог, кабачок, цветная капуста..." value="${escapeHtml(state.fridgeSearch)}" />
@@ -3271,7 +3271,7 @@
             if (!db) return '';
             const isSel = selected.has(id);
             return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}</button>`;
-          }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено — выбери категорию выше.</div>'}
+          }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено - выбери категорию выше.</div>'}
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
@@ -3382,7 +3382,7 @@
 
               ${hasTgBot ? `
                 <div class="rem-tg-status ${remCfg.tgEnabled ? 'is-on' : ''}">
-                  <span>${remCfg.tgEnabled ? '✅ Бот @sytyibag_bot присылает уведомления в личку' : '📲 Включи тумблер справа — бот @sytyibag_bot будет писать в личку'}</span>
+                  <span>${remCfg.tgEnabled ? '✅ Бот @sytyibag_bot присылает уведомления в личку' : '📲 Включи тумблер справа - бот @sytyibag_bot будет писать в личку'}</span>
                 </div>
               ` : `
                 <div class="rem-tg-status">
@@ -3426,19 +3426,19 @@
                 <div class="ics-help-body rem-preview-body">
                   ${remCfg.morningEnabled && previewInfo.morningText ? `
                     <div class="rem-preview-block">
-                      <strong>☀️ В ${escapeHtml(remCfg.morningTime)} — Меню (${previewInfo.kcal} ккал):</strong>
+                      <strong>☀️ В ${escapeHtml(remCfg.morningTime)} - Меню (${previewInfo.kcal} ккал):</strong>
                       <pre class="rem-preview-pre">${escapeHtml(previewInfo.morningText)}</pre>
                     </div>
                   ` : ''}
                   ${remCfg.defrostEnabled ? `
                     <div class="rem-preview-block">
-                      <strong>❄️ Накануне в ${escapeHtml(remCfg.defrostTime)} — Разморозка:</strong>
+                      <strong>❄️ Накануне в ${escapeHtml(remCfg.defrostTime)} - Разморозка:</strong>
                       <pre class="rem-preview-pre">${escapeHtml(previewInfo.defrostText || 'На завтра ничего размораживать не нужно.')}</pre>
                     </div>
                   ` : ''}
                   ${remCfg.sundayPrepEnabled && summary.prepTips?.length ? `
                     <div class="rem-preview-block">
-                      <strong>📦 В воскресенье в ${escapeHtml(remCfg.sundayPrepTime)} — План заготовок:</strong>
+                      <strong>📦 В воскресенье в ${escapeHtml(remCfg.sundayPrepTime)} - План заготовок:</strong>
                       <pre class="rem-preview-pre">${escapeHtml(summary.prepTips.map(t => '• ' + t).join('\n'))}</pre>
                     </div>
                   ` : ''}
@@ -3458,7 +3458,7 @@
               <details class="ics-help" style="margin-top:8px;">
                 <summary>ℹ️ Как добавить .ics в Календарь телефона</summary>
                 <div class="ics-help-body">
-                  <p>Файл <strong>.ics</strong> содержит события на 7 дней с push-напоминаниями (VALARM) — работает без интернета.</p>
+                  <p>Файл <strong>.ics</strong> содержит события на 7 дней с push-напоминаниями (VALARM) - работает без интернета.</p>
                   <ul>
                     <li><strong>iPhone / Mac:</strong> нажми на файл → «Добавить все» в Календарь.</li>
                     <li><strong>Android:</strong> открой файл в «Загрузках» → Google Календарь.</li>
@@ -3612,7 +3612,7 @@
       <div class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
-          Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
+          Покрути рулетку - бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
         </p>
 
         ${renderPeriodRoulette('dash', days)}
@@ -3624,7 +3624,7 @@
           <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:13px; padding:0;">+ Выбрать несколько</button>
         </div>
         <p style="margin:0 0 10px; font-size:13px; color:var(--ink-muted);">
-          Переключай основной магазин или выбери несколько сетей — в Корзине появится выгодная разбивка чека.
+          Переключай основной магазин или выбери несколько сетей - в Корзине появится выгодная разбивка чека.
         </p>
         <div style="display:flex; flex-wrap:wrap; gap:6px;">
           ${(summary.favoriteStoresSummary || []).map(fs => `
@@ -3672,7 +3672,7 @@
 
           <button id="btn-lazy-day" class="settings-action-card" type="button">
             <div>
-              <div class="settings-action-title">⚡ Устал — быстрый ужин до 12 мин</div>
+              <div class="settings-action-title">⚡ Устал - быстрый ужин до 12 мин</div>
               <div class="settings-action-sub">Заменить ужин выбранного дня на простой вариант без поломки КБЖУ</div>
             </div>
             <span style="font-size:18px; color:var(--ink-muted);">›</span>
@@ -3707,7 +3707,7 @@
 
         <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div style="font-weight:800; font-size:14.5px; margin-bottom:4px;">🍽️ Приёмы пищи в день</div>
-          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">Переключи режим — меню и порции перестроятся автоматически</div>
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">Переключи режим - меню и порции перестроятся автоматически</div>
           <div class="grid-2" style="gap:6px;">
             ${(() => {
               const activeRegime = getActiveMealRegimeId(p.myMeals);
@@ -3724,7 +3724,7 @@
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div>
             <div style="font-weight:800; font-size:14.5px;">🍲 Варить супы кастрюлей на 2 дня</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Рецепт и корзина считают 1 кастрюлю на 2 дня подряд, во 2-й день — разогрев 5 мин с учётом сроков хранения</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Рецепт и корзина считают 1 кастрюлю на 2 дня подряд, во 2-й день - разогрев 5 мин с учётом сроков хранения</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="soup-pot-toggle" ${p.soupPotMode !== false ? 'checked' : ''} />
@@ -3735,7 +3735,7 @@
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div>
             <div style="font-weight:800; font-size:14.5px;">🔁 Разрешить повторы блюд на неделе</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Выкл — каждый день разные блюда (кроме супа на 2 дня). Вкл — можно повторять удачные блюда для экономии</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Выкл - каждый день разные блюда (кроме супа на 2 дня). Вкл - можно повторять удачные блюда для экономии</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="allow-repeats-toggle" ${p.allowRepeats ? 'checked' : ''} />
@@ -3772,7 +3772,7 @@
           <span class="feedback-pill-tag">Читаем лично</span>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); line-height:1.42; margin-bottom:12px;">
-          Мы стараемся сделать реально крутое и удобное приложение для еды и покупок. Если у тебя есть идея, не хватает любимого магазина или что-то сработало не так — напиши прямо сюда!
+          Мы стараемся сделать реально крутое и удобное приложение для еды и покупок. Если у тебя есть идея, не хватает любимого магазина или что-то сработало не так - напиши прямо сюда!
         </div>
         <button type="button" class="btn-primary" data-open-feedback style="width:100%; justify-content:center; min-height:44px; font-weight:800; gap:7px;">
           ${uiIcon('feedback')} Написать идею или отзыв
@@ -3785,7 +3785,7 @@
           <span style="font-size:11.5px; font-weight:800; color:#B45309; background:#FEF3C7; padding:3px 8px; border-radius:999px;">Telegram Stars</span>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); line-height:1.4; margin-bottom:12px;">
-          «Сытый Бэг» полностью бесплатный и без рекламы. Если приложение помогает экономить время и бюджет — можно угостить автора кофе!
+          «Сытый Бэг» полностью бесплатный и без рекламы. Если приложение помогает экономить время и бюджет - можно угостить автора кофе!
         </div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
           <button type="button" class="btn-secondary" data-donate-stars="100" style="justify-content:center; font-weight:800; background:#fff; border-color:#E8D3B0; color:#9A5010; min-height:42px; gap:5px;">100 ${uiIcon('star')}</button>
@@ -3797,7 +3797,7 @@
       <div class="panel" style="margin-top:12px;">
         <div style="font-weight:800; font-size:15px; color:var(--ink); margin-bottom:4px;">🗑️ Начать с чистого листа</div>
         <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">
-          Сбросит профиль, магазин, меню, корзину, стоп-лист и дневник — откроется первый шаг настройки, как при первом запуске.
+          Сбросит профиль, магазин, меню, корзину, стоп-лист и дневник - откроется первый шаг настройки, как при первом запуске.
         </div>
         <button type="button" id="btn-reset-all-data" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; color:#DC2626; border-color:rgba(220,38,38,0.3);">
           🔄 Сбросить всё и начать заново
@@ -3851,7 +3851,7 @@
         state.activeTab = 'menu';
         render();
         const found = MEAL_REGIME_PRESETS.find(x => x.id === presetId);
-        showToast(`🍽️ Режим «${found?.title || presetId}» применён — меню обновлено!`);
+        showToast(`🍽️ Режим «${found?.title || presetId}» применён - меню обновлено!`);
       });
     });
 
@@ -3874,7 +3874,7 @@
       render();
       showToast(e.target.checked
         ? '🍲 Супы теперь планируются кастрюлей на 2 дня.'
-        : 'Режим кастрюли супа отключён — супы по 1 дню.');
+        : 'Режим кастрюли супа отключён - супы по 1 дню.');
     });
 
     document.getElementById('allow-repeats-toggle')?.addEventListener('change', e => {
@@ -3885,7 +3885,7 @@
       state.activeDay = 0;
       render();
       showToast(e.target.checked
-        ? '🔁 Повторы блюд разрешены — меню может повторять выгодные блюда.'
+        ? '🔁 Повторы блюд разрешены - меню может повторять выгодные блюда.'
         : '✨ Все блюда на неделе теперь уникальные (без повторов).');
     });
 
@@ -3898,14 +3898,14 @@
     });
     document.getElementById('btn-open-my-recipes')?.addEventListener('click', openMyRecipesBookModal);
 
-    // 🆘 Кнопка «Устал — быстрый ужин до 12 мин» (в Настройках)
+    // 🆘 Кнопка «Устал - быстрый ужин до 12 мин» (в Настройках)
     document.getElementById('btn-lazy-day')?.addEventListener('click', () => {
       const res = window.RationEngine.makeLazyDay(state.plan, state.activeDay, state.profile);
       if (res.recipe) {
         try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light'); } catch (_) {}
         state.activeTab = 'menu';
         render();
-        showToast(`⚡ Ужин заменён на «${res.recipe.name}» (${res.recipe.time} мин) — КБЖУ сохранено.`);
+        showToast(`⚡ Ужин заменён на «${res.recipe.name}» (${res.recipe.time} мин) - КБЖУ сохранено.`);
       }
     });
 
@@ -4059,7 +4059,7 @@
           const data = await resp.json().catch(() => ({}));
           if (!resp.ok || !data.ok || !data.invoiceUrl) {
             if (data.error === 'bot_not_configured') {
-              showToast('Оплата Stars скоро активируется — спасибо за намерение! 💛');
+              showToast('Оплата Stars скоро активируется - спасибо за намерение! 💛');
             } else {
               showToast('Не удалось открыть оплату Stars. Попробуй чуть позже.');
             }
@@ -4076,7 +4076,7 @@
             });
           } else {
             window.open(data.invoiceUrl, '_blank', 'noopener,noreferrer');
-            showToast('Открыли счёт Telegram Stars — оплата доступна в приложении Telegram.');
+            showToast('Открыли счёт Telegram Stars - оплата доступна в приложении Telegram.');
           }
         } catch (_) {
           showToast('Нет связи с сервером оплаты. Проверь интернет.');
@@ -4234,7 +4234,7 @@
         if (state.plan?.days?.[dIdx]?.meals?.[mk]) {
           delete state.plan.days[dIdx].meals[mk];
           render();
-          showToast('Доп. приём убран — корзина и КБЖУ пересчитаны.');
+          showToast('Доп. приём убран - корзина и КБЖУ пересчитаны.');
         }
       });
     });
@@ -4257,7 +4257,7 @@
           } else {
             state.profile.swipes[rId] = 'like';
             render();
-            showToast('❤️ Добавлено в любимые — похожие блюда будут попадаться чаще.');
+            showToast('❤️ Добавлено в любимые - похожие блюда будут попадаться чаще.');
           }
         } else {
           state.profile.swipes[rId] = 'dislike';
@@ -4383,7 +4383,7 @@
         const pTxt = (state.profile.country || 'ru') === 'ru' && meta.periodLabel ? ` (${meta.periodLabel})` : '';
         showToast(`Цены обновлены${pTxt}.`);
       } else {
-        showToast('Не удалось обновить цены — оставлены сохранённые.');
+        showToast('Не удалось обновить цены - оставлены сохранённые.');
       }
     });
 
@@ -4477,7 +4477,7 @@
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       state.ownedIngredients = {};
       render();
-      showToast('Сбросили перенос — снова Неделя 1.');
+      showToast('Сбросили перенос - снова Неделя 1.');
     });
 
     const fridgeSearchEl = document.getElementById('fridge-search');
@@ -4628,12 +4628,12 @@
 
       if ('Notification' in window) {
         if (Notification.permission === 'granted') {
-          new Notification('Сытый Бэг — Напоминание', { body });
+          new Notification('Сытый Бэг - Напоминание', { body });
           showToast('Уведомление отправлено.');
         } else if (Notification.permission !== 'denied') {
           Notification.requestPermission().then(perm => {
             if (perm === 'granted') {
-              new Notification('Сытый Бэг — Напоминание', { body });
+              new Notification('Сытый Бэг - Напоминание', { body });
               showToast('Уведомления включены.');
             } else {
               showToast(`Пример напоминания: ${body}`);
@@ -4658,17 +4658,17 @@
     {
       selector: '.day-pills',
       title: 'Дни недели и свайп',
-      text: 'Переключай дни нажатием или просто смахивай экран влево/вправо. Если в семье 2+ человека — ниже можно переключать КБЖУ между людьми.',
+      text: 'Переключай дни нажатием или просто смахивай экран влево/вправо. Если в семье 2+ человека - ниже можно переключать КБЖУ между людьми.',
     },
     {
       selector: '#btn-open-craving',
       title: '✨ Хочу конкретное блюдо',
-      text: 'Захотелось борща, шаурмы или сырников? Нажми сюда — выбери блюдо из 270+ рецептов, и оно само встроится в меню и корзину.',
+      text: 'Захотелось борща, шаурмы или сырников? Нажми сюда - выбери блюдо из 270+ рецептов, и оно само встроится в меню и корзину.',
     },
     {
       selector: '.btn-recipe-highlight',
       title: '👨‍🍳 Умный рецепт и стоп-лист',
-      text: 'Меняй граммовки («− / +»), заменяй продукты или жми «🚫 Не ем» прямо на ингредиенте — блюдо сразу заменится, а КБЖУ на 100 г и корзина пересчитаются сами.',
+      text: 'Меняй граммовки («− / +»), заменяй продукты или жми «🚫 Не ем» прямо на ингредиенте - блюдо сразу заменится, а КБЖУ на 100 г и корзина пересчитаются сами.',
     },
     {
       selector: '.menu-custom-recipes-actions',
@@ -4683,7 +4683,7 @@
     {
       selector: '[data-tab="fridge"]',
       title: '🧊 Остатки дома',
-      text: 'Отмечай продукты, которые уже есть в холодильнике — их стоимость сразу вычтется из чека на кассе.',
+      text: 'Отмечай продукты, которые уже есть в холодильнике - их стоимость сразу вычтется из чека на кассе.',
     },
     {
       selector: '[data-tab="shopping"]',
@@ -4693,7 +4693,7 @@
     {
       selector: '[data-tab="settings"]',
       title: '⚙️ Настройки, стоп-лист и сброс',
-      text: 'Быстрый «🚫 Стоп-лист продуктов и аллергии», рулетка периода (1–60 дней), тёмная/светлая тема и кнопка полного сброса, чтобы начать с чистого листа.',
+      text: 'Быстрый «🚫 Стоп-лист продуктов и аллергии», рулетка периода (1-60 дней), тёмная/светлая тема и кнопка полного сброса, чтобы начать с чистого листа.',
     },
   ];
 
@@ -4784,7 +4784,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').innerHTML = window.Visuals.icon('spark', 22);
     document.getElementById('modal-title').textContent = 'Хочу конкретное блюдо';
-    document.getElementById('modal-subtitle').textContent = 'Выбери любое из 278 блюд нашей базы — добавим в меню и пересчитаем корзину.';
+    document.getElementById('modal-subtitle').textContent = 'Выбери любое из 278 блюд нашей базы - добавим в меню и пересчитаем корзину.';
 
     const activeMeals = Object.keys(state.plan.days[state.activeDay]?.meals || { breakfast: true, lunch: true, dinner: true });
     const store = window.RationEngine.getStore(state.profile.storeId);
@@ -4851,9 +4851,9 @@
           ${list.length > 0
             ? list.map(r => {
                 const c = window.RationEngine.calcRecipeBaseCost(r, storeFactor, promos);
-                return `<option value="${r.id}" ${r.id === selectedRecipeId ? 'selected' : ''}>${r.isUserRecipe ? '🍳 Мой: ' : ''}${escapeHtml(r.name)} — ${r.kcal} ккал · ≈ ${window.RationEngine.formatRub(c)}</option>`;
+                return `<option value="${r.id}" ${r.id === selectedRecipeId ? 'selected' : ''}>${r.isUserRecipe ? '🍳 Мой: ' : ''}${escapeHtml(r.name)} - ${r.kcal} ккал · ≈ ${window.RationEngine.formatRub(c)}</option>`;
               }).join('')
-            : '<option value="">Ничего не найдено — очисти поиск или сними галочку</option>'}
+            : '<option value="">Ничего не найдено - очисти поиск или сними галочку</option>'}
         </select>
 
         ${chosen ? `
@@ -4928,7 +4928,7 @@
         document.getElementById('recipe-modal').classList.add('hidden');
         haptic('medium');
         render();
-        showToast(`Добавили «${chosen.name}» в ${state.plan.days[selectedDay].dayShort} — корзина пересчитана.`);
+        showToast(`Добавили «${chosen.name}» в ${state.plan.days[selectedDay].dayShort} - корзина пересчитана.`);
       });
     };
 
@@ -5120,7 +5120,7 @@
       prevEl.classList.toggle('is-warn', hasWarn);
       prevEl.innerHTML = `
         <div>Итого в дневнике за <strong>${v.qty} ${escapeHtml(unit)}</strong>: <strong>${v.kcal} ккал</strong> · Б ${v.p} / Ж ${v.f} / У ${v.c}</div>
-        ${hasWarn ? `<div style="color:var(--accent); font-weight:700; margin-top:3px;">⚠️ Проверь КБЖУ на 100 г — похоже на опечатку</div>` : ''}
+        ${hasWarn ? `<div style="color:var(--accent); font-weight:700; margin-top:3px;">⚠️ Проверь КБЖУ на 100 г - похоже на опечатку</div>` : ''}
       `;
     };
 
@@ -5193,7 +5193,7 @@
 
     document.getElementById('modal-body').innerHTML = `
       <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;">
-        Укажи реальную цену за <strong>${escapeHtml(buyLabel || window.RationEngine.formatQty(boughtQty, db.unit))}</strong> в твоём магазине — запомним её и пересчитаем чек.
+        Укажи реальную цену за <strong>${escapeHtml(buyLabel || window.RationEngine.formatQty(boughtQty, db.unit))}</strong> в твоём магазине - запомним её и пересчитаем чек.
       </div>
       <div class="stat-field" style="margin-bottom:14px;">
         <label for="custom-price-inp">Цена (${cMeta.currency})</label>
@@ -5254,7 +5254,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '⚖️';
     document.getElementById('modal-title').textContent = 'Динамика веса';
-    document.getElementById('modal-subtitle').textContent = 'Фиксируй замеры — график строится автоматически';
+    document.getElementById('modal-subtitle').textContent = 'Фиксируй замеры - график строится автоматически';
 
     const renderWeightChart = () => {
       const pts = wHist.slice(-24);
@@ -5263,7 +5263,7 @@
           <div class="weight-chart-empty">
             <div style="font-size:26px; margin-bottom:4px;">📈</div>
             <div style="font-weight:700; font-size:13.5px; color:var(--ink);">Пока нет замеров</div>
-            <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Сохрани первый вес ниже — здесь появится график прогресса.</div>
+            <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Сохрани первый вес ниже - здесь появится график прогресса.</div>
           </div>
         `;
       }
@@ -5308,12 +5308,12 @@
             <div class="weight-kpi-item">
               <span class="weight-kpi-lbl">Изменение</span>
               <strong class="weight-kpi-val" style="color:${diffW == null || diffW === 0 ? 'var(--ink)' : (diffW < 0 ? 'var(--brand)' : 'var(--accent)')};">
-                ${diffW == null ? '—' : (diffW > 0 ? `+${diffW} кг` : `${diffW} кг`)}
+                ${diffW == null ? '-' : (diffW > 0 ? `+${diffW} кг` : `${diffW} кг`)}
               </strong>
             </div>
             <div class="weight-kpi-item">
               <span class="weight-kpi-lbl">Мин / Макс</span>
-              <strong class="weight-kpi-val">${minW}–${maxW}</strong>
+              <strong class="weight-kpi-val">${minW}-${maxW}</strong>
             </div>
           </div>
 
@@ -5349,7 +5349,7 @@
             ${midDate ? `<text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="weight-axis-lbl">${escapeHtml(midDate)}</text>` : ''}
             ${pts.length > 1 ? `<text x="${W - padR}" y="${H - 6}" text-anchor="end" class="weight-axis-lbl">${escapeHtml(lastDate)}</text>` : ''}
           </svg>
-          ${pts.length === 1 ? `<div style="font-size:11.5px; color:var(--ink-muted); text-align:center; margin-top:2px;">Добавь ещё замер в другой день — появится линия тренда.</div>` : ''}
+          ${pts.length === 1 ? `<div style="font-size:11.5px; color:var(--ink-muted); text-align:center; margin-top:2px;">Добавь ещё замер в другой день - появится линия тренда.</div>` : ''}
         </div>
       `;
     };
@@ -5461,7 +5461,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '🍽️';
     document.getElementById('modal-title').textContent = 'Добавить приём пищи';
-    document.getElementById('modal-subtitle').textContent = `${day.dayName} — добавится поверх текущего меню и в корзину`;
+    document.getElementById('modal-subtitle').textContent = `${day.dayName} - добавится поверх текущего меню и в корзину`;
 
     document.getElementById('modal-body').innerHTML = `
       <div class="settings-action-list">
@@ -5476,7 +5476,7 @@
         <button type="button" class="settings-action-card" data-add-slot-type="lunch">
           <div>
             <div class="settings-action-title">🍲 Ещё одно основное блюдо</div>
-            <div class="settings-action-sub">Полноценная сытная тарелка (второй обед / доп. ужин) — удобно для масснабора</div>
+            <div class="settings-action-sub">Полноценная сытная тарелка (второй обед / доп. ужин) - удобно для масснабора</div>
           </div>
           <span style="font-size:18px; color:var(--ink-muted);">›</span>
         </button>
@@ -5498,7 +5498,7 @@
         closeRecipeModal();
         render();
         if (res.addedRecipe) {
-          showToast(`➕ Добавили «${res.addedRecipe.name}» в ${day.dayShort} — КБЖУ и корзина обновлены`);
+          showToast(`➕ Добавили «${res.addedRecipe.name}» в ${day.dayShort} - КБЖУ и корзина обновлены`);
         } else {
           showToast('Не удалось подобрать новое блюдо под текущие фильтры');
         }
@@ -5552,7 +5552,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '📖';
     document.getElementById('modal-title').textContent = 'Книга моих рецептов';
-    document.getElementById('modal-subtitle').textContent = 'Твои домашние блюда — ставь в план + корзину или в дневник';
+    document.getElementById('modal-subtitle').textContent = 'Твои домашние блюда - ставь в план + корзину или в дневник';
 
     let targetDay = typeof opts.defaultDay === 'number' ? opts.defaultDay : (state.activeDay || 0);
     const planDays = state.plan?.days || [];
@@ -5618,7 +5618,7 @@
         ` : `
           <div style="text-align:center; padding:22px 12px; color:var(--ink-muted); font-size:13.5px; line-height:1.5;">
             Здесь будет твоя личная книга рецептов 📖<br/>
-            Нажми <strong>«➕ Создать свой рецепт»</strong> выше — собери блюдо из любых продуктов (включая сканер штрихкодов), и оно навсегда сохранится здесь!
+            Нажми <strong>«➕ Создать свой рецепт»</strong> выше - собери блюдо из любых продуктов (включая сканер штрихкодов), и оно навсегда сохранится здесь!
           </div>
         `}
       `;
@@ -5726,9 +5726,9 @@
     closeRecipeModal();
     render();
     if (res.replacedCount > 0) {
-      showToast(`🚫 Исключили «${stopLabel}» — заменили ${res.replacedCount} ${pluralizeDishes(res.replacedCount)} в меню`);
+      showToast(`🚫 Исключили «${stopLabel}» - заменили ${res.replacedCount} ${pluralizeDishes(res.replacedCount)} в меню`);
     } else {
-      showToast(`🚫 «${stopLabel}» добавлен в стоп-лист — больше не попадёт в меню`);
+      showToast(`🚫 «${stopLabel}» добавлен в стоп-лист - больше не попадёт в меню`);
     }
   }
 
@@ -5768,7 +5768,7 @@
               <span class="chip-tag">${escapeHtml(s)} <button type="button" data-modal-remove-stop="${idx}" aria-label="Удалить">×</button></span>
             `).join('')}
           </div>
-        ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">Пока ничего не добавлено — введи продукт выше или нажми «🚫 Не ем» прямо в рецепте.</div>`}
+        ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">Пока ничего не добавлено - введи продукт выше или нажми «🚫 Не ем» прямо в рецепте.</div>`}
 
         <div class="section-caption">✕ НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
         <div class="grid-4">
@@ -5795,7 +5795,7 @@
         <div class="callout ${isLowPool ? 'warn' : 'good'}" style="margin-top:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div class="tabular" style="font-size:13px;">
             ${isLowPool
-              ? `<strong>⚠️ Осталось ${matchInfo.matched} из ${matchInfo.total} блюд</strong> — если снять пару ограничений, меню будет разнообразнее.`
+              ? `<strong>⚠️ Осталось ${matchInfo.matched} из ${matchInfo.total} блюд</strong> - если снять пару ограничений, меню будет разнообразнее.`
               : `<strong>✅ Под твои фильтры подходит ${matchInfo.matched} из ${matchInfo.total} блюд</strong>`}
           </div>
           ${hasAnyStop ? '<button type="button" id="btn-modal-reset-stops" class="link-btn" style="font-size:12.5px;">Сбросить всё</button>' : ''}
@@ -5858,7 +5858,7 @@
         if (res.replacedCount > 0) {
           showToast(`🔄 Заменили ${res.replacedCount} ${pluralizeDishes(res.replacedCount)} по твоему стоп-листу`);
         } else {
-          showToast('✅ Стоп-лист сохранён — в текущем меню конфликтов нет');
+          showToast('✅ Стоп-лист сохранён - в текущем меню конфликтов нет');
         }
       });
     };
@@ -5901,7 +5901,7 @@
       applyTheme();
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast('🔄 Всё сброшено — можно настроить с чистого листа!');
+      showToast('🔄 Всё сброшено - можно настроить с чистого листа!');
     });
 
     document.getElementById('recipe-modal').classList.remove('hidden');
@@ -5912,7 +5912,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '💡';
     document.getElementById('modal-title').textContent = 'Предложить идею';
-    document.getElementById('modal-subtitle').textContent = 'Мы постоянно докручиваем приложение — читаем каждое сообщение!';
+    document.getElementById('modal-subtitle').textContent = 'Мы постоянно докручиваем приложение - читаем каждое сообщение!';
 
     const tgUser = tg?.initDataUnsafe?.user;
     let defaultContact = '';
@@ -6008,7 +6008,7 @@
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.ok) {
           if (resp.status === 429) {
-            showToast('Слишком много сообщений подряд — подожди минутку 🙏');
+            showToast('Слишком много сообщений подряд - подожди минутку 🙏');
           } else {
             showToast('Не удалось отправить. Проверь интернет и попробуй ещё раз.');
           }
@@ -6023,7 +6023,7 @@
         closeRecipeModal();
         showToast('💚 Спасибо! Твоя идея уже улетела автору.');
       } catch (_) {
-        showToast('Ошибка сети — попробуй ещё раз чуть позже.');
+        showToast('Ошибка сети - попробуй ещё раз чуть позже.');
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = '🚀 Отправить автору';
@@ -6041,7 +6041,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '🏪';
     document.getElementById('modal-title').textContent = 'Мои частые магазины';
-    document.getElementById('modal-subtitle').textContent = 'Выбери до 4 сетей — сможешь переключаться в 1 тап и раскладывать корзину по выгодным ценам.';
+    document.getElementById('modal-subtitle').textContent = 'Выбери до 4 сетей - сможешь переключаться в 1 тап и раскладывать корзину по выгодным ценам.';
 
     const country = state.profile.country || 'ru';
     const countryStores = window.STORES_DATA.filter(s => (s.country || 'ru') === country);
@@ -6071,7 +6071,7 @@
         el.addEventListener('click', () => {
           const sid = el.dataset.pickFavStore;
           if (sid === state.profile.storeId) {
-            showToast('Это основной магазин — сначала переключись на другой, чтобы убрать его.');
+            showToast('Это основной магазин - сначала переключись на другой, чтобы убрать его.');
             return;
           }
           const cur = [...new Set([state.profile.storeId, ...(state.profile.favoriteStoreIds || [])])];
@@ -6107,7 +6107,7 @@
     document.getElementById('modal-emoji').textContent = opts.initialMode === 'recipe' ? '🍳' : '🍬';
     document.getElementById('modal-title').textContent = opts.initialMode === 'recipe' ? 'Создать свой рецепт' : 'Добавить продукт в дневник';
     document.getElementById('modal-subtitle').textContent = opts.initialMode === 'recipe'
-      ? 'Собери блюдо из продуктов — сохранится в «Мои рецепты»'
+      ? 'Собери блюдо из продуктов - сохранится в «Мои рецепты»'
       : `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или поиск продукта`;
 
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
@@ -6174,7 +6174,7 @@
       const setStatus = (txt) => { if (statusEl) statusEl.textContent = txt; };
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setStatus('Живая камера недоступна — нажми «📸 По фото» справа.');
+        setStatus('Живая камера недоступна - нажми «📸 По фото» справа.');
         return;
       }
 
@@ -6185,7 +6185,7 @@
           audio: false,
         });
       } catch (_) {
-        setStatus('Нет доступа к камере — разреши камеру или нажми «📸 По фото».');
+        setStatus('Нет доступа к камере - разреши камеру или нажми «📸 По фото».');
         return;
       }
 
@@ -6194,7 +6194,7 @@
       videoEl.setAttribute('playsinline', 'true');
       try { await videoEl.play(); } catch (_) {}
 
-      // 1. Нативный BarcodeDetector (Android Chrome / Edge / WebView — мгновенно)
+      // 1. Нативный BarcodeDetector (Android Chrome / Edge / WebView - мгновенно)
       let useNative = false;
       if ('BarcodeDetector' in window) {
         try {
@@ -6245,7 +6245,7 @@
           }
         });
       } catch (_) {
-        setStatus('Не удалось загрузить сканер — нажми «📸 По фото» справа.');
+        setStatus('Не удалось загрузить сканер - нажми «📸 По фото» справа.');
       }
     };
     let aiParseText = '';
@@ -6461,9 +6461,9 @@
           offResults = await searchOpenFoodFactsBarcodeFallback(digitsOnly).catch(() => []);
           if (offResults.length === 0) {
             if (errData.product && errData.product.name) {
-              offError = `По штрихкоду найден «${errData.product.name}», но без КБЖУ — попробуй найти его по названию.`;
+              offError = `По штрихкоду найден «${errData.product.name}», но без КБЖУ - попробуй найти его по названию.`;
             } else {
-              offError = 'Товар с таким штрихкодом не найден ни в РФ, ни в мировой базе — попробуй поиск по названию или добавь вручную.';
+              offError = 'Товар с таким штрихкодом не найден ни в РФ, ни в мировой базе - попробуй поиск по названию или добавь вручную.';
             }
           }
         } else if (!resp.ok) {
@@ -6476,13 +6476,13 @@
             offResults = await searchOpenFoodFactsFallback(clean).catch(() => []);
           }
           if (offResults.length === 0) {
-            offError = 'Ничего не нашлось — попробуй другое название или ИИ-разбор ниже.';
+            offError = 'Ничего не нашлось - попробуй другое название или ИИ-разбор ниже.';
           }
         }
       } catch (_) {
         try {
           offResults = await searchOpenFoodFactsFallback(clean);
-          if (offResults.length === 0) offError = 'Ничего не нашлось — попробуй «База» или «➕ Своё».';
+          if (offResults.length === 0) offError = 'Ничего не нашлось - попробуй «База» или «➕ Своё».';
         } catch (__) {
           offError = 'Нет связи с онлайн-базой. Проверь интернет или используй «База» / «➕ Своё».';
         }
@@ -6538,8 +6538,8 @@
         }
         if (found.length === 0) {
           crOnlineError = isBarcode
-            ? 'Товар с таким штрихкодом не найден — попробуй поиск по названию.'
-            : 'В онлайн-базе ничего не нашлось — попробуй другое название.';
+            ? 'Товар с таким штрихкодом не найден - попробуй поиск по названию.'
+            : 'В онлайн-базе ничего не нашлось - попробуй другое название.';
         } else if (autoAddSingle && found.length === 1) {
           addItemToRecipe(found[0]);
           crIngQuery = '';
@@ -6550,7 +6550,7 @@
         }
       } catch (_) {
         crOnlineResults = await searchOpenFoodFactsFallback(clean).catch(() => []);
-        if (crOnlineResults.length === 0) crOnlineError = 'Нет связи с онлайн-базой — используй локальный поиск.';
+        if (crOnlineResults.length === 0) crOnlineError = 'Нет связи с онлайн-базой - используй локальный поиск.';
       } finally {
         crOnlineLoading = false;
         renderModalBody();
@@ -6601,7 +6601,7 @@
           body: JSON.stringify(body),
         });
         if (resp.status === 429) {
-          throw new Error('Лимит ИИ-разборов на сегодня/месяц исчерпан — воспользуйся обычным поиском выше.');
+          throw new Error('Лимит ИИ-разборов на сегодня/месяц исчерпан - воспользуйся обычным поиском выше.');
         }
         let data = await resp.json().catch(() => ({}));
         let polls = 0;
@@ -6617,13 +6617,13 @@
           throw new Error(data.message || data.error || 'Не удалось разобрать блюдо.');
         }
         if (data.no_food) {
-          aiParseError = 'На фото или в тексте не удалось распознать еду — попробуй уточнить.';
+          aiParseError = 'На фото или в тексте не удалось распознать еду - попробуй уточнить.';
         } else if (data.question && (!data.items || data.items.length === 0)) {
           aiParseError = `Уточнение: ${data.question}`;
         } else if (Array.isArray(data.items) && data.items.length > 0) {
           aiParseResult = data;
         } else {
-          aiParseError = 'Не удалось определить состав — попробуй описать подробнее (например: «200 г гречки и 2 яйца»).';
+          aiParseError = 'Не удалось определить состав - попробуй описать подробнее (например: «200 г гречки и 2 яйца»).';
         }
       } catch (err) {
         aiParseError = err?.message || 'Ошибка ИИ-разбора. Попробуй обычный поиск выше.';
@@ -6681,7 +6681,7 @@
         </div>
         <span class="cr-pick-plus">+</span>
       </button>
-    `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе — нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`;
+    `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе - нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`;
 
     const updateCrMacrosUI = () => {
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
@@ -6857,7 +6857,7 @@
                   <button type="button" class="btn-primary extra-add-btn" data-add-extra-id="${item.id}">+</button>
                 </div>
               </div>
-            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено — попробуй «🌐 Онлайн» или «➕ Своё».</div>'}
+            `).join('') || '<div style="padding:14px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Ничего не найдено - попробуй «🌐 Онлайн» или «➕ Своё».</div>'}
           </div>
         ` : mode === 'off' ? `
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">
@@ -6915,7 +6915,7 @@
           <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:14px; padding:12px; margin-top:6px;">
             <div style="font-weight:800; font-size:13.5px; margin-bottom:4px;">✨ ИИ-разбор по тексту или фото тарелки</div>
             <div style="font-size:12px; color:var(--ink-muted); margin-bottom:8px;">
-              Опиши приём пищи словами или сфоткай тарелку — КБЖУ посчитается автоматически.
+              Опиши приём пищи словами или сфоткай тарелку - КБЖУ посчитается автоматически.
             </div>
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
               <input id="ai-parse-inp" class="text-input" style="flex:1; min-width:0;" type="text" placeholder="200 г гречки и 2 яйца" value="${escapeHtml(aiParseText)}" ${aiParseLoading ? 'disabled' : ''} />
@@ -6952,7 +6952,7 @@
           </div>
         ` : mode === 'custom' ? `
           <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <span>${editingCustomFoodId ? '✏️ <strong>Редактирование продукта</strong> — поправь название, граммы или КБЖУ.' : 'Укажи название и КБЖУ на 100 г — продукт сохранится в твоей личной базе и добавится в дневник.'}</span>
+            <span>${editingCustomFoodId ? '✏️ <strong>Редактирование продукта</strong> - поправь название, граммы или КБЖУ.' : 'Укажи название и КБЖУ на 100 г - продукт сохранится в твоей личной базе и добавится в дневник.'}</span>
             ${editingCustomFoodId ? `<button type="button" id="btn-cancel-edit-cf" class="link-btn" style="font-size:12.5px; flex-shrink:0;">Отмена</button>` : ''}
           </div>
           <div class="stat-field" style="margin-bottom:10px;">
@@ -7030,7 +7030,7 @@
 
             ${showSavedList ? `
               <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px; line-height:1.4;">
-                Выбери свой рецепт — укажи <strong>граммы на весах</strong> для Дневника, поставь в План + Корзину или нажми на название, чтобы поменять состав.
+                Выбери свой рецепт - укажи <strong>граммы на весах</strong> для Дневника, поставь в План + Корзину или нажми на название, чтобы поменять состав.
               </div>
               <div style="display:flex; flex-direction:column; gap:10px;">
                 ${savedList.map(rec => {
@@ -7075,7 +7075,7 @@
               </div>
             ` : `
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px; line-height:1.4;">
-            Введи <strong>сырые/сухие</strong> продукты, а потом впиши <strong>вес готового блюда</strong> после готовки — пересчитаем точный КБЖУ на 100 г готового и сохраним в «Мои созданные».
+            Введи <strong>сырые/сухие</strong> продукты, а потом впиши <strong>вес готового блюда</strong> после готовки - пересчитаем точный КБЖУ на 100 г готового и сохраним в «Мои созданные».
           </div>
 
           <div class="stat-field" style="margin-bottom:10px;">
@@ -7167,7 +7167,7 @@
                   `;
                 }).join('')}
               </div>
-            ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено — нажми «+» у нужного продукта выше.</div>`}
+            ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено - нажми «+» у нужного продукта выше.</div>`}
           </div>
 
           <div class="cr-steps-box">
@@ -7187,7 +7187,7 @@
               </div>
             ` : `
               <div style="font-size:12px; color:var(--ink-muted); line-height:1.4;">
-                Если оставить пустым — подставим базовые шаги автоматически. Нажми <strong>«+ Добавить шаг»</strong>, чтобы записать свой способ готовки.
+                Если оставить пустым - подставим базовые шаги автоматически. Нажми <strong>«+ Добавить шаг»</strong>, чтобы записать свой способ готовки.
               </div>
             `}
           </div>
@@ -7540,7 +7540,7 @@
         const planF = Math.max(0, Math.round(finalCalc.per100.f * eaten / 100));
         const planC = Math.max(0, Math.round(finalCalc.per100.c * eaten / 100));
 
-        // Сохраняем ВСЕ ингредиенты (и из базовой БД, и онлайн/сканированные/свои — чтобы все попали в Корзину!)
+        // Сохраняем ВСЕ ингредиенты (и из базовой БД, и онлайн/сканированные/свои - чтобы все попали в Корзину!)
         const recipeIngs = [];
         for (const it of crItems) {
           const rawId = String(it.id || '').replace(/^ing_/, '');
@@ -7597,7 +7597,7 @@
           ingredients: recipeIngs,
           steps: cleanSteps.length > 0 ? cleanSteps : [
             `Подготовь все ингредиенты (${crItems.map(i => `${i.name} ${i.qty} ${i.unit}`).join(', ')}).`,
-            'Приготовь блюдо по своему домашнему рецепту — КБЖУ и все продукты для корзины рассчитаны автоматически.',
+            'Приготовь блюдо по своему домашнему рецепту - КБЖУ и все продукты для корзины рассчитаны автоматически.',
           ],
         };
       };
@@ -7727,11 +7727,11 @@
           if (digits) {
             handleBarcodeFound(digits);
           } else {
-            if (st) st.textContent = 'Штрихкод не распознан — попробуй чётче или введи цифры.';
-            showToast('Не удалось прочитать штрихкод с фото — попробуй чуть ближе и при свете.');
+            if (st) st.textContent = 'Штрихкод не распознан - попробуй чётче или введи цифры.';
+            showToast('Не удалось прочитать штрихкод с фото - попробуй чуть ближе и при свете.');
           }
         } catch (_) {
-          if (st) st.textContent = 'Ошибка чтения фото — попробуй ещё раз.';
+          if (st) st.textContent = 'Ошибка чтения фото - попробуй ещё раз.';
         } finally {
           e.target.value = '';
         }
@@ -7768,7 +7768,7 @@
             imageDataUrl: dataUrl,
           });
         } catch (_) {
-          showToast('Не удалось прочитать фото — попробуй другой снимок.');
+          showToast('Не удалось прочитать фото - попробуй другой снимок.');
         }
       });
       document.getElementById('btn-ai-parse-add-all')?.addEventListener('click', () => {
@@ -7929,7 +7929,7 @@
         prevEl.classList.toggle('is-warn', hasWarn);
         prevEl.innerHTML = `
           <div>Итого за <strong>${qty} г</strong>: <strong>${totK} ккал</strong> · Б ${totP} / Ж ${totF} / У ${totC}</div>
-          ${hasWarn ? `<div style="color:var(--accent); font-weight:700; margin-top:3px;">⚠️ Проверь КБЖУ на 100 г — похоже на опечатку</div>` : ''}
+          ${hasWarn ? `<div style="color:var(--accent); font-weight:700; margin-top:3px;">⚠️ Проверь КБЖУ на 100 г - похоже на опечатку</div>` : ''}
         `;
       };
       if (mode === 'custom') {
@@ -8184,7 +8184,7 @@
         ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px;">↺ Сбросить замены</button>` : ''}
       </div>
       <div style="font-size:12px; color:var(--ink-muted); margin-bottom:10px;">
-        Нажми <strong>⇄ Заменить</strong> или <strong>− / +</strong> — корзина и БЖУ обновятся сами.
+        Нажми <strong>⇄ Заменить</strong> или <strong>− / +</strong> - корзина и БЖУ обновятся сами.
       </div>
       <ul class="recipe-ing-list">${ingHtml}</ul>
       ${platesHtml}
@@ -8254,7 +8254,7 @@
       entry.skipped = true;
       document.getElementById('recipe-modal').classList.add('hidden');
       render();
-      showToast('Приём пищи убран — продукты вычтены из корзины.');
+      showToast('Приём пищи убран - продукты вычтены из корзины.');
     });
 
     document.getElementById('btn-modal-guest-minus')?.addEventListener('click', () => {
@@ -8294,7 +8294,7 @@
         state.recipeEdits[r.id][idx] = { id: newId, qty: curQty };
         render();
         openRecipeModal(recipeId, dayIdx, mealKey, -1);
-        showToast(`Заменено на «${window.INGREDIENTS_DB[newId]?.name}» — КБЖУ и корзина обновлены.`);
+        showToast(`Заменено на «${window.INGREDIENTS_DB[newId]?.name}» - КБЖУ и корзина обновлены.`);
       });
     });
 
