@@ -17,6 +17,7 @@
     { name: 'Семья и бюджет', title: 'Кто будет питаться и бюджет', sub: 'Подстроим размер порций, период закупки и чек на кассе' },
     { name: 'Цель и КБЖУ', title: 'Твоя цель и режим питания', sub: 'Рассчитаем точную норму КБЖУ и приёмы пищи на каждый день.' },
     { name: 'Вкусы и фильтры', title: 'Что ты любишь есть?', sub: 'Отметь направления, технику дома и при желании стоп-лист.' },
+    { name: 'Что есть дома', title: 'Что уже есть дома?', sub: 'Отметь продукты в холодильнике - подстроим меню и вычтем их из чека (необязательно).' },
   ];
 
   const POPULAR_FRIDGE_IDS = [
@@ -1227,6 +1228,44 @@
         </details>
       `;
     }
+    if (step === 5) {
+      const selected = new Set(p.fridgeIds || []);
+      const fridgeActiveCat = state.fridgeCat || 'popular';
+      const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
+      return `
+        <div class="mascot-tip-card">
+          <img class="mascot-tip-img" src="tab_fridge.png" alt="Холодильник" loading="lazy" decoding="async" style="object-fit:contain;" />
+          <div class="mascot-tip-text">
+            <strong>Экономия с первого дня:</strong> выбери продукты, которые уже лежат дома - мы подберём блюда вокруг них и уберём лишнее из списка покупок. Если ничего нет или лень отмечать - просто жми <strong>«Просчитать рацион»</strong>.
+          </div>
+        </div>
+
+        <input id="wiz-fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, гречка, яйца, творог, картофель..." value="${escapeHtml(state.fridgeSearch)}" />
+        ${!(state.fridgeSearch || '').trim() ? `
+          <div class="extras-suggest-chips" style="margin-top:8px; margin-bottom:4px;">
+            ${FRIDGE_CAT_TABS.map(t => `
+              <button type="button" class="suggest-chip ${fridgeActiveCat === t.id ? 'active-cat' : ''}" data-wiz-fridge-cat="${t.id}" style="${fridgeActiveCat === t.id ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${t.label}</button>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <div class="fridge-chips-grid">
+          ${listIds.length > 0 ? listIds.map(id => {
+            const db = window.INGREDIENTS_DB[id];
+            if (!db) return '';
+            const isSel = selected.has(id);
+            return `<button type="button" class="fridge-chip ${isSel ? 'active' : ''}" data-wiz-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}</button>`;
+          }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено - выбери категорию выше.</div>'}
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+          <div style="font-size:14px; font-weight:700;" class="tabular">
+            Отмечено дома: <strong>${selected.size}</strong>
+          </div>
+          ${selected.size > 0 ? `<button type="button" id="btn-wiz-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
+        </div>
+      `;
+    }
     return '';
   }
 
@@ -2245,6 +2284,32 @@
     }));
     document.querySelectorAll('[data-cooktime]').forEach(el => el.addEventListener('click', () => { state.profile.maxCookTime = Number(el.dataset.cooktime); render(); }));
     document.getElementById('batch-toggle')?.addEventListener('change', e => { state.profile.batchCooking = e.target.checked; render(); });
+
+    const wizFridgeInp = document.getElementById('wiz-fridge-search');
+    if (wizFridgeInp) {
+      wizFridgeInp.addEventListener('input', e => {
+        state.fridgeSearch = e.target.value;
+        render();
+        const next = document.getElementById('wiz-fridge-search');
+        if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+      });
+    }
+    document.querySelectorAll('[data-wiz-fridge-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.fridgeCat = btn.dataset.wizFridgeCat || 'popular';
+        render();
+      });
+    });
+    document.querySelectorAll('[data-wiz-fridge-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        toggleArr(state.profile.fridgeIds, el.dataset.wizFridgeId);
+        render();
+      });
+    });
+    document.getElementById('btn-wiz-fridge-clear')?.addEventListener('click', () => {
+      state.profile.fridgeIds = [];
+      render();
+    });
   }
 
   function triggerSwipe(verdict) {
