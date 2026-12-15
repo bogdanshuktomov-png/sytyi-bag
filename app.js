@@ -3924,6 +3924,17 @@
 
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div>
+            <div style="font-weight:800; font-size:14.5px;">🥘 Готовить обеды и ужины сразу на 2 дня</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Вкл - готовишь один раз, ешь сегодня и завтра (экономит время). Выкл - каждый день новое блюдо</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="dash-batch-toggle" ${p.batchCooking ? 'checked' : ''} />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div>
             <div style="font-weight:800; font-size:14.5px;">🔁 Разрешить повторы блюд на неделе</div>
             <div style="font-size:12.5px; color:var(--ink-muted);">Выкл - каждый день разные блюда (кроме супа на 2 дня). Вкл - можно повторять удачные блюда для экономии</div>
           </div>
@@ -4068,6 +4079,21 @@
       showToast(e.target.checked
         ? '🍲 Супы теперь планируются кастрюлей на 2 дня.'
         : 'Режим кастрюли супа отключён - супы по 1 дню.');
+    });
+
+    document.getElementById('dash-batch-toggle')?.addEventListener('change', e => {
+      state.profile.batchCooking = e.target.checked;
+      state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      state.ownedIngredients = {};
+      const exp = window.RationEngine.expandFridgeIds
+        ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
+        : new Set(state.profile.fridgeIds || []);
+      exp.forEach(id => { state.ownedIngredients[id] = true; });
+      state.activeDay = 0;
+      render();
+      showToast(e.target.checked
+        ? '🥘 Готовка на 2 дня включена.'
+        : '✨ Готовка на 2 дня отключена - каждый день новые блюда!');
     });
 
     document.getElementById('allow-repeats-toggle')?.addEventListener('change', e => {
