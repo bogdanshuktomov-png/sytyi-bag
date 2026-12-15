@@ -1031,6 +1031,14 @@
     }
   }
 
+  function resetOwnedFromFridge() {
+    state.ownedIngredients = {};
+    const exp = window.RationEngine.expandFridgeIds
+      ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
+      : new Set(state.profile.fridgeIds || []);
+    exp.forEach(id => { state.ownedIngredients[id] = true; });
+  }
+
   function saveState() {
     syncActivePlanToFoodHistory();
     state._updatedAt = Date.now();
@@ -1876,11 +1884,7 @@
         state.weekNumber = 1;
         state.profile.carryoverStock = {};
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-        state.ownedIngredients = {};
-        const expandedWizFridge = window.RationEngine.expandFridgeIds
-          ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
-          : new Set(state.profile.fridgeIds || []);
-        expandedWizFridge.forEach(id => { state.ownedIngredients[id] = true; });
+        resetOwnedFromFridge();
         state.view = 'dashboard';
         state.activeTab = 'menu';
         state.activeDay = 0;
@@ -4046,11 +4050,7 @@
         const presetId = btn.dataset.dashMealPreset;
         applyMealRegimePreset(state.profile, presetId);
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-        state.ownedIngredients = {};
-        const expandedWizFridge = window.RationEngine.expandFridgeIds
-          ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
-          : new Set(state.profile.fridgeIds || []);
-        expandedWizFridge.forEach(id => { state.ownedIngredients[id] = true; });
+        resetOwnedFromFridge();
         state.activeDay = 0;
         state.activeTab = 'menu';
         render();
@@ -4061,8 +4061,7 @@
 
     document.getElementById('btn-regen-week')?.addEventListener('click', () => {
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      resetOwnedFromFridge();
       state.activeDay = 0;
       state.activeTab = 'menu';
       render();
@@ -4072,8 +4071,7 @@
     document.getElementById('soup-pot-toggle')?.addEventListener('change', e => {
       state.profile.soupPotMode = e.target.checked;
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      resetOwnedFromFridge();
       state.activeDay = 0;
       render();
       showToast(e.target.checked
@@ -4084,11 +4082,7 @@
     document.getElementById('dash-batch-toggle')?.addEventListener('change', e => {
       state.profile.batchCooking = e.target.checked;
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      const exp = window.RationEngine.expandFridgeIds
-        ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || [])
-        : new Set(state.profile.fridgeIds || []);
-      exp.forEach(id => { state.ownedIngredients[id] = true; });
+      resetOwnedFromFridge();
       state.activeDay = 0;
       render();
       showToast(e.target.checked
@@ -4099,8 +4093,7 @@
     document.getElementById('allow-repeats-toggle')?.addEventListener('change', e => {
       state.profile.allowRepeats = e.target.checked;
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      resetOwnedFromFridge();
       state.activeDay = 0;
       render();
       showToast(e.target.checked
@@ -4691,8 +4684,7 @@
       state.profile.carryoverStock = nextStock;
       state.weekNumber = (state.weekNumber || 1) + 1;
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      (state.profile.fridgeIds || []).forEach(id => { state.ownedIngredients[id] = true; });
+      resetOwnedFromFridge();
       state.activeTab = 'shopping';
       state.activeDay = 0;
       render();
@@ -4757,9 +4749,7 @@
     });
     document.getElementById('btn-fridge-apply')?.addEventListener('click', () => {
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      state.ownedIngredients = {};
-      const expanded = window.RationEngine.expandFridgeIds ? window.RationEngine.expandFridgeIds(state.profile.fridgeIds || []) : new Set(state.profile.fridgeIds || []);
-      expanded.forEach(id => { state.ownedIngredients[id] = true; });
+      resetOwnedFromFridge();
       state.activeDay = 0;
       state.activeTab = 'menu';
       render();
