@@ -1003,8 +1003,8 @@
           const c = Math.round(Number(ex.c) || 0);
           totKcal += kcal; totP += p; totF += f; totC += c;
           const lbl = (ex.mealKey && ex.mealKey !== 'extra')
-            ? `${window.RationEngine.getMealLabel(ex.mealKey)} · добор`
-            : 'Добор';
+            ? window.RationEngine.getMealLabel(ex.mealKey)
+            : 'Перекус';
           items.push({
             label: lbl,
             name: ex.name,
@@ -3016,7 +3016,7 @@
                     <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
                       ${log.eaten ? '✓ Съел' : '○ Съел'}
                     </button>
-                    <button type="button" class="suggest-chip" style="margin:0; padding:4px 9px; font-size:11.5px; font-weight:700;" data-add-extra-to-meal="${mealKey}" data-day-idx="${day.dayIndex}">+ Добор</button>
+                    <button type="button" class="suggest-chip" style="margin:0; padding:4px 9px; font-size:11.5px; font-weight:700;" data-add-extra-to-meal="${mealKey}" data-day-idx="${day.dayIndex}">+ Добавить еду</button>
                   </div>
                 </div>
                 ${mealExtras.length > 0 ? `
@@ -3076,10 +3076,10 @@
       <div class="extras-card">
         <div class="extras-header">
           <div>
-            <div style="font-weight:800; font-size:15px;">🍬 Доборы и внеплановое за день</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Съели мармелад, кофе или батончик сверх меню? Добавьте сюда - счётчик КБЖУ пересчитается.</div>
+            <div style="font-weight:800; font-size:15px;">🍎 Перекусы и внеплановое</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Кофе, фрукты, сладкое или перекус между основными приёмами пищи - КБЖУ пересчитается.</div>
           </div>
-          <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">+ Добавить продукт</button>
+          <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">+ Добавить перекус</button>
         </div>
 
         ${(() => {
@@ -6035,6 +6035,10 @@
     const planDays = state.plan?.days || [];
     const availMeals = Object.keys(planDays[targetDay]?.meals || { breakfast: true, lunch: true, dinner: true });
     let targetMeal = opts.defaultMeal || (availMeals.includes('lunch') ? 'lunch' : availMeals[0]);
+    const targetDiaryMeal = opts.defaultDiaryMeal || 'extra';
+    const diaryBtnLabel = targetDiaryMeal !== 'extra'
+      ? `🔥 В ${window.RationEngine.getMealLabel(targetDiaryMeal)}`
+      : '🔥 В дневник';
 
     const renderBook = () => {
       const list = Array.isArray(state.customRecipes) ? state.customRecipes : [];
@@ -6086,7 +6090,7 @@
                   </div>
                   <div style="display:grid; grid-template-columns:1.35fr 1fr; gap:6px; margin-top:9px;">
                     <button type="button" class="btn-primary" data-book-to-plan="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">📅 В план + корзину</button>
-                    <button type="button" class="btn-secondary" data-book-to-diary="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">🔥 В дневник</button>
+                    <button type="button" class="btn-secondary" data-book-to-diary="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">${escapeHtml(diaryBtnLabel)}</button>
                   </div>
                 </div>
               `;
@@ -6135,7 +6139,7 @@
             c: Number(((rec.c || 0) * 100 / eaten).toFixed(1)),
           };
           closeRecipeModal();
-          addExtraToDay(state.activeDay || 0, {
+          addExtraToDay(targetDay, {
             id: rec.id,
             name: rec.name,
             emoji: '🍳',
@@ -6145,7 +6149,7 @@
             p: p100.p,
             f: p100.f,
             c: p100.c,
-          }, eaten);
+          }, eaten, targetDiaryMeal);
         });
       });
       document.querySelectorAll('[data-book-edit]').forEach(btn => {
@@ -7304,10 +7308,11 @@
 
       document.getElementById('modal-body').innerHTML = `
         ${mode !== 'recipe' ? `
-          <div class="pill-group modal-tabs-3" style="margin-bottom:10px; gap:4px;">
-            <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
-            <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
-            <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
+          <div class="pill-group modal-tabs-3" style="margin-bottom:10px; gap:4px; grid-template-columns:repeat(4, 1fr); display:grid;">
+            <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('search_cart')} База</button>
+            <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('globe')} Онлайн</button>
+            <button type="button" class="pill-btn" id="ex-tab-my-recipes" style="justify-content:center; padding:8px 4px; font-size:12px;">📖 Рецепты</button>
+            <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('custom_note')} Своё</button>
           </div>
           ${(() => {
             const targetDayMeals = state.plan?.days?.[dayIdx]?.meals || {};
@@ -7858,6 +7863,11 @@
 
       document.getElementById('ex-tab-search')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'search'; renderModalBody(); });
       document.getElementById('ex-tab-off')?.addEventListener('click', () => { mode = 'off'; renderModalBody(); });
+      document.getElementById('ex-tab-my-recipes')?.addEventListener('click', () => {
+        stopScanner();
+        scannerOpen = false;
+        openMyRecipesBookModal({ defaultDay: dayIdx, defaultDiaryMeal: diaryMealKey });
+      });
       document.getElementById('ex-tab-custom')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'custom'; renderModalBody(); });
 
       // События конструктора своего рецепта (сырое -> готовое)
