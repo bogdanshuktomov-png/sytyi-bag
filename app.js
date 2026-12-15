@@ -1264,7 +1264,7 @@
         : 'На следующем шаге выберешь, какие приёмы пищи общие, а какие — только для тебя.';
 
       return `
-        <div id="fridge-manual-panel" class="panel">
+        <div class="panel">
           <div class="panel-label">ВЗРОСЛЫЕ</div>
           <div class="counter-row">
             <button class="counter-btn" id="adults-minus">−</button>
@@ -1274,7 +1274,7 @@
           <div style="text-align:center; font-size:13px; color:var(--ink-muted);">Влияет на размер порций и объём закупки</div>
         </div>
 
-        <div id="fridge-manual-panel" class="panel">
+        <div class="panel">
           <div class="toggle-row">
             <div>
               <div style="font-weight:800; font-size:15px;">Есть дети?</div>
@@ -1476,7 +1476,7 @@
         </div>
 
         ${isCustom ? `
-          <div id="fridge-manual-panel" class="panel">
+          <div class="panel">
             <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
               Укажи желаемую суточную норму в граммах${isMulti ? ` для <strong>${escapeHtml(cur.name || `Человек ${mIdx + 1}`)}</strong>` : ''} — алгоритм подберёт связку блюд на каждый день максимально близко к этим цифрам (погрешность ≈ ±10%).
             </div>
@@ -3077,29 +3077,18 @@
         </span>
       </button>
 
-      <div class="panel" style="padding:12px 14px; margin-bottom:10px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-          <div style="font-weight:800; font-size:13.5px; color:var(--ink); display:flex; align-items:center; gap:6px;">${uiIcon('store_pin')} Мои магазины</div>
-          <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:12px; padding:0;">+ Выбрать несколько</button>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-          ${(summary.favoriteStoresSummary || []).map(fs => `
-            <button type="button" class="custom-period-chip ${fs.isCurrent && !state.cartSplitMode ? 'active' : ''}" data-switch-store="${fs.id}" style="flex:1 1 auto; justify-content:center; text-align:center;">
-              ${fs.name} · <strong>${window.RationEngine.formatRub(fs.price)}</strong>
-            </button>
-          `).join('')}
-        </div>
-        ${summary.multiStoreSplit ? `
-          <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; margin-top:7px; padding:8px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
+      ${summary.multiStoreSplit ? `
+        <div style="margin-bottom:10px;">
+          <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; padding:9px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
             ${uiIcon('promo_tag')} Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
           </button>
-        ` : ''}
-        ${state.cartSplitMode && summary.multiStoreSplit ? `
-          <div style="font-size:12px; color:var(--brand-hover); font-weight:700; margin-top:7px;" class="tabular">
-            ✨ Корзина разложена по лучшим ценам среди твоих магазинов${summary.multiStoreSplit.savingsVsCurrent > 0 ? ` · экономия ${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}` : ''}
-          </div>
-        ` : ''}
-      </div>
+          ${state.cartSplitMode ? `
+            <div style="font-size:12px; color:var(--brand-hover); font-weight:700; margin-top:6px; padding:0 2px;" class="tabular">
+              ✨ Корзина разложена по лучшим ценам среди твоих магазинов${summary.multiStoreSplit.savingsVsCurrent > 0 ? ` · экономия ${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}` : ''}
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
 
       ${summary.periodDays > 7 ? `
         <div class="callout good" style="margin-top:0; margin-bottom:12px;">
@@ -3213,7 +3202,7 @@
     const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
 
     return `
-      <div id="fridge-manual-panel" class="panel">
+      <div class="panel">
         <div class="fridge-hero-banner">
           <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="lazy" decoding="async" />
           <div style="flex:1; min-width:180px;">
@@ -3620,7 +3609,7 @@
     const days = Number(summary.periodDays) || 7;
 
     return `
-      <div id="fridge-manual-panel" class="panel">
+      <div class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
           Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
@@ -3629,7 +3618,24 @@
         ${renderPeriodRoulette('dash', days)}
       </div>
 
-      <div id="fridge-manual-panel" class="panel">
+      <div class="panel">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+          <h3 style="margin:0; font-size:18px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('store_pin')} Мои магазины</h3>
+          <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:13px; padding:0;">+ Выбрать несколько</button>
+        </div>
+        <p style="margin:0 0 10px; font-size:13px; color:var(--ink-muted);">
+          Переключай основной магазин или выбери несколько сетей — в Корзине появится выгодная разбивка чека.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          ${(summary.favoriteStoresSummary || []).map(fs => `
+            <button type="button" class="custom-period-chip ${fs.isCurrent ? 'active' : ''}" data-switch-store="${fs.id}" style="flex:1 1 auto; justify-content:center; text-align:center;">
+              ${fs.name} · <strong>${window.RationEngine.formatRub(fs.price)}</strong>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">⚙️ Управление меню и данными</h3>
         <p style="margin:0 0 8px; font-size:13.5px; color:var(--ink-muted);">
           Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
