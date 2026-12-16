@@ -406,6 +406,7 @@
       modal.classList.remove('kb-open');
       modal.style.removeProperty('--modal-vv-height');
       modal.style.removeProperty('--modal-vv-top');
+      document.body.classList.remove('modal-open');
       syncTgBackButton();
       return true;
     }
@@ -487,6 +488,18 @@
   }
 
   if (typeof window !== 'undefined') {
+    const modalRoot = document.getElementById('recipe-modal');
+    if (modalRoot && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(() => {
+        document.body.classList.toggle('modal-open', !modalRoot.classList.contains('hidden'));
+      }).observe(modalRoot, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isModalOpen()) {
+        e.preventDefault();
+        closeRecipeModal();
+      }
+    });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncModalKeyboardViewport);
       window.visualViewport.addEventListener('scroll', syncModalKeyboardViewport);
@@ -1591,9 +1604,9 @@
           </div>
 
           <div class="wiz-budget-presets">
-            <button type="button" class="wiz-preset-chip ${isEconActive ? 'active' : ''}" data-set-budget="${recB.min}">Эконом · ${fmtM(recB.min)}</button>
-            <button type="button" class="wiz-preset-chip ${isRecActive ? 'active' : ''}" data-set-budget="${recB.recommended}">💡 Оптимум · ${fmtM(recB.recommended)}</button>
-            <button type="button" class="wiz-preset-chip ${isComfortActive ? 'active' : ''}" data-set-budget="${recB.comfort}">Комфорт · ${fmtM(recB.comfort)}</button>
+            <button type="button" class="wiz-preset-chip ${isEconActive ? 'active' : ''}" data-set-budget="${recB.min}"><span>Эконом</span><strong>${fmtM(recB.min)}</strong></button>
+            <button type="button" class="wiz-preset-chip ${isRecActive ? 'active' : ''}" data-set-budget="${recB.recommended}"><span>💡 Оптимум</span><strong>${fmtM(recB.recommended)}</strong></button>
+            <button type="button" class="wiz-preset-chip ${isComfortActive ? 'active' : ''}" data-set-budget="${recB.comfort}"><span>Комфорт</span><strong>${fmtM(recB.comfort)}</strong></button>
           </div>
 
           <input id="budget-slider" class="wiz-range-slider" type="range" min="${minBudget}" max="${maxBudget}" step="${bStep}" value="${Math.min(maxBudget, Math.max(minBudget, p.weeklyBudget))}" />
@@ -2541,8 +2554,10 @@
       recipeEdits: state.recipeEdits,
     });
     const budget = Number(p.weeklyBudget) || 6000;
+    const isSplitActive = Boolean(state.cartSplitMode && summary.multiStoreSplit);
+    const effectiveToBuyTotal = isSplitActive ? summary.multiStoreSplit.remainingTotal : summary.remainingToBuyTotal;
     const ownedSavings = Math.max(0, summary.totalCost - summary.remainingToBuyTotal);
-    const diff = budget - summary.remainingToBuyTotal;
+    const diff = budget - effectiveToBuyTotal;
     const isOver = diff < 0;
     const toBuyCount = summary.shoppingList.filter(i => !i.owned).length;
     const leftoversCount = summary.nextWeekLeftovers.length;
@@ -2597,11 +2612,25 @@
         ` : ''}
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
-          <button type="button" id="btn-toggle-store-mode" class="btn-primary" style="width:100%; min-height:66px; padding:14px 18px; font-size:16.5px; font-weight:800; justify-content:center; margin-bottom:2px;">
+          <button type="button" id="btn-toggle-store-mode" class="btn-primary shopping-go-btn">
             ${uiIcon('search_cart', 'ui-icon-md')} За покупками!
           </button>
 
-          ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
+          <details id="receipt-collapse-details" class="receipt-collapse-box" ${state.receiptExpanded ? 'open' : ''}>
+            <summary class="receipt-collapse-summary tabular">
+              <span class="receipt-collapse-left">
+                <strong>🧾 ${window.RationEngine.formatRub(effectiveToBuyTotal)}</strong>
+                <span class="receipt-collapse-count">· ${toBuyCount} поз.${isSplitActive ? ` · ${summary.multiStoreSplit.groups.length} маг.` : ''}</span>
+              </span>
+              <span class="receipt-collapse-right">
+                <span class="receipt-collapse-pill ${isOver ? 'is-over' : 'is-ok'}">${isOver ? `+${window.RationEngine.formatRub(-diff)}` : 'в бюджете'}</span>
+                <span class="receipt-collapse-chev">Чек ▾</span>
+              </span>
+            </summary>
+            <div class="receipt-collapse-body">
+              ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
+            </div>
+          </details>
 
           ${isOver ? `
             <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
@@ -2784,25 +2813,25 @@
                       <button type="button" class="vote-btn" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
                     </div>
                   </div>
-                  <div class="meal-meta-row tabular" style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
-                    <strong>на 100 г:</strong> ${macroPills(cInfo.per100.kcal, cInfo.per100.p, cInfo.per100.f, cInfo.per100.c)}
-                  </div>
-                  <div class="meal-meta-sub tabular" style="display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:4px;">
-                    <span>Порция ~${cInfo.portionCookedG} г:</span>
+                  <div class="meal-meta-sub tabular">
+                    <span class="meal-portion-label">Порция ~${cInfo.portionCookedG} г · ${portionLabel}</span>
                     ${macroPills(kcal, p, f, c)}
-                    <span>· ${portionLabel}</span>
+                  </div>
+                  <div class="meal-per100-hint tabular">
+                    на 100 г: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} / Ж ${cInfo.per100.f} / У ${cInfo.per100.c}
                   </div>
                   ${sharedHint ? `
                     <div class="shared-base-hint">
                       ${sharedHint.type === 'cook'
-                        ? `🔄 Заготовь ${sharedHint.baseName} с запасом - пригодится в ${sharedHint.partnerDay}`
+                        ? `🔄 Заготовь ${sharedHint.baseName} с запасом — пригодится в ${sharedHint.partnerDay}`
                         : `⚡ Быстрее: ${sharedHint.baseName} уже с ${sharedHint.partnerDay}`}
                     </div>
                   ` : ''}
                 </div>
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
-                  <div style="display:flex; gap:6px;">
+                  <div class="meal-footer-actions">
+                    <button type="button" class="eaten-toggle-btn meal-quick-eaten ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}" title="${log.eaten ? 'Отметить как не съеденное' : 'Отметить съеденным'}">${log.eaten ? '✓ Съедено' : '○ Съел'}</button>
                     <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${uiIcon('chef_hat')} Рецепт</button>
                     ${(entry.isExtraMeal || String(mealKey).startsWith('extra_'))
                       ? `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px; color:#DC2626; border-color:rgba(220,38,38,0.3);" data-remove-extra-meal="${mealKey}" data-day-idx="${day.dayIndex}">✕ Убрать</button>`
@@ -3911,7 +3940,7 @@
       <div class="panel">
         <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
         <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
-          Покрути рулетку - бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
+          Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
         </p>
 
         ${renderPeriodRoulette('dash', days)}
@@ -4044,7 +4073,7 @@
         <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
           <div>
             <div style="font-weight:800; font-size:14.5px;">🔁 Разрешить повторы блюд на неделе</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Выкл - каждый день разные блюда (кроме супа на 2 дня). Вкл - можно повторять удачные блюда для экономии</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">Выкл — каждый день разные блюда (кроме супа на 2 дня). Вкл — можно повторять удачные блюда для экономии</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="allow-repeats-toggle" ${p.allowRepeats ? 'checked' : ''} />
@@ -4453,7 +4482,13 @@
         state.activeTab = btn.dataset.tab;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
+        window.scrollTo(0, 0);
       });
+    });
+
+    document.getElementById('receipt-collapse-details')?.addEventListener('toggle', (e) => {
+      state.receiptExpanded = Boolean(e.currentTarget.open);
+      saveState();
     });
 
     document.querySelectorAll('[data-select-member]').forEach(btn => {
@@ -6667,6 +6702,11 @@
 
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
     let diaryMealKey = opts.diaryMealKey || 'extra';
+    let sessionAdded = [];
+    const pushSessionItem = (item, qty) => {
+      const mult = item.unit === 'шт' ? qty : (qty / 100);
+      sessionAdded.push({ name: item.name, kcal: Math.round((Number(item.kcal) || 0) * mult) });
+    };
     let editingCustomFoodId = null;
     let cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
     let crPlanDay = Number.isInteger(dayIdx) ? dayIdx : (state.activeDay || 0);
@@ -7377,6 +7417,17 @@
 
       document.getElementById('modal-body').innerHTML = `
         ${mode !== 'recipe' ? `
+          ${sessionAdded.length > 0 ? (() => {
+            const sKcal = sessionAdded.reduce((s, x) => s + (x.kcal || 0), 0);
+            return `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--brand-soft); border:1px solid rgba(22,138,86,0.3); margin-bottom:10px;">
+                <div class="tabular" style="font-size:12.5px; color:var(--ink); min-width:0; flex:1;">
+                  ✅ Добавлено: <strong>${sessionAdded.length}</strong> (${sKcal} ккал)
+                </div>
+                <button type="button" id="btn-extra-session-done" class="btn-primary" style="width:auto; min-height:32px; padding:5px 12px; font-size:12px;">Готово</button>
+              </div>
+            `;
+          })() : ''}
           <div class="pill-group modal-tabs-3" style="margin-bottom:10px; gap:4px; grid-template-columns:repeat(4, 1fr); display:grid;">
             <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('search_cart')} База</button>
             <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('globe')} Онлайн</button>
@@ -7923,6 +7974,10 @@
         });
       });
 
+      document.getElementById('btn-extra-session-done')?.addEventListener('click', () => {
+        closeRecipeModal();
+      });
+
       document.querySelectorAll('[data-diary-target-meal]').forEach(btn => {
         btn.addEventListener('click', () => {
           diaryMealKey = btn.dataset.diaryTargetMeal || 'extra';
@@ -8328,8 +8383,9 @@
           if (!item) return;
           const qtyInp = document.querySelector(`[data-off-qty-idx="${idx}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
-          document.getElementById('recipe-modal').classList.add('hidden');
           addExtraToDay(dayIdx, item, qty, diaryMealKey);
+          pushSessionItem(item, qty);
+          renderModalBody();
         });
       });
 
@@ -8407,8 +8463,9 @@
           if (!item) return;
           const qtyInp = document.querySelector(`[data-qty-idx="${idx}"]`);
           const qty = Number(qtyInp?.value) || item.defaultQty;
-          document.getElementById('recipe-modal').classList.add('hidden');
           addExtraToDay(dayIdx, item, qty, diaryMealKey);
+          pushSessionItem(item, qty);
+          renderModalBody();
         });
       });
 
@@ -8487,8 +8544,9 @@
         cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
         saveState();
         if (andAddToDay) {
-          document.getElementById('recipe-modal').classList.add('hidden');
           addExtraToDay(dayIdx, savedFood, qty, diaryMealKey);
+          pushSessionItem(savedFood, qty);
+          renderModalBody();
         } else {
           showToast(`✅ Продукт «${savedFood.name}» обновлён`);
           renderModalBody();
@@ -8574,7 +8632,7 @@
     document.getElementById('modal-hero-title').textContent = r.name;
     const portionTitle = mCtx.hasMembers ? mCtx.member.name : '1 порц.';
     document.getElementById('modal-hero-subtitle').textContent =
-      `${entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time} мин`} · ${portionTitle}: ${Math.round(r.kcal * scale)} ккал (Б ${Math.round(r.p * scale)} / Ж ${Math.round(r.f * scale)} / У ${Math.round(r.c * scale)})${potDays > 1 ? ` · кастрюля на ${potDays} дня ≈ ${window.RationEngine.formatRub(potCost)}` : `${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈ ${window.RationEngine.formatRub(cost)}`}`;
+      `${entry.isSoupPotRepeat ? '5 мин (разогреть)' : `${r.time}\u00A0мин`} · ${portionTitle}: ${Math.round(r.kcal * scale)}\u00A0ккал (Б\u00A0${Math.round(r.p * scale)} / Ж\u00A0${Math.round(r.f * scale)} / У\u00A0${Math.round(r.c * scale)})${potDays > 1 ? ` · кастрюля на ${potDays}\u00A0дня ≈\u00A0${window.RationEngine.formatRub(potCost)}` : `${entry.portionFactor > 1 ? ` · вся кастрюля ×${entry.portionFactor}` : ''} · ≈\u00A0${window.RationEngine.formatRub(cost)}`}`;
 
     const fmtDelta = (val, label) => {
       if (!val) return '';
@@ -8751,7 +8809,7 @@
       </div>
       ${adaptedBannerHtml}
       <div class="meal-plan-controls">
-        <button type="button" id="btn-modal-skip-meal" class="btn-secondary" style="padding:7px 11px; font-size:12.5px;">🥂 Не готовлю</button>
+        <button type="button" id="btn-modal-skip-meal" class="btn-secondary" style="padding:7px 11px; font-size:12.5px;">🍽️ Не готовлю</button>
         <div class="guest-stepper tabular">
           <span style="font-size:12.5px; font-weight:700; color:var(--ink-muted);">🍲 Порций:</span>
           <button type="button" id="btn-modal-guest-minus" class="ing-step-btn" aria-label="Меньше порций">−</button>
