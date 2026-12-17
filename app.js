@@ -3305,7 +3305,7 @@
             </div>
           ` : ''}
           <div class="store-progress-track">
-            <div class="store-progress-fill" style="width:${smShopPct}%;"></div>
+            <div class="store-progress-fill ${smShopPct >= 100 ? 'is-complete' : ''}" style="width:${smShopPct}%;"></div>
           </div>
         </div>
 
@@ -4514,8 +4514,10 @@
         }
         state.activeTab = btn.dataset.tab;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-        render();
-        window.scrollTo(0, 0);
+        withViewTransition(() => {
+          render();
+          window.scrollTo(0, 0);
+        });
       });
     });
 
@@ -9232,6 +9234,161 @@
     } catch (_) {}
   }
 
+  function triggerHaptic(kind = 'light') {
+    try {
+      const hf = window.Telegram?.WebApp?.HapticFeedback;
+      if (!hf) return;
+      if (kind === 'selection') hf.selectionChanged();
+      else if (kind === 'success' || kind === 'warning' || kind === 'error') hf.notificationOccurred(kind);
+      else hf.impactOccurred(kind);
+    } catch (_) {}
+  }
+
+  function withViewTransition(fn) {
+    if (
+      typeof document.startViewTransition === 'function' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      try {
+        document.startViewTransition(fn);
+        return;
+      } catch (_) {}
+    }
+    fn();
+  }
+
+  function initModernGestures() {
+    if (window.__sytyiGesturesInit) return;
+    window.__sytyiGesturesInit = true;
+
+    let cardTouch = null;
+    let sheetTouch = null;
+
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+
+      // 1) Bottom sheet swipe-down to dismiss on mobile
+      const sheet = e.target.closest?.('.modal-sheet');
+      if (sheet && window.innerWidth < 600) {
+        const scrollEl = e.target.closest('.modal-body, .recipe-modal-body, [data-modal-scroll]') || sheet.querySelector('.modal-body, .recipe-modal-body');
+        const atTop = !scrollEl || scrollEl.scrollTop <= 2;
+        if (atTop) {
+          sheetTouch = { sheet, startY: t.clientY, startX: t.clientX, dy: 0, active: false };
+        }
+        return;
+      }
+
+      // 2) Meal card swipe right (Съел) / left (Блюдо)
+      const card = e.target.closest?.('.meal-card, .diary-meal-card');
+      if (card && !e.target.closest('button, a, input, select, textarea, label')) {
+        cardTouch = {
+          card,
+          canLeft: card.classList.contains('meal-card') && Boolean(card.querySelector('[data-swap-meal]')),
+          canRight: Boolean(card.querySelector('[data-toggle-eaten]')),
+          startX: t.clientX,
+          startY: t.clientY,
+          dx: 0,
+          locked: false,
+          aborted: false,
+        };
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+
+      if (sheetTouch) {
+        const dy = t.clientY - sheetTouch.startY;
+        const dx = Math.abs(t.clientX - sheetTouch.startX);
+        if (!sheetTouch.active) {
+          if (dy > 12 && dy > dx * 1.3) {
+            sheetTouch.active = true;
+            sheetTouch.sheet.style.transition = 'none';
+          } else if (dy < -8 || dx > 14) {
+            sheetTouch = null;
+            return;
+          }
+        }
+        if (sheetTouch.active && dy > 0) {
+          sheetTouch.dy = dy;
+          sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, 280)}px, 0)`;
+        }
+        return;
+      }
+
+      if (cardTouch && !cardTouch.aborted) {
+        const dx = t.clientX - cardTouch.startX;
+        const dy = t.clientY - cardTouch.startY;
+        if (!cardTouch.locked) {
+          if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
+            cardTouch.aborted = true;
+            return;
+          }
+          if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            cardTouch.locked = true;
+            cardTouch.card.style.transition = 'none';
+          }
+        }
+        if (cardTouch.locked) {
+          const allowDx = (dx > 0 && cardTouch.canRight) || (dx < 0 && cardTouch.canLeft) ? dx : dx * 0.2;
+          const clamped = Math.max(-72, Math.min(72, allowDx * 0.55));
+          cardTouch.dx = allowDx;
+          cardTouch.card.style.transform = `translate3d(${clamped}px, 0, 0)`;
+          cardTouch.card.classList.toggle('swipe-right-ready', cardTouch.canRight && allowDx > 52);
+          cardTouch.card.classList.toggle('swipe-left-ready', cardTouch.canLeft && allowDx < -52);
+        }
+      }
+    }, { passive: true });
+
+    const finishTouches = () => {
+      if (sheetTouch) {
+        const { sheet, dy, active } = sheetTouch;
+        sheetTouch = null;
+        if (active) {
+          sheet.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
+          if (dy > 90) {
+            const backdrop = sheet.closest('.modal-backdrop');
+            const closeBtn = sheet.querySelector('.modal-close, [data-close-modal], #modal-close, #btn-close-recipe');
+            sheet.style.transform = '';
+            sheet.style.transition = '';
+            triggerHaptic('light');
+            if (closeBtn) closeBtn.click();
+            else if (backdrop) backdrop.click();
+          } else {
+            sheet.style.transform = '';
+            setTimeout(() => { sheet.style.transition = ''; }, 250);
+          }
+        }
+      }
+
+      if (cardTouch) {
+        const { card, dx, locked, canRight, canLeft } = cardTouch;
+        cardTouch = null;
+        if (locked) {
+          const triggerRight = canRight && dx > 52;
+          const triggerLeft = canLeft && dx < -52;
+          card.classList.remove('swipe-right-ready', 'swipe-left-ready');
+          card.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
+          card.style.transform = '';
+          setTimeout(() => { card.style.transition = ''; }, 260);
+          if (triggerRight) {
+            triggerHaptic('success');
+            card.querySelector('[data-toggle-eaten]')?.click();
+          } else if (triggerLeft) {
+            triggerHaptic('light');
+            card.querySelector('[data-swap-meal]')?.click();
+          }
+        }
+      }
+    };
+
+    document.addEventListener('touchend', finishTouches, { passive: true });
+    document.addEventListener('touchcancel', finishTouches, { passive: true });
+  }
+
+  initModernGestures();
   pingUniqueUser();
 
   // Фоновое обновление цен РФ, курсов RS/ME/US и краудсорс-медиан
