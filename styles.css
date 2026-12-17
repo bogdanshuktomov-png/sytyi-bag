@@ -5819,18 +5819,6 @@ html.theme-dark .cart-home-fridge-img {
 /* ===== Strict Mobile Overflow Guard (390px Telegram Mini App) ===== */
 .app-shell,
 .dashboard-container,
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .wizard-container {
   max-width: 100%;
   width: 100%;
@@ -5861,19 +5849,7 @@ html.theme-dark .cart-home-fridge-img {
 
 @media (max-width: 600px) {
   .dashboard-container,
-  .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.wizard-container {
+  .wizard-container {
     overflow-x: clip;
   }
 
