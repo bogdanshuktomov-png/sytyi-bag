@@ -2659,7 +2659,7 @@
               <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
             </div>
           ` : ''}
-        ` : (state.activeTab === 'menu' || state.activeTab === 'analytics') ? `
+        ` : state.activeTab === 'analytics' ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
               <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('kcal_gauge')} Среднее КБЖУ / день${memberTag}</div>
@@ -2716,6 +2716,19 @@
 
     return `
       ${renderDayPills(plan, summary, dayIdx, relMult)}
+
+      <div class="dash-summary-strip dash-summary-2 tabular" style="margin-top:10px; margin-bottom:2px;">
+        <div class="kpi-card">
+          <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('kcal_gauge')} Среднее КБЖУ / день${mCtx.hasMembers ? ` · ${escapeHtml(mCtx.member.name)}` : ''}</div>
+          <div class="kpi-value">${Math.round(summary.avgDayKcal * relMult)} ккал</div>
+          <div class="kpi-sub">Цель: ${mCtx.targetKcal} ккал</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" style="display:flex; align-items:center; gap:5px;">${uiIcon('macro_pie')} Баланс Б / Ж / У</div>
+          <div class="kpi-value" style="font-size:14px; margin-top:4px;">${macroPills(0, Math.round(summary.avgDayP * relMult), Math.round(summary.avgDayF * relMult), Math.round(summary.avgDayC * relMult), { showKcal: false, large: true, unit: 'г' })}</div>
+          <div class="kpi-sub">в среднем за день</div>
+        </div>
+      </div>
 
       ${mCtx.hasMembers ? `
         <div class="family-shares-bar family-shares-compact tabular">
