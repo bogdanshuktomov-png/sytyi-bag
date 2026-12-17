@@ -1211,6 +1211,8 @@
     syncTgBackButton();
     const root = document.getElementById('app');
     if (state.view === 'dashboard' && state.plan) {
+      const sameTabRender = !state._animateCards;
+      const prevWinY = sameTabRender ? window.scrollY : null;
       const prevDayPillsScroll = root.querySelector('.day-pills')?.scrollLeft;
       const prevBarWidths = Array.from(root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill')).map(el => el.style.width || '0%');
       const prevRingDash = Array.from(root.querySelectorAll('.diary-ring-svg .diary-ring-arc')).map(el => el.getAttribute('stroke-dasharray'));
@@ -1218,6 +1220,9 @@
       if (typeof prevDayPillsScroll === 'number') {
         const nextDayPills = root.querySelector('.day-pills');
         if (nextDayPills) nextDayPills.scrollLeft = prevDayPillsScroll;
+      }
+      if (prevWinY !== null && Math.abs(window.scrollY - prevWinY) > 2) {
+        window.scrollTo(0, prevWinY);
       }
       state._animateCards = false;
       bindDashboardEvents();
@@ -2920,7 +2925,7 @@
           return `
             <div class="meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
-                <img src="${photo}" alt="${r.name}" loading="lazy" decoding="async" />
+                <img src="${photo}" alt="${r.name}" loading="eager" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
                   ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
@@ -3222,7 +3227,7 @@
               <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
                 <div class="diary-meal-top">
                   <div class="diary-meal-thumb" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
-                    <img src="${photo}" alt="${escapeHtml(r.name)}" loading="lazy" decoding="async" />
+                    <img src="${photo}" alt="${escapeHtml(r.name)}" loading="eager" decoding="async" />
                     ${log.eaten ? '<span class="diary-meal-thumb-check" aria-hidden="true">✓</span>' : ''}
                   </div>
                   <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
