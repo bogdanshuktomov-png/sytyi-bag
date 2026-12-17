@@ -287,6 +287,8 @@
     reminderHour: 8,
     reminders: {
       tgEnabled: false,
+      pushEnabled: false,
+      pushId: '',
       morningEnabled: true,
       morningTime: '08:00',
       defrostEnabled: true,
@@ -891,14 +893,20 @@
   }
 
   const REMINDERS_WORKER_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
+  const VAPID_PUBLIC_KEY = 'BB9DcXuM19EMMCjRVlYu9ZW50Q6y1yxGUeJ95wnv4wYgCnt9Col7XXWegq4q9u70bDiyV-qgNDwnfbC6UgL-Y7o';
   let remindersSyncTimer = null;
 
   function getRemindersConfig() {
     if (!state.reminders || typeof state.reminders !== 'object') {
       state.reminders = structuredClone(defaultState.reminders);
     }
+    if (!state.reminders.pushId) {
+      state.reminders.pushId = 'sb_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    }
     return {
       tgEnabled: Boolean(state.reminders.tgEnabled),
+      pushEnabled: Boolean(state.reminders.pushEnabled),
+      pushId: String(state.reminders.pushId || ''),
       morningEnabled: state.reminders.morningEnabled !== false,
       morningTime: state.reminders.morningTime || '08:00',
       defrostEnabled: state.reminders.defrostEnabled !== false,
@@ -908,6 +916,168 @@
       includeFrozenVeg: Boolean(state.reminders.includeFrozenVeg),
       lastSyncedAt: Number(state.reminders.lastSyncedAt) || 0,
     };
+  }
+
+  function isPwaPushSupported() {
+    return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+
+  function isIosSafariNotStandalone() {
+    const ua = navigator.userAgent || '';
+    const isIos = /iP(hone|ad|od)/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    return isIos && !standalone;
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  async function ensurePwaPushSubscription() {
+    if (!isPwaPushSupported()) return { ok: false, error: 'unsupported' };
+    if (Notification.permission === 'denied') return { ok: false, error: 'denied' };
+    if (Notification.permission !== 'granted') {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return { ok: false, error: perm === 'denied' ? 'denied' : 'dismissed' };
+    }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+    }
+    return { ok: true, subscription: sub.toJSON() };
+  }
+
+  async function syncPwaPushReminders({ silent = false, subscription = null } = {}) {
+    if (state.isSharedView || !state.plan) return { ok: false, error: 'no_plan' };
+    const cfg = getRemindersConfig();
+    let sub = subscription;
+    if (cfg.pushEnabled && !sub && isPwaPushSupported()) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const existing = await reg.pushManager.getSubscription();
+        if (existing) sub = existing.toJSON();
+      } catch (_) {}
+    }
+    if (cfg.pushEnabled && !sub) {
+      const res = await ensurePwaPushSubscription();
+      if (!res.ok) {
+        state.reminders.pushEnabled = false;
+        saveState();
+        if (!silent) {
+          if (res.error === 'denied') showToast('⚠️ Уведомления запрещены в настройках браузера.');
+          else if (res.error === 'unsupported') showToast('ℹ️ Push в PWA не поддерживается этим браузером.');
+          else showToast('Разрешение на уведомления не выдано.');
+        }
+        return res;
+      }
+      sub = res.subscription;
+    }
+    try {
+      const resp = await fetch(`${REMINDERS_WORKER_URL}/v1/push/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pushId: cfg.pushId,
+          subscription: sub || null,
+          pushEnabled: cfg.pushEnabled,
+          tzOffset: new Date().getTimezoneOffset(),
+          morningEnabled: cfg.morningEnabled,
+          morningTime: cfg.morningTime,
+          defrostEnabled: cfg.defrostEnabled,
+          defrostTime: cfg.defrostTime,
+          sundayPrepEnabled: cfg.sundayPrepEnabled,
+          sundayPrepTime: cfg.sundayPrepTime,
+          sundayPrepText: cfg.sundayPrepEnabled ? buildSundayPrepText() : '',
+          days: buildRemindersDaysPayload(),
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (data.ok) {
+        state.reminders.lastSyncedAt = Date.now();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        if (!silent) {
+          showToast(cfg.pushEnabled
+            ? '✅ PWA-уведомления включены и сохранены!'
+            : 'PWA-уведомления отключены.');
+        }
+        return data;
+      }
+      if (!silent) showToast('⚠️ Не удалось сохранить расписание уведомлений.');
+      return data;
+    } catch (_) {
+      if (!silent) showToast('⚠️ Ошибка сети при сохранении уведомлений.');
+      return { ok: false, error: 'network' };
+    }
+  }
+
+  async function sendTestPwaPushReminder() {
+    if (!state.plan) return;
+    const cfg = getRemindersConfig();
+    const res = await ensurePwaPushSubscription();
+    if (!res.ok) {
+      if (isIosSafariNotStandalone()) {
+        showToast('На iPhone: «Поделиться» → «На экран Домой», затем включите пуши.');
+      } else if (res.error === 'denied') {
+        showToast('⚠️ Уведомления запрещены в настройках браузера.');
+      } else {
+        showToast('⚠️ Разрешите уведомления в браузере для теста.');
+      }
+      return;
+    }
+    const todayIdx = getTodayWeekIndex();
+    const todayInfo = window.RationEngine.buildDayReminderSummary(
+      state.plan.days[todayIdx],
+      state.profile,
+      state.ownedIngredients,
+      state.customRecipes,
+      state.recipeEdits,
+      cfg.includeFrozenVeg
+    );
+    try {
+      const resp = await fetch(`${REMINDERS_WORKER_URL}/v1/push/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pushId: cfg.pushId,
+          subscription: res.subscription,
+          todayDay: {
+            dayName: todayInfo.dayName,
+            kcal: todayInfo.kcal,
+            p: todayInfo.p,
+            f: todayInfo.f,
+            c: todayInfo.c,
+            meals: todayInfo.meals,
+            morningText: todayInfo.morningText,
+          },
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (data.ok) {
+        showToast('🔔 Тестовый пуш отправлен! Проверьте шторку уведомлений.');
+        return;
+      }
+    } catch (_) {}
+
+    // Fallback на локальное уведомление через SW, если нет сети
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('Сытый Бэг — Напоминание', {
+        body: todayInfo.morningText?.slice(0, 140) || 'Пора готовить по плану.',
+        icon: './assets/brand_logo.png',
+      });
+      showToast('🔔 Локальное уведомление отправлено.');
+    } catch (_) {
+      showToast('⚠️ Не удалось отправить тестовое уведомление.');
+    }
   }
 
   function buildSundayPrepText() {
@@ -1008,11 +1178,14 @@
   }
 
   function scheduleRemindersSync() {
-    if (!isTelegramEnv || !tg?.initData || state.isSharedView || !state.plan) return;
-    if (!state.reminders?.tgEnabled) return;
+    if (state.isSharedView || !state.plan) return;
+    const canTg = Boolean(isTelegramEnv && tg?.initData && state.reminders?.tgEnabled);
+    const canPush = Boolean(state.reminders?.pushEnabled && isPwaPushSupported());
+    if (!canTg && !canPush) return;
     clearTimeout(remindersSyncTimer);
     remindersSyncTimer = setTimeout(() => {
-      syncTelegramReminders({ silent: true });
+      if (canTg) syncTelegramReminders({ silent: true });
+      if (canPush) syncPwaPushReminders({ silent: true });
     }, 1500);
   }
 
@@ -3962,7 +4135,12 @@
                     <input type="checkbox" id="rem-tg-toggle" ${remCfg.tgEnabled ? 'checked' : ''} />
                     <span class="rem-switch-slider"></span>
                   </label>
-                ` : ''}
+                ` : `
+                  <label class="rem-switch" title="Push-уведомления в PWA / браузере">
+                    <input type="checkbox" id="rem-push-toggle" ${remCfg.pushEnabled ? 'checked' : ''} />
+                    <span class="rem-switch-slider"></span>
+                  </label>
+                `}
               </div>
 
               ${hasTgBot ? `
@@ -3970,8 +4148,16 @@
                   <span>${remCfg.tgEnabled ? '✅ Бот @sytyibag_bot присылает уведомления в личку' : '📲 Включи тумблер справа - бот @sytyibag_bot будет писать в личку'}</span>
                 </div>
               ` : `
-                <div class="rem-tg-status">
-                  <span>💡 В Telegram Mini App (@sytyibag_bot) уведомления приходят прямо в чат. Здесь можно выгрузить в Календарь.</span>
+                <div class="rem-tg-status ${remCfg.pushEnabled ? 'is-on' : ''}">
+                  <span>${
+                    isIosSafariNotStandalone()
+                      ? '📱 На iPhone: нажми «Поделиться» → «На экран Домой», чтобы получать пуши в PWA'
+                      : (typeof Notification !== 'undefined' && Notification.permission === 'denied')
+                        ? '⚠️ Уведомления запрещены в настройках браузера'
+                        : remCfg.pushEnabled
+                          ? '✅ PWA-пуши включены — придут в шторку по расписанию'
+                          : '📲 Включи тумблер справа, чтобы получать меню и разморозку в шторку телефона/ПК'
+                  }</span>
                 </div>
               `}
 
@@ -4035,7 +4221,8 @@
                   <button id="btn-sync-tg-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📲 ${remCfg.tgEnabled ? 'Обновить в боте' : 'Подключить в Telegram'}</button>
                   <button id="btn-test-tg-rem" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест в Telegram</button>
                 ` : `
-                  <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест уведомления</button>
+                  <button id="btn-sync-push-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📲 ${remCfg.pushEnabled ? 'Обновить расписание' : 'Включить Push'}</button>
+                  <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест пуша</button>
                 `}
                 <button id="btn-download-ics" class="btn-secondary" style="gap:6px;">📆 В Календарь (.ics)</button>
               </div>
@@ -5273,46 +5460,66 @@
       render();
       syncTelegramReminders({ silent: false });
     });
+    document.getElementById('rem-push-toggle')?.addEventListener('change', async (e) => {
+      getRemindersConfig();
+      const nextVal = Boolean(e.target.checked);
+      if (nextVal && isIosSafariNotStandalone()) {
+        e.target.checked = false;
+        showToast('На iPhone сначала нажмите «Поделиться» → «На экран Домой».');
+        return;
+      }
+      state.reminders.pushEnabled = nextVal;
+      saveState();
+      await syncPwaPushReminders({ silent: false });
+      render();
+    });
     document.getElementById('rem-morning-toggle')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.morningEnabled = Boolean(e.target.checked);
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('rem-defrost-toggle')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.defrostEnabled = Boolean(e.target.checked);
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('rem-morning-time')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.morningTime = e.target.value || '08:00';
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('rem-defrost-time')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.defrostTime = e.target.value || '20:30';
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('rem-sunday-toggle')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.sundayPrepEnabled = Boolean(e.target.checked);
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('rem-sunday-time')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.sundayPrepTime = e.target.value || '11:00';
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('rem-frozen-veg')?.addEventListener('change', (e) => {
       getRemindersConfig();
       state.reminders.includeFrozenVeg = Boolean(e.target.checked);
       saveState();
+      scheduleRemindersSync();
       render();
     });
     document.getElementById('btn-sync-tg-rem')?.addEventListener('click', () => {
@@ -5323,6 +5530,19 @@
         render();
       }
       syncTelegramReminders({ silent: false });
+    });
+    document.getElementById('btn-sync-push-rem')?.addEventListener('click', async () => {
+      getRemindersConfig();
+      if (isIosSafariNotStandalone()) {
+        showToast('На iPhone сначала нажмите «Поделиться» → «На экран Домой».');
+        return;
+      }
+      if (!state.reminders.pushEnabled) {
+        state.reminders.pushEnabled = true;
+        saveState();
+      }
+      await syncPwaPushReminders({ silent: false });
+      render();
     });
     document.getElementById('btn-test-tg-rem')?.addEventListener('click', () => {
       sendTestTelegramReminder();
@@ -5344,30 +5564,7 @@
       showToast('Календарь напоминаний (.ics) скачан.');
     });
     document.getElementById('btn-test-notify')?.addEventListener('click', () => {
-      const day0 = state.plan.days[state.activeDay] || state.plan.days[0];
-      const firstMeal = Object.values(day0.meals)[0];
-      const r = firstMeal ? window.RationEngine.findRecipe(firstMeal.recipeId, state.customRecipes) : null;
-      const body = r ? `Сегодня по плану: ${r.name}.` : 'Пора готовить по плану.';
-
-      if ('Notification' in window) {
-        if (Notification.permission === 'granted') {
-          new Notification('Сытый Бэг - Напоминание', { body });
-          showToast('Уведомление отправлено.');
-        } else if (Notification.permission !== 'denied') {
-          Notification.requestPermission().then(perm => {
-            if (perm === 'granted') {
-              new Notification('Сытый Бэг - Напоминание', { body });
-              showToast('Уведомления включены.');
-            } else {
-              showToast(`Пример напоминания: ${body}`);
-            }
-          });
-        } else {
-          showToast(`Пример напоминания: ${body}`);
-        }
-      } else {
-        showToast(`Пример напоминания: ${body}`);
-      }
+      sendTestPwaPushReminder();
     });
   }
 

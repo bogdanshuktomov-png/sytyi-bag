@@ -1,5 +1,5 @@
 // Лёгкий офлайн-кэш «Сытый Бэг» - HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
-const CACHE_NAME = 'sytyi-bag-cache-v188';
+const CACHE_NAME = 'sytyi-bag-cache-v189';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -46,6 +46,45 @@ self.addEventListener('fetch', event => {
         return resp;
       }).catch(() => cached);
       return cached || fetchPromise;
+    })
+  );
+});
+
+// ===== PWA WEB PUSH HANDLERS =====
+self.addEventListener('push', event => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (_) {
+    try {
+      data = { body: event.data ? event.data.text() : '' };
+    } catch (_) {}
+  }
+  const title = data.title || 'Сытый Бэг — Напоминание';
+  const options = {
+    body: data.body || 'Загляните в план питания на сегодня.',
+    icon: './assets/brand_logo.png',
+    badge: './assets/brand_logo.png',
+    tag: data.tag || 'sytyi-bag-reminder',
+    renotify: true,
+    data: { url: data.url || './' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || './';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(winList => {
+      for (const client of winList) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
     })
   );
 });
