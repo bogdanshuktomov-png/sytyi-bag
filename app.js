@@ -188,6 +188,66 @@
     return 0;
   }
 
+  function getCurrentMealSlotByTime() {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins < 11 * 60 + 30) return 'breakfast';
+    if (mins < 16 * 60 + 30) return 'lunch';
+    return 'dinner';
+  }
+
+  function launchMiniConfetti() {
+    try {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { canvas.remove(); return; }
+      const colors = ['#168A56', '#22C55E', '#6EE7B7', '#F59E0B', '#34D399'];
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.38;
+      const parts = Array.from({ length: 34 }, (_, i) => {
+        const ang = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.3;
+        const spd = 4 + Math.random() * 6.5;
+        return {
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 3.2,
+          size: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.25,
+          color: colors[i % colors.length],
+          alpha: 1,
+        };
+      });
+      const start = performance.now();
+      const tick = (t) => {
+        const dt = t - start;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        parts.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.24;
+          p.rot += p.vrot;
+          p.alpha = Math.max(0, 1 - dt / 900);
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+        if (dt < 920) requestAnimationFrame(tick);
+        else canvas.remove();
+      };
+      requestAnimationFrame(tick);
+    } catch (_) {}
+  }
+
   const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
 
   const renderDayPills = (plan, summary, dayIdx, relMult) => {
@@ -2815,13 +2875,15 @@
           const usesCarry = r.ingredients.some(i => carryKeys.has(i.id));
           const photo = window.Visuals.getRecipePhoto(r);
           const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
+          const isNowMeal = getDayDateInfo(day.dayIndex, plan).isToday && !log.eaten && mealKey === getCurrentMealSlotByTime();
 
           return `
-            <div class="meal-card ${log.eaten ? 'is-eaten' : ''}">
+            <div class="meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
                 <img src="${photo}" alt="${r.name}" loading="lazy" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
+                  ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
                 </div>
                 ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || r.trend2026 || r.isEdited) ? `
@@ -3114,9 +3176,10 @@
               : Math.round(r.c * scale * mult);
 
             const mealExtras = dayExtras.filter(ex => ex.mealKey === mealKey);
+            const isNowMeal = getDayDateInfo(day.dayIndex, plan).isToday && !log.eaten && mealKey === getCurrentMealSlotByTime();
 
             return `
-              <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''}">
+              <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
                 <div class="diary-meal-top">
                   <div class="diary-meal-thumb" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
                     <img src="${photo}" alt="${escapeHtml(r.name)}" loading="lazy" decoding="async" />
@@ -3125,6 +3188,7 @@
                   <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
                     <div class="diary-meal-meta">
                       <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
+                      ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
                       <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
                     </div>
                     <div class="diary-meal-name">${escapeHtml(r.name)}</div>
@@ -4687,7 +4751,21 @@
     });
 
     document.querySelectorAll('[data-open-recipe]').forEach(el => {
-      el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
+      el.addEventListener('click', () => {
+        const card = el.closest('.meal-card, .diary-meal-card');
+        const srcImg = card?.querySelector('img');
+        const heroImg = document.getElementById('modal-hero-img');
+        if (srcImg && heroImg && typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          srcImg.style.viewTransitionName = 'recipe-hero-photo';
+          heroImg.style.viewTransitionName = 'recipe-hero-photo';
+          withViewTransition(() => {
+            srcImg.style.viewTransitionName = '';
+            openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey);
+          });
+        } else {
+          openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey);
+        }
+      });
     });
 
     // Дообучение вкусовой карты прямо из Меню (❤️ любимое / 👎 не предлагать + заменить)
@@ -4746,7 +4824,11 @@
           eaten: nextEaten,
           grams: nextEaten ? (Number(prev.grams) > 0 ? Number(prev.grams) : (defG || undefined)) : prev.grams,
         };
+        const dayMeals = Object.keys(state.plan?.days?.[Number(btn.dataset.dayIdx)]?.meals || {});
+        const allEatenNow = nextEaten && dayMeals.length > 0 && dayMeals.every(k => state.dayLogs[dKey]?.[k]?.eaten);
+        if (allEatenNow) triggerHaptic('success');
         render();
+        if (allEatenNow) launchMiniConfetti();
       });
     });
 
@@ -4858,7 +4940,15 @@
         haptic('light');
         const id = el.dataset.toggleOwned;
         state.ownedIngredients[id] = !state.ownedIngredients[id];
+        const sumAfter = state.storeMode ? window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+          usePromos: state.usePromos,
+          customRecipes: state.customRecipes,
+          recipeEdits: state.recipeEdits,
+        }) : null;
+        const allBoughtNow = Boolean(sumAfter && sumAfter.shoppingList?.length > 0 && sumAfter.shoppingList.every(i => i.owned));
+        if (allBoughtNow) triggerHaptic('success');
         render();
+        if (allBoughtNow) launchMiniConfetti();
       });
     });
 

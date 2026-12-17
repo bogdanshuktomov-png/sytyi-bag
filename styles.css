@@ -8328,3 +8328,97 @@ html.theme-dark .skeleton-shimmer {
     animation: none !important;
   }
 }
+
+/* ==================== 2026 VISUAL DELIGHT PACK ==================== */
+
+/* Hero photo morph into recipe modal */
+@supports (view-transition-name: recipe-hero-photo) {
+  ::view-transition-group(recipe-hero-photo) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Smooth KBJU ring & macro bar animations */
+.diary-ring-svg circle {
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
+}
+
+.macro-bar-fill,
+.store-progress-fill {
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+/* "Right Now" time-of-day meal highlight */
+.meal-card.is-now-meal,
+.diary-meal-card.is-now-meal {
+  border-color: rgba(22, 138, 86, 0.42);
+  box-shadow: 0 4px 20px rgba(22, 138, 86, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+html.theme-dark .meal-card.is-now-meal,
+html.theme-dark .diary-meal-card.is-now-meal {
+  border-color: rgba(110, 231, 183, 0.36);
+  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.now-meal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(22, 138, 86, 0.12);
+  color: var(--brand-hover);
+  border: 1px solid rgba(22, 138, 86, 0.22);
+}
+
+html.theme-dark .now-meal-pill {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+  border-color: rgba(110, 231, 183, 0.28);
+}
+
+/* Apple Wallet-style receipt elevation & top sheen */
+.receipt-checkout-card {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 28px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html.theme-dark .receipt-checkout-card {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.25),
+    0 12px 30px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Sliding pill feel on active tabs & filter chips */
+.tab-btn,
+.custom-period-chip,
+.family-share-chip {
+  transition:
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    color 0.18s ease;
+}
+
+.tab-btn.active {
+  box-shadow: 0 2px 10px rgba(22, 138, 86, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+html.theme-dark .tab-btn.active {
+  box-shadow: 0 2px 12px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.custom-period-chip.active,
+.family-share-chip.active {
+  box-shadow: 0 2px 8px rgba(22, 138, 86, 0.18);
+  transform: translateY(-0.5px);
+}
