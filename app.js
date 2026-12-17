@@ -3315,24 +3315,39 @@
 
         ${(() => {
           const unassignedExtras = dayExtras.filter(ex => !ex.mealKey || ex.mealKey === 'extra' || !day.meals?.[ex.mealKey]);
-          return unassignedExtras.length > 0 ? `
-          <div class="extras-list tabular">
-            ${unassignedExtras.map(ex => `
-              <div class="extra-row">
-                <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
-                  <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
-                  <strong>${escapeHtml(ex.name)}</strong>
-                  <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
-                  <div class="extra-macros" style="margin-top:4px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
+          if (unassignedExtras.length === 0) return '';
+          const exSum = unassignedExtras.reduce((a, ex) => ({
+            kcal: a.kcal + (Number(ex.kcal) || 0),
+            p: a.p + (Number(ex.p) || 0),
+            f: a.f + (Number(ex.f) || 0),
+            c: a.c + (Number(ex.c) || 0),
+          }), { kcal: 0, p: 0, f: 0, c: 0 });
+          const exKey = `${dayIdx}:extra`;
+          const exOpen = Boolean(state.openDiaryExtras?.[exKey]);
+          return `
+          <details data-diary-extras-key="${exKey}" ${exOpen ? 'open' : ''} style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+            <summary class="tabular" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:700; color:var(--brand); list-style:none;">
+              <span>🍎 Перекусы (${unassignedExtras.length}) · ${Math.round(exSum.kcal)} ккал</span>
+              <span style="font-size:12px; color:var(--ink-muted); font-weight:600;">Б ${Math.round(exSum.p)} / Ж ${Math.round(exSum.f)} / У ${Math.round(exSum.c)} ▾</span>
+            </summary>
+            <div class="extras-list tabular" style="margin-top:10px;">
+              ${unassignedExtras.map(ex => `
+                <div class="extra-row">
+                  <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
+                    <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
+                    <strong>${escapeHtml(ex.name)}</strong>
+                    <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
+                    <div class="extra-macros" style="margin-top:4px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
+                  </div>
+                  <div class="extra-row-actions">
+                    <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">${window.Visuals.icon('edit', 13)}</button>
+                    <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
+                  </div>
                 </div>
-                <div class="extra-row-actions">
-                  <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">${window.Visuals.icon('edit', 13)}</button>
-                  <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        ` : '';
+              `).join('')}
+            </div>
+          </details>
+        `;
         })()}
 
         ${fact.suggestions.length > 0 ? `
