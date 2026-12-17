@@ -8053,9 +8053,13 @@ body.modal-open {
   }
 
   .dash-hero {
-    padding: 10px 14px !important;
+    padding: 0 !important;
     min-height: auto !important;
     margin-bottom: 8px !important;
+  }
+
+  .dash-hero-content {
+    padding: 12px 40px 12px 14px !important;
   }
 
   .dash-summary-strip.dash-summary-2 {
