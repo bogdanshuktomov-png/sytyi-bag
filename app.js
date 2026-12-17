@@ -3317,12 +3317,12 @@
       })()}
 
       <div class="extras-card">
-        <div class="extras-header">
-          <div>
-            <div style="font-weight:800; font-size:15px;">🍎 Перекусы и внеплановое</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Кофе, фрукты, сладкое или перекус между основными приёмами пищи - КБЖУ пересчитается.</div>
+        <div class="extras-header" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:nowrap;">
+          <div style="min-width:0;">
+            <div style="font-weight:800; font-size:15px;">🍎 Перекусы и доборы</div>
+            <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">Кофе, фрукты или сладкое между приёмами</div>
           </div>
-          <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13px;">+ Добавить перекус</button>
+          <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:36px; padding:7px 13px; font-size:13px; flex-shrink:0;">+ Добавить</button>
         </div>
 
         ${(() => {
