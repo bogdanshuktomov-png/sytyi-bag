@@ -3130,8 +3130,10 @@
                     f: a.f + (Number(ex.f) || 0),
                     c: a.c + (Number(ex.c) || 0),
                   }), { kcal: 0, p: 0, f: 0, c: 0 });
+                  const exKey = `${dayIdx}:${mealKey}`;
+                  const exOpen = Boolean(state.openDiaryExtras?.[exKey]);
                   return `
-                    <details style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                    <details data-diary-extras-key="${exKey}" ${exOpen ? 'open' : ''} style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
                       <summary class="tabular" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:var(--brand); list-style:none;">
                         <span>🍽️ Добавлено (${mealExtras.length}) · ${Math.round(exSum.kcal)} ккал</span>
                         <span style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">Б ${Math.round(exSum.p)} / Ж ${Math.round(exSum.f)} / У ${Math.round(exSum.c)} ▾</span>
@@ -4526,6 +4528,14 @@
       saveState();
     });
 
+    document.querySelectorAll('[data-diary-extras-key]').forEach(det => {
+      det.addEventListener('toggle', () => {
+        if (!state.openDiaryExtras) state.openDiaryExtras = {};
+        if (det.open) state.openDiaryExtras[det.dataset.diaryExtrasKey] = true;
+        else delete state.openDiaryExtras[det.dataset.diaryExtrasKey];
+      });
+    });
+
     document.querySelectorAll('[data-select-member]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.activeDiaryMember = Number(btn.dataset.selectMember) || 0;
@@ -4786,8 +4796,10 @@
         const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
         const uid = btn.dataset.delExtra;
         if (state.dayExtras && Array.isArray(state.dayExtras[dKey])) {
+          const prevY = window.scrollY;
           state.dayExtras[dKey] = state.dayExtras[dKey].filter(x => x.uid !== uid);
           render();
+          requestAnimationFrame(() => window.scrollTo(0, prevY));
           showToast('Продукт удалён из дневника.');
         }
       });
@@ -6746,6 +6758,8 @@
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
     let diaryMealKey = opts.diaryMealKey || 'extra';
     let sessionAdded = [];
+    const frozenRecentList = getRecentFoodsSorted('recent');
+    const frozenFrequentList = getRecentFoodsSorted('frequent');
     const pushSessionItem = (item, qty) => {
       const mult = item.unit === 'шт' ? qty : (qty / 100);
       sessionAdded.push({ name: item.name, kcal: Math.round((Number(item.kcal) || 0) * mult) });
@@ -7383,13 +7397,16 @@
 
     const renderModalBody = () => {
       const modalSheetEl = document.querySelector('#recipe-modal .modal-sheet');
+      const modalBodyEl = document.getElementById('modal-body');
       const viewKey = `${mode}:${recipeSubView}`;
-      const prevScrollTop = (modalSheetEl && lastRenderedViewKey === viewKey) ? modalSheetEl.scrollTop : 0;
+      const sameView = lastRenderedViewKey === viewKey;
+      const prevScrollTop = (modalSheetEl && sameView) ? modalSheetEl.scrollTop : 0;
+      const prevBodyScrollTop = (modalBodyEl && sameView) ? modalBodyEl.scrollTop : 0;
       lastRenderedViewKey = viewKey;
       const q = query.trim().toLowerCase();
       const catalog = getCatalog();
-      const recentList = getRecentFoodsSorted('recent');
-      const frequentList = getRecentFoodsSorted('frequent');
+      const recentList = frozenRecentList;
+      const frequentList = frozenFrequentList;
       const hasRecents = recentList.length > 0;
       const cats = [
         ...(hasRecents ? [
@@ -8637,8 +8654,13 @@
 
       document.getElementById('btn-save-custom-food-only')?.addEventListener('click', () => saveCustomFoodRecord(false));
       document.getElementById('btn-save-custom-food')?.addEventListener('click', () => saveCustomFoodRecord(true));
-      if (modalSheetEl && prevScrollTop > 0) {
-        modalSheetEl.scrollTop = prevScrollTop;
+      if (sameView && (prevScrollTop > 0 || prevBodyScrollTop > 0)) {
+        if (modalSheetEl && prevScrollTop > 0) modalSheetEl.scrollTop = prevScrollTop;
+        if (modalBodyEl && prevBodyScrollTop > 0) modalBodyEl.scrollTop = prevBodyScrollTop;
+        requestAnimationFrame(() => {
+          if (modalSheetEl && prevScrollTop > 0) modalSheetEl.scrollTop = prevScrollTop;
+          if (modalBodyEl && prevBodyScrollTop > 0) modalBodyEl.scrollTop = prevBodyScrollTop;
+        });
       }
     };
 
