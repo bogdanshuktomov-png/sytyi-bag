@@ -1211,16 +1211,16 @@
     syncTgBackButton();
     const root = document.getElementById('app');
     if (state.view === 'dashboard' && state.plan) {
-      const prevBarWidths = Array.from(root.querySelectorAll('.macro-bar-fill, .store-progress-fill')).map(el => el.style.width || '0%');
-      const prevRingOffsets = Array.from(root.querySelectorAll('.diary-ring-svg circle[stroke-dashoffset]')).map(el => el.getAttribute('stroke-dashoffset'));
+      const prevBarWidths = Array.from(root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill')).map(el => el.style.width || '0%');
+      const prevRingDash = Array.from(root.querySelectorAll('.diary-ring-svg .diary-ring-arc')).map(el => el.getAttribute('stroke-dasharray'));
       root.innerHTML = renderDashboard();
       state._animateCards = false;
       bindDashboardEvents();
-      const newBars = root.querySelectorAll('.macro-bar-fill, .store-progress-fill');
-      const newRings = root.querySelectorAll('.diary-ring-svg circle[stroke-dashoffset]');
+      const newBars = root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill');
+      const newRings = root.querySelectorAll('.diary-ring-svg .diary-ring-arc');
       if (newBars.length || newRings.length) {
         const targetWidths = Array.from(newBars).map(el => el.style.width);
-        const targetOffsets = Array.from(newRings).map(el => el.getAttribute('stroke-dashoffset'));
+        const targetDash = Array.from(newRings).map(el => el.getAttribute('stroke-dasharray'));
         let needsAnim = false;
         newBars.forEach((el, i) => {
           const prev = prevBarWidths[i];
@@ -1230,9 +1230,11 @@
           }
         });
         newRings.forEach((el, i) => {
-          const prev = prevRingOffsets[i];
-          if (prev !== undefined && prev !== targetOffsets[i]) {
-            el.setAttribute('stroke-dashoffset', prev);
+          const prev = prevRingDash[i];
+          const target = targetDash[i];
+          if (target && prev !== target) {
+            const circPart = target.split(' ')[1] || '200';
+            el.setAttribute('stroke-dasharray', prev || `0 ${circPart}`);
             needsAnim = true;
           }
         });
@@ -1240,7 +1242,7 @@
           void root.offsetWidth;
           requestAnimationFrame(() => {
             newBars.forEach((el, i) => { el.style.width = targetWidths[i]; });
-            newRings.forEach((el, i) => { el.setAttribute('stroke-dashoffset', targetOffsets[i]); });
+            newRings.forEach((el, i) => { el.setAttribute('stroke-dasharray', targetDash[i]); });
           });
         }
       }
@@ -4627,10 +4629,8 @@
         state.activeTab = btn.dataset.tab;
         state._animateCards = true;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-        withViewTransition(() => {
-          render();
-          window.scrollTo(0, 0);
-        });
+        render();
+        window.scrollTo(0, 0);
       });
     });
 

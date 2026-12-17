@@ -8079,7 +8079,7 @@ body.modal-open {
     margin: 0 !important;
     border-radius: 20px 20px 0 0 !important;
     padding: 6px 6px calc(6px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px))) !important;
-    background: rgba(255, 255, 255, 0.9) !important;
+    background: rgba(255, 255, 255, 0.72) !important;
     backdrop-filter: blur(22px) saturate(185%) !important;
     -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
     border: none !important;
@@ -8340,13 +8340,15 @@ html.theme-dark .skeleton-shimmer {
 }
 
 /* Smooth KBJU ring & macro bar animations */
-.diary-ring-svg circle {
-  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
+.diary-ring-svg circle,
+.diary-ring-arc {
+  transition: stroke-dasharray 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
 }
 
+.diary-bar-fill,
 .macro-bar-fill,
 .store-progress-fill {
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
 }
 
 /* "Right Now" time-of-day meal highlight */
