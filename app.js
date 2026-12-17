@@ -2634,21 +2634,7 @@
             ${uiIcon('search_cart', 'ui-icon-md')} За покупками!
           </button>
 
-          <details id="receipt-collapse-details" class="receipt-collapse-box" ${state.receiptExpanded ? 'open' : ''}>
-            <summary class="receipt-collapse-summary tabular">
-              <span class="receipt-collapse-left">
-                <strong>🧾 ${window.RationEngine.formatRub(effectiveToBuyTotal)}</strong>
-                <span class="receipt-collapse-count">· ${toBuyCount} поз.${isSplitActive ? ` · ${summary.multiStoreSplit.groups.length} маг.` : ''}</span>
-              </span>
-              <span class="receipt-collapse-right">
-                <span class="receipt-collapse-pill ${isOver ? 'is-over' : 'is-ok'}">${isOver ? `+${window.RationEngine.formatRub(-diff)}` : 'в бюджете'}</span>
-                <span class="receipt-collapse-chev">Чек ▾</span>
-              </span>
-            </summary>
-            <div class="receipt-collapse-body">
-              ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
-            </div>
-          </details>
+          ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
 
           ${isOver ? `
             <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
