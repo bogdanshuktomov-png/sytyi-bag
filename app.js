@@ -1246,8 +1246,10 @@
         if (needsAnim) {
           void root.offsetWidth;
           requestAnimationFrame(() => {
-            newBars.forEach((el, i) => { el.style.width = targetWidths[i]; });
-            newRings.forEach((el, i) => { el.setAttribute('stroke-dasharray', targetDash[i]); });
+            requestAnimationFrame(() => {
+              newBars.forEach((el, i) => { el.style.width = targetWidths[i]; });
+              newRings.forEach((el, i) => { el.setAttribute('stroke-dasharray', targetDash[i]); });
+            });
           });
         }
       }
