@@ -3573,25 +3573,36 @@
         </div>
 
         ${leftovers.length > 0 ? `
-          <div class="leftover-table tabular">
-            ${leftovers.slice(0, 14).map(item => `
-              <div class="leftover-row">
-                <div style="min-width:0;">
-                  <strong>${item.name}</strong>
-                  <div style="font-size:12px; color:var(--ink-muted); margin-top:1px;">${item.cat}</div>
+          <details class="receipt-collapse-box" style="margin-top:8px; margin-bottom:0;">
+            <summary class="receipt-collapse-summary tabular">
+              <span class="receipt-collapse-left">
+                <strong>📦 Список остатков</strong>
+                <span class="receipt-collapse-count">· ${leftovers.length} поз.</span>
+              </span>
+              <span class="receipt-collapse-right">
+                <span class="receipt-collapse-chev">≈ ${window.RationEngine.formatRub(summary.leftoverValue)} ▾</span>
+              </span>
+            </summary>
+            <div class="leftover-table tabular" style="margin-top:8px;">
+              ${leftovers.slice(0, 14).map(item => `
+                <div class="leftover-row">
+                  <div style="min-width:0;">
+                    <strong>${item.name}</strong>
+                    <div style="font-size:12px; color:var(--ink-muted); margin-top:1px;">${item.cat}</div>
+                  </div>
+                  <div style="text-align:right; white-space:nowrap;">
+                    <strong>${window.RationEngine.formatQty(item.qty, item.unit)}</strong>
+                    <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">≈ ${window.RationEngine.formatRub(item.value)}</span>
+                  </div>
                 </div>
-                <div style="text-align:right; white-space:nowrap;">
-                  <strong>${window.RationEngine.formatQty(item.qty, item.unit)}</strong>
-                  <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">≈ ${window.RationEngine.formatRub(item.value)}</span>
+              `).join('')}
+              ${leftovers.length > 14 ? `
+                <div class="leftover-row" style="color:var(--ink-muted); font-size:13px;">
+                  И ещё ${leftovers.length - 14} позиций в запасе
                 </div>
-              </div>
-            `).join('')}
-            ${leftovers.length > 14 ? `
-              <div class="leftover-row" style="color:var(--ink-muted); font-size:13px;">
-                И ещё ${leftovers.length - 14} позиций в запасе
-              </div>
-            ` : ''}
-          </div>
+              ` : ''}
+            </div>
+          </details>
         ` : `<div style="font-size:14px; color:var(--ink-muted); margin:10px 0;">Все купленные продукты расходуются полностью.</div>`}
       </div>
 
