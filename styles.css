@@ -1473,13 +1473,58 @@ img {
 .dash-hero-content {
   position: relative;
   z-index: 2;
-  background: linear-gradient(105deg, rgba(16, 46, 33, 0.94) 0%, rgba(16, 46, 33, 0.76) 58%, rgba(22, 138, 86, 0.34) 100%);
-  padding: 14px 44px 14px 18px;
+  background: linear-gradient(105deg, rgba(16, 46, 33, 0.94) 0%, rgba(16, 46, 33, 0.78) 60%, rgba(22, 138, 86, 0.36) 100%);
+  padding: 14px 46px 14px 16px;
+}
+
+.dash-hero-main {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.dash-hero-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.dash-hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-hero-top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.dash-hero-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.dash-hero-sub {
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 4px;
+}
+
+.dash-hero-cycle {
+  flex-shrink: 0;
 }
 
 .dash-hero-close {
@@ -8059,7 +8104,22 @@ body.modal-open {
   }
 
   .dash-hero-content {
-    padding: 12px 40px 12px 14px !important;
+    padding: 12px 44px 12px 13px !important;
+  }
+
+  .dash-hero-logo {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+
+  .dash-hero-title {
+    font-size: 18px;
+  }
+
+  .dash-hero-sub {
+    font-size: 12.5px;
+    margin-top: 3px;
   }
 
   .dash-summary-strip.dash-summary-2 {

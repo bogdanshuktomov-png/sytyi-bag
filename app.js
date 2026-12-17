@@ -2602,16 +2602,18 @@
             <img class="dash-hero-bg" src="brand_banner.jpg" alt="" decoding="async" fetchpriority="high" />
             <button id="btn-hide-hero" class="dash-hero-close" type="button" aria-label="Скрыть верхнюю плашку" title="Скрыть плашку">${window.Visuals.icon('x', 14)}</button>
             <div class="dash-hero-content">
-              <div>
-                <div class="brand-mark">
-                  <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
-                  <span>Сытый Бэг</span>
-                  <span class="brand-badge">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
-                </div>
-                <div style="font-size:13px; color:rgba(255,255,255,0.88); margin-top:4px;">
-                  ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city.split(',')[0].trim())})` : ''} ·
-                  ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
-                  Бюджет: ${window.RationEngine.formatRub(budget)}
+              <div class="dash-hero-main">
+                <img class="dash-hero-logo" src="brand_logo.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
+                <div class="dash-hero-text">
+                  <div class="dash-hero-top">
+                    <span class="dash-hero-title">Сытый Бэг</span>
+                    <span class="brand-badge dash-hero-cycle">ЦИКЛ ${state.weekNumber} · ${summary.periodMeta.short.toUpperCase()}</span>
+                  </div>
+                  <div class="dash-hero-sub">
+                    ${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city.split(',')[0].trim())})` : ''} ·
+                    ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
+                    Бюджет: ${window.RationEngine.formatRub(budget)}
+                  </div>
                 </div>
               </div>
             </div>
