@@ -1211,9 +1211,14 @@
     syncTgBackButton();
     const root = document.getElementById('app');
     if (state.view === 'dashboard' && state.plan) {
+      const prevDayPillsScroll = root.querySelector('.day-pills')?.scrollLeft;
       const prevBarWidths = Array.from(root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill')).map(el => el.style.width || '0%');
       const prevRingDash = Array.from(root.querySelectorAll('.diary-ring-svg .diary-ring-arc')).map(el => el.getAttribute('stroke-dasharray'));
       root.innerHTML = renderDashboard();
+      if (typeof prevDayPillsScroll === 'number') {
+        const nextDayPills = root.querySelector('.day-pills');
+        if (nextDayPills) nextDayPills.scrollLeft = prevDayPillsScroll;
+      }
       state._animateCards = false;
       bindDashboardEvents();
       const newBars = root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill');
@@ -4677,7 +4682,6 @@
         if (nextDay === state.activeDay) return;
         state.daySlideDir = nextDay > state.activeDay ? 'right' : 'left';
         state.activeDay = nextDay;
-        state._animateCards = true;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
         requestAnimationFrame(() => {
@@ -4799,21 +4803,7 @@
     });
 
     document.querySelectorAll('[data-open-recipe]').forEach(el => {
-      el.addEventListener('click', () => {
-        const card = el.closest('.meal-card, .diary-meal-card');
-        const srcImg = card?.querySelector('img');
-        const heroImg = document.getElementById('modal-hero-img');
-        if (srcImg && heroImg && typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          srcImg.style.viewTransitionName = 'recipe-hero-photo';
-          heroImg.style.viewTransitionName = 'recipe-hero-photo';
-          withViewTransition(() => {
-            srcImg.style.viewTransitionName = '';
-            openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey);
-          });
-        } else {
-          openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey);
-        }
-      });
+      el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
     });
 
     // Дообучение вкусовой карты прямо из Меню (❤️ любимое / 👎 не предлагать + заменить)
