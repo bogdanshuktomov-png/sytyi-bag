@@ -388,9 +388,37 @@
 
   applyTheme();
 
+  let modalCloseTimer = null;
+
   function isModalOpen() {
     const modal = document.getElementById('recipe-modal');
-    return Boolean(modal && !modal.classList.contains('hidden'));
+    return Boolean(modal && !modal.classList.contains('hidden') && !modal.classList.contains('is-closing'));
+  }
+
+  function openRecipeModalShell() {
+    const modal = document.getElementById('recipe-modal');
+    if (!modal) return;
+    if (modalCloseTimer) {
+      clearTimeout(modalCloseTimer);
+      modalCloseTimer = null;
+    }
+    const wasOpen = !modal.classList.contains('hidden') && !modal.classList.contains('is-closing');
+    modal.classList.remove('is-closing', 'is-swipe-closing');
+    const sheet = modal.querySelector('.modal-sheet');
+    if (sheet) {
+      sheet.style.removeProperty('transform');
+      sheet.style.removeProperty('transition');
+    }
+    modal.style.removeProperty('opacity');
+    modal.style.removeProperty('transition');
+    if (wasOpen) {
+      modal.classList.add('is-steady');
+    } else {
+      modal.classList.remove('is-steady');
+      modal.classList.remove('hidden');
+    }
+    document.body.classList.add('modal-open');
+    syncTgBackButton();
   }
 
   let activeBarcodeStop = null;
@@ -466,22 +494,48 @@
     }
   }
 
-  function closeRecipeModal() {
+  function closeRecipeModal(viaSwipe = false) {
     if (typeof activeBarcodeStop === 'function') {
       try { activeBarcodeStop(); } catch (_) {}
       activeBarcodeStop = null;
     }
     const modal = document.getElementById('recipe-modal');
-    if (modal && !modal.classList.contains('hidden')) {
+    if (!modal || modal.classList.contains('hidden') || modal.classList.contains('is-closing')) {
+      return false;
+    }
+    if (modalCloseTimer) {
+      clearTimeout(modalCloseTimer);
+      modalCloseTimer = null;
+    }
+    const finishClose = () => {
+      modalCloseTimer = null;
       modal.classList.add('hidden');
-      modal.classList.remove('kb-open');
+      modal.classList.remove('is-closing', 'is-swipe-closing', 'is-steady', 'kb-open');
       modal.style.removeProperty('--modal-vv-height');
       modal.style.removeProperty('--modal-vv-top');
+      modal.style.removeProperty('opacity');
+      modal.style.removeProperty('transition');
+      const sheet = modal.querySelector('.modal-sheet');
+      if (sheet) {
+        sheet.style.removeProperty('transform');
+        sheet.style.removeProperty('transition');
+      }
       document.body.classList.remove('modal-open');
       syncTgBackButton();
+    };
+
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      finishClose();
       return true;
     }
-    return false;
+
+    modal.classList.remove('is-steady');
+    modal.classList.add('is-closing');
+    if (viaSwipe) modal.classList.add('is-swipe-closing');
+    syncTgBackButton();
+    modalCloseTimer = setTimeout(finishClose, 210);
+    return true;
   }
 
   function syncTgBackButton() {
@@ -1190,12 +1244,27 @@
   }
 
   let toastTimer = null;
+  let toastHideTimer = null;
   function showToast(msg) {
     const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.classList.remove('hidden');
+    if (!el) return;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    clearTimeout(toastHideTimer);
+    el.textContent = msg;
+    const wasHidden = el.classList.contains('hidden');
+    if (wasHidden) {
+      el.classList.remove('is-visible');
+      el.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => el.classList.add('is-visible'));
+      });
+    } else {
+      el.classList.add('is-visible');
+    }
+    toastTimer = setTimeout(() => {
+      el.classList.remove('is-visible');
+      toastHideTimer = setTimeout(() => el.classList.add('hidden'), 240);
+    }, 2600);
   }
 
   function getSwipeDeck() {
@@ -2521,16 +2590,23 @@
 
   function triggerSwipe(verdict) {
     const card = document.getElementById('active-swipe-card');
-    if (!card) return;
+    if (!card || card.dataset.swiping === '1') return;
+    card.dataset.swiping = '1';
     const recipeId = card.dataset.recipeId;
     const dir = verdict === 'like' ? 1 : -1;
-    card.style.transform = `translateX(${dir * 320}px) rotate(${dir * 14}deg)`;
+    card.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease-out';
+    card.style.transform = `translate3d(${dir * 360}px, 14px, 0) rotate(${dir * 14}deg)`;
     card.style.opacity = '0';
+    const bgCard = card.parentElement?.querySelector('.swipe-card.bg-card');
+    if (bgCard) {
+      bgCard.style.transform = 'scale(1) translate3d(0, 0, 0)';
+      bgCard.style.opacity = '1';
+    }
     setTimeout(() => {
       state.profile.swipes[recipeId] = verdict;
       state.profile.swipeHistory.push(recipeId);
       render();
-    }, 180);
+    }, 210);
   }
 
   function bindSwipeCard() {
@@ -2540,14 +2616,20 @@
     const nopeBadge = document.getElementById('badge-nope');
     let startX = 0, currentX = 0, dragging = false;
 
-    const onStart = x => { dragging = true; startX = x; currentX = 0; card.classList.add('dragging'); };
+    const onStart = x => {
+      if (card.dataset.swiping === '1') return;
+      dragging = true;
+      startX = x;
+      currentX = 0;
+      card.classList.add('dragging');
+    };
     const onMove = x => {
       if (!dragging) return;
       currentX = x - startX;
-      card.style.transform = `translateX(${currentX}px) rotate(${currentX * 0.05}deg)`;
+      card.style.transform = `translate3d(${currentX}px, 0, 0) rotate(${currentX * 0.045}deg)`;
       const ratio = Math.min(1, Math.abs(currentX) / 90);
-      likeBadge.style.opacity = currentX > 10 ? String(ratio) : '0';
-      nopeBadge.style.opacity = currentX < -10 ? String(ratio) : '0';
+      if (likeBadge) likeBadge.style.opacity = currentX > 10 ? String(ratio) : '0';
+      if (nopeBadge) nopeBadge.style.opacity = currentX < -10 ? String(ratio) : '0';
     };
     const onEnd = () => {
       if (!dragging) return;
@@ -2555,7 +2637,11 @@
       card.classList.remove('dragging');
       if (currentX > 85) triggerSwipe('like');
       else if (currentX < -85) triggerSwipe('dislike');
-      else { card.style.transform = ''; likeBadge.style.opacity = '0'; nopeBadge.style.opacity = '0'; }
+      else {
+        card.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
+        if (likeBadge) likeBadge.style.opacity = '0';
+        if (nopeBadge) nopeBadge.style.opacity = '0';
+      }
     };
 
     card.addEventListener('pointerdown', e => { card.setPointerCapture(e.pointerId); onStart(e.clientX); });
@@ -4502,7 +4588,24 @@
       btn.addEventListener('click', e => {
         e.stopPropagation();
         const id = btn.dataset.storeSubToggle;
-        state.storeSubOpenId = state.storeSubOpenId === id ? null : id;
+        if (state.storeSubOpenId === id) {
+          const drawer = btn.closest('.store-item-wrap')?.querySelector('.store-sub-drawer');
+          if (drawer && typeof drawer.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            const h = drawer.offsetHeight;
+            const anim = drawer.animate(
+              { height: [`${h}px`, '0px'], opacity: [1, 0], paddingTop: ['8px', '0px'], paddingBottom: ['12px', '0px'] },
+              { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+            anim.onfinish = () => {
+              state.storeSubOpenId = null;
+              render();
+            };
+            return;
+          }
+          state.storeSubOpenId = null;
+        } else {
+          state.storeSubOpenId = id;
+        }
         render();
       });
     });
@@ -4692,7 +4795,7 @@
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
         requestAnimationFrame(() => {
-          document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          scrollDayPillCenter(true);
         });
       });
     });
@@ -4781,7 +4884,7 @@
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
           render();
           requestAnimationFrame(() => {
-            document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            scrollDayPillCenter(true);
           });
         } else {
           resetSwipePos();
@@ -5545,7 +5648,7 @@
         };
         state.activeDay = selectedDay;
         state.activeTab = 'menu';
-        document.getElementById('recipe-modal').classList.add('hidden');
+        closeRecipeModal();
         haptic('medium');
         render();
         showToast(`Добавили «${chosen.name}» в ${state.plan.days[selectedDay].dayShort} - корзина пересчитана.`);
@@ -5553,7 +5656,7 @@
     };
 
     renderCravingBody();
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
   }
 
   // ===== История частых и недавних продуктов (для 1-тап добора и рецептов) =====
@@ -5811,7 +5914,7 @@
       showToast('Продукт удалён из дневника.');
     });
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncModalKeyboardViewport();
   }
 
@@ -5873,7 +5976,7 @@
       showToast('Вернули автоматическую цену.');
     });
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncTgBackButton();
     setTimeout(() => document.getElementById('custom-price-inp')?.focus(), 80);
   }
@@ -6044,7 +6147,7 @@
       });
     });
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncTgBackButton();
     setTimeout(() => document.getElementById('weight-log-inp')?.focus(), 80);
   }
@@ -6146,7 +6249,7 @@
       openMyRecipesBookModal({ defaultDay: dayIdx, defaultMeal: '__extra__' });
     });
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
   }
 
   function putRecipeIntoPlanSlot(dayIdx, mealChoice, recipeId) {
@@ -6331,7 +6434,7 @@
     };
 
     renderCalendar();
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
   }
 
   function openMyRecipesBookModal(opts = {}) {
@@ -6482,7 +6585,7 @@
     };
 
     renderBook();
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncTgBackButton();
   }
 
@@ -6655,7 +6758,7 @@
     };
 
     renderBody();
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
   }
 
   function openResetAllConfirmModal() {
@@ -6700,7 +6803,7 @@
         : '🔄 Всё сброшено - можно настроить с чистого листа!');
     });
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
   }
 
   function openFeedbackModal() {
@@ -6827,7 +6930,7 @@
       }
     });
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncTgBackButton();
     setTimeout(() => document.getElementById('fb-text-inp')?.focus(), 100);
   }
@@ -6892,7 +6995,7 @@
     };
 
     renderFavBody();
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncTgBackButton();
   }
 
@@ -8626,7 +8729,7 @@
       document.getElementById('btn-ai-parse-add-all')?.addEventListener('click', () => {
         if (!aiParseResult || !Array.isArray(aiParseResult.items)) return;
         const itemsToAdd = aiParseResult.items;
-        document.getElementById('recipe-modal').classList.add('hidden');
+        closeRecipeModal();
         itemsToAdd.forEach((it, idx) => {
           const grams = Math.max(1, Math.round(Number(it.grams) || Number(it.amount) || 100));
           const p100 = it.per100 || {};
@@ -8816,7 +8919,7 @@
     };
 
     renderModalBody();
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
     syncModalKeyboardViewport();
   }
 
@@ -9063,7 +9166,7 @@
       </div>
     `;
 
-    document.getElementById('recipe-modal').classList.remove('hidden');
+    openRecipeModalShell();
 
     if (!detailedStepsLoaded) {
       loadDetailedRecipeSteps().then(ok => {
@@ -9111,7 +9214,7 @@
 
     document.getElementById('btn-modal-skip-meal')?.addEventListener('click', () => {
       entry.skipped = true;
-      document.getElementById('recipe-modal').classList.add('hidden');
+      closeRecipeModal();
       render();
       showToast('Приём пищи убран - продукты вычтены из корзины.');
     });
@@ -9430,9 +9533,74 @@
     fn();
   }
 
+  function scrollDayPillCenter(smooth = true) {
+    const pill = document.querySelector('.day-pill.active');
+    const container = pill?.closest('.day-pills');
+    if (!pill || !container) return;
+    const targetLeft = pill.offsetLeft - (container.clientWidth - pill.offsetWidth) / 2;
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: smooth ? 'smooth' : 'auto' });
+  }
+
   function initModernGestures() {
     if (window.__sytyiGesturesInit) return;
     window.__sytyiGesturesInit = true;
+
+    // Плавное раскрытие и сворачивание всех <details> (аккордеонов и меню)
+    document.addEventListener('click', (e) => {
+      const summary = e.target.closest?.('details > summary');
+      if (!summary) return;
+      const det = summary.parentElement;
+      if (!det || det.tagName !== 'DETAILS') return;
+      if (typeof det.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+      e.preventDefault();
+      if (det._smoothAnim) {
+        det._smoothAnim.cancel();
+        det._smoothAnim = null;
+      }
+      const cs = getComputedStyle(det);
+      const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const borderV = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      const closedHeight = summary.offsetHeight + padV + borderV;
+
+      if (!det.open) {
+        const startH = det.offsetHeight || closedHeight;
+        det.open = true;
+        const endH = det.scrollHeight;
+        det.style.overflow = 'hidden';
+        const anim = det.animate(
+          { height: [`${startH}px`, `${endH}px`] },
+          { duration: 250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        det._smoothAnim = anim;
+        anim.onfinish = anim.oncancel = () => {
+          det._smoothAnim = null;
+          det.style.overflow = '';
+          det.style.height = '';
+        };
+      } else {
+        const startH = det.offsetHeight;
+        det.style.overflow = 'hidden';
+        const anim = det.animate(
+          { height: [`${startH}px`, `${closedHeight}px`] },
+          { duration: 210, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        det._smoothAnim = anim;
+        anim.onfinish = () => {
+          det._smoothAnim = null;
+          det.open = false;
+          det.style.overflow = '';
+          det.style.height = '';
+          det.dispatchEvent(new Event('toggle'));
+        };
+        anim.oncancel = () => {
+          det._smoothAnim = null;
+          det.style.overflow = '';
+          det.style.height = '';
+        };
+      }
+    });
 
     let sheetTouch = null;
 
@@ -9443,10 +9611,12 @@
       // Bottom sheet swipe-down to dismiss on mobile
       const sheet = e.target.closest?.('.modal-sheet');
       if (sheet && window.innerWidth < 600) {
+        const backdrop = sheet.closest('.modal-backdrop');
+        if (backdrop?.classList.contains('is-closing')) return;
         const scrollEl = e.target.closest('.modal-body, .recipe-modal-body, [data-modal-scroll]') || sheet.querySelector('.modal-body, .recipe-modal-body');
         const atTop = !scrollEl || scrollEl.scrollTop <= 2;
         if (atTop) {
-          sheetTouch = { sheet, startY: t.clientY, startX: t.clientX, dy: 0, active: false };
+          sheetTouch = { sheet, backdrop, startY: t.clientY, startX: t.clientX, dy: 0, active: false };
         }
       }
     }, { passive: true });
@@ -9460,6 +9630,7 @@
         if (dy > 12 && dy > dx * 1.3) {
           sheetTouch.active = true;
           sheetTouch.sheet.style.transition = 'none';
+          if (sheetTouch.backdrop) sheetTouch.backdrop.style.transition = 'none';
         } else if (dy < -8 || dx > 14) {
           sheetTouch = null;
           return;
@@ -9467,27 +9638,41 @@
       }
       if (sheetTouch.active && dy > 0) {
         sheetTouch.dy = dy;
-        sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, 280)}px, 0)`;
+        sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, 360)}px, 0)`;
+        if (sheetTouch.backdrop) {
+          sheetTouch.backdrop.style.opacity = String(Math.max(0.35, 1 - dy / 420));
+        }
       }
     }, { passive: true });
 
     const finishTouches = () => {
       if (!sheetTouch) return;
-      const { sheet, dy, active } = sheetTouch;
+      const { sheet, backdrop, dy, active } = sheetTouch;
       sheetTouch = null;
       if (active) {
-        sheet.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
         if (dy > 90) {
-          const backdrop = sheet.closest('.modal-backdrop');
-          const closeBtn = sheet.querySelector('.modal-close, [data-close-modal], #modal-close, #btn-close-recipe');
-          sheet.style.transform = '';
-          sheet.style.transition = '';
+          sheet.style.transition = 'transform 0.21s cubic-bezier(0.22, 1, 0.36, 1)';
+          sheet.style.transform = 'translate3d(0, 100%, 0)';
+          if (backdrop) {
+            backdrop.style.transition = 'opacity 0.2s ease-out';
+            backdrop.style.opacity = '0';
+          }
           triggerHaptic('light');
-          if (closeBtn) closeBtn.click();
-          else if (backdrop) backdrop.click();
+          closeRecipeModal(true);
         } else {
-          sheet.style.transform = '';
-          setTimeout(() => { sheet.style.transition = ''; }, 250);
+          sheet.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+          sheet.style.transform = 'translate3d(0, 0, 0)';
+          if (backdrop) {
+            backdrop.style.transition = 'opacity 0.2s ease-out';
+            backdrop.style.opacity = '';
+          }
+          setTimeout(() => {
+            if (!backdrop?.classList.contains('is-closing')) {
+              sheet.style.transition = '';
+              sheet.style.transform = '';
+              if (backdrop) backdrop.style.transition = '';
+            }
+          }, 250);
         }
       }
     };
@@ -9499,7 +9684,7 @@
   initModernGestures();
   if (state.activeDay > 0) {
     requestAnimationFrame(() => {
-      document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+      scrollDayPillCenter(false);
     });
   }
   pingUniqueUser();

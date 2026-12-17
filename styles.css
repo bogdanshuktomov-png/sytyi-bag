@@ -1087,9 +1087,10 @@ img {
   touch-action: none;
   user-select: none;
   cursor: grab;
+  will-change: transform, opacity;
   transition-property: transform, opacity;
-  transition-duration: 200ms;
-  transition-timing-function: ease-out;
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swipe-card.dragging {
@@ -1098,9 +1099,10 @@ img {
 }
 
 .swipe-card.bg-card {
-  transform: scale(0.95) translateY(12px);
+  transform: scale(0.95) translate3d(0, 12px, 0);
   opacity: 0.6;
   pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease-out;
 }
 
 .swipe-photo {
@@ -4350,17 +4352,17 @@ html.theme-dark .taste-leg-pill.exclude {
 }
 
 .menu-swipe-area.slide-from-right {
-  animation: slideDayFromRight 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideDayFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .menu-swipe-area.slide-from-left {
-  animation: slideDayFromLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideDayFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes slideDayFromRight {
   from {
-    opacity: 0.8;
-    transform: translate3d(14px, 0, 0);
+    opacity: 0.45;
+    transform: translate3d(26px, 0, 0);
   }
   to {
     opacity: 1;
@@ -4370,8 +4372,8 @@ html.theme-dark .taste-leg-pill.exclude {
 
 @keyframes slideDayFromLeft {
   from {
-    opacity: 0.8;
-    transform: translate3d(-14px, 0, 0);
+    opacity: 0.45;
+    transform: translate3d(-26px, 0, 0);
   }
   to {
     opacity: 1;
@@ -4447,11 +4449,11 @@ html.theme-dark .taste-leg-pill.exclude {
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.modal-backdrop:not(.hidden) {
-  animation: backdropFade 0.2s ease-out both;
+.modal-backdrop:not(.hidden):not(.is-closing):not(.is-steady) {
+  animation: backdropFade 0.22s ease-out both;
 }
 
-.modal-backdrop:not(.hidden) .modal-sheet {
+.modal-backdrop:not(.hidden):not(.is-closing):not(.is-steady) .modal-sheet {
   animation: modalSheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -8463,12 +8465,144 @@ details[open] > *:not(summary) {
 }
 
 .modal-backdrop.is-closing {
+  pointer-events: none;
   opacity: 0;
-  transition: opacity 0.18s ease-out;
+  transition: opacity 0.2s ease-out;
 }
 
-.modal-backdrop.is-closing .modal-sheet {
-  animation: modalSheetDown 0.18s ease-in forwards !important;
+.modal-backdrop.is-closing:not(.is-swipe-closing) .modal-sheet {
+  animation: modalSheetDown 0.2s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+}
+
+/* ===== Unified Smooth Taps, Menus, Drawers & Toasts ===== */
+button,
+a,
+summary,
+[role="button"],
+.select-card,
+.meal-card,
+.diary-meal-card,
+.shop-item,
+.fridge-chip,
+.day-pill,
+.tab-btn,
+.pill-btn,
+.vote-btn,
+.recipe-step-item,
+.store-sub-btn,
+.store-sub-chip,
+.counter-btn,
+.icon-btn,
+.nav-card,
+.settings-row {
+  touch-action: manipulation;
+}
+
+.toast {
+  opacity: 0;
+  transform: translate3d(-50%, -10px, 0) scale(0.96);
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+@media (max-width: 600px) {
+  .toast {
+    transform: translate3d(-50%, 12px, 0) scale(0.96);
+  }
+  .toast.is-visible {
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+/* Плавное нажатие для всех элементов без дёрганья */
+.btn-primary,
+.btn-secondary,
+.btn-accent,
+.btn-glass,
+.pill-btn,
+.icon-btn,
+.counter-btn,
+.add-btn,
+.vote-btn,
+.store-sub-btn,
+.store-sub-chip,
+.fridge-chip,
+.day-pill,
+.tab-btn,
+.select-card,
+.meal-card,
+.diary-meal-card,
+.shop-item,
+.recipe-step-item,
+.nav-card,
+details > summary {
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.2s ease,
+    color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.btn-primary:active,
+.btn-secondary:active,
+.btn-accent:active,
+.btn-glass:active,
+.pill-btn:active,
+.store-sub-btn:active,
+.store-sub-chip:active,
+.counter-btn:active,
+.icon-btn:active,
+.add-btn:active,
+.vote-btn:active,
+.fridge-chip:active,
+.day-pill:active,
+.tab-btn:active {
+  transform: scale(0.95);
+}
+
+.select-card:active,
+.meal-card:active,
+.diary-meal-card:active,
+.shop-item:active,
+.recipe-step-item:active,
+.nav-card:active,
+details > summary:active {
+  transform: scale(0.985);
+}
+
+/* Плавное раскрытие/сворачивание стрелочек у details */
+.ics-help summary::after,
+.receipt-collapse-chev,
+.adv-filters-box summary::after,
+.store-bought-box summary::after {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Плавный дровер замен в магазине */
+.store-sub-drawer {
+  overflow: hidden;
+  will-change: height, opacity;
+  animation: drawerSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8477,7 +8611,14 @@ details[open] > *:not(summary) {
   .anim-cards-enter .kpi-card,
   .anim-cards-enter .shop-group,
   .anim-cards-enter .settings-card,
+  .store-sub-drawer,
+  .menu-swipe-area.slide-from-right,
+  .menu-swipe-area.slide-from-left,
   details[open] > *:not(summary) {
     animation: none !important;
+  }
+  .toast,
+  .modal-backdrop.is-closing {
+    transition: none !important;
   }
 }
