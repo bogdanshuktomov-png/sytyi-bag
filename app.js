@@ -180,6 +180,14 @@
     return { dateStr: `${dd}.${mm}`, ymd, isToday, dateObj: d };
   };
 
+  function findTodayPlanIndex(plan) {
+    if (!plan?.days?.length) return 0;
+    for (let i = 0; i < plan.days.length; i++) {
+      if (getDayDateInfo(i, plan).isToday) return i;
+    }
+    return 0;
+  }
+
   const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
 
   const renderDayPills = (plan, summary, dayIdx, relMult) => {
@@ -292,6 +300,9 @@
   let pendingShareToast = '';
   let state = loadState();
   checkIncomingShareLink();
+  if (state.view === 'dashboard' && state.plan?.days?.length) {
+    state.activeDay = findTodayPlanIndex(state.plan);
+  }
 
   function applyTheme() {
     const mode = state.themeMode || 'auto';
@@ -2681,6 +2692,7 @@
           </div>
         ` : ''}
       </div>
+      </div>
     `;
   }
 
@@ -2903,7 +2915,6 @@
           </div>
         `;
       })()}
-      </div>
     `;
   }
 
@@ -2945,8 +2956,11 @@
     const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
     const deficitName = fact.topDeficit === 'p' ? 'белка' : (fact.topDeficit === 'f' ? 'жиров' : 'углеводов');
 
+    const diarySlideCls = state.daySlideDir === 'right' ? 'slide-from-right' : (state.daySlideDir === 'left' ? 'slide-from-left' : '');
+
     return `
       ${renderDayPills(plan, summary, dayIdx, relMult)}
+      <div id="diary-swipe-area" class="menu-swipe-area ${diarySlideCls}">
 
       ${hasMembers ? `
         <div class="member-tabs" style="margin-top:12px; margin-bottom:0;">
@@ -3236,6 +3250,7 @@
             </div>
           </div>
         ` : ''}
+      </div>
       </div>
     `;
   }
@@ -4574,8 +4589,8 @@
       });
     }
 
-    // Интерактивный свайп влево / вправо между днями недели (следует за пальцем + пружинный отскок)
-    const swipeArea = document.getElementById('menu-swipe-area');
+    // Интерактивный свайп влево / вправо между днями недели (Меню и Дневник)
+    const swipeArea = document.getElementById('menu-swipe-area') || document.getElementById('diary-swipe-area');
     if (swipeArea && state.plan?.days?.length > 1) {
       let touchStartX = 0;
       let touchStartY = 0;
@@ -4584,6 +4599,7 @@
 
       swipeArea.addEventListener('touchstart', e => {
         if (e.touches.length !== 1) return;
+        if (e.target.closest?.('input, select, textarea, .day-pills')) return;
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         lockedAxis = null;
@@ -9283,14 +9299,13 @@
     if (window.__sytyiGesturesInit) return;
     window.__sytyiGesturesInit = true;
 
-    let cardTouch = null;
     let sheetTouch = null;
 
     document.addEventListener('touchstart', (e) => {
       if (e.touches.length !== 1) return;
       const t = e.touches[0];
 
-      // 1) Bottom sheet swipe-down to dismiss on mobile
+      // Bottom sheet swipe-down to dismiss on mobile
       const sheet = e.target.closest?.('.modal-sheet');
       if (sheet && window.innerWidth < 600) {
         const scrollEl = e.target.closest('.modal-body, .recipe-modal-body, [data-modal-scroll]') || sheet.querySelector('.modal-body, .recipe-modal-body');
@@ -9298,110 +9313,46 @@
         if (atTop) {
           sheetTouch = { sheet, startY: t.clientY, startX: t.clientX, dy: 0, active: false };
         }
-        return;
-      }
-
-      // 2) Meal card swipe right (Съел) / left (Блюдо)
-      const card = e.target.closest?.('.meal-card, .diary-meal-card');
-      if (card && !e.target.closest('button, a, input, select, textarea, label')) {
-        cardTouch = {
-          card,
-          canLeft: card.classList.contains('meal-card') && Boolean(card.querySelector('[data-swap-meal]')),
-          canRight: Boolean(card.querySelector('[data-toggle-eaten]')),
-          startX: t.clientX,
-          startY: t.clientY,
-          dx: 0,
-          locked: false,
-          aborted: false,
-        };
       }
     }, { passive: true });
 
     document.addEventListener('touchmove', (e) => {
-      if (e.touches.length !== 1) return;
+      if (e.touches.length !== 1 || !sheetTouch) return;
       const t = e.touches[0];
-
-      if (sheetTouch) {
-        const dy = t.clientY - sheetTouch.startY;
-        const dx = Math.abs(t.clientX - sheetTouch.startX);
-        if (!sheetTouch.active) {
-          if (dy > 12 && dy > dx * 1.3) {
-            sheetTouch.active = true;
-            sheetTouch.sheet.style.transition = 'none';
-          } else if (dy < -8 || dx > 14) {
-            sheetTouch = null;
-            return;
-          }
+      const dy = t.clientY - sheetTouch.startY;
+      const dx = Math.abs(t.clientX - sheetTouch.startX);
+      if (!sheetTouch.active) {
+        if (dy > 12 && dy > dx * 1.3) {
+          sheetTouch.active = true;
+          sheetTouch.sheet.style.transition = 'none';
+        } else if (dy < -8 || dx > 14) {
+          sheetTouch = null;
+          return;
         }
-        if (sheetTouch.active && dy > 0) {
-          sheetTouch.dy = dy;
-          sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, 280)}px, 0)`;
-        }
-        return;
       }
-
-      if (cardTouch && !cardTouch.aborted) {
-        const dx = t.clientX - cardTouch.startX;
-        const dy = t.clientY - cardTouch.startY;
-        if (!cardTouch.locked) {
-          if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
-            cardTouch.aborted = true;
-            return;
-          }
-          if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-            cardTouch.locked = true;
-            cardTouch.card.style.transition = 'none';
-          }
-        }
-        if (cardTouch.locked) {
-          const allowDx = (dx > 0 && cardTouch.canRight) || (dx < 0 && cardTouch.canLeft) ? dx : dx * 0.2;
-          const clamped = Math.max(-72, Math.min(72, allowDx * 0.55));
-          cardTouch.dx = allowDx;
-          cardTouch.card.style.transform = `translate3d(${clamped}px, 0, 0)`;
-          cardTouch.card.classList.toggle('swipe-right-ready', cardTouch.canRight && allowDx > 52);
-          cardTouch.card.classList.toggle('swipe-left-ready', cardTouch.canLeft && allowDx < -52);
-        }
+      if (sheetTouch.active && dy > 0) {
+        sheetTouch.dy = dy;
+        sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, 280)}px, 0)`;
       }
     }, { passive: true });
 
     const finishTouches = () => {
-      if (sheetTouch) {
-        const { sheet, dy, active } = sheetTouch;
-        sheetTouch = null;
-        if (active) {
-          sheet.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
-          if (dy > 90) {
-            const backdrop = sheet.closest('.modal-backdrop');
-            const closeBtn = sheet.querySelector('.modal-close, [data-close-modal], #modal-close, #btn-close-recipe');
-            sheet.style.transform = '';
-            sheet.style.transition = '';
-            triggerHaptic('light');
-            if (closeBtn) closeBtn.click();
-            else if (backdrop) backdrop.click();
-          } else {
-            sheet.style.transform = '';
-            setTimeout(() => { sheet.style.transition = ''; }, 250);
-          }
-        }
-      }
-
-      if (cardTouch) {
-        const { card, dx, locked, canRight, canLeft } = cardTouch;
-        cardTouch = null;
-        if (locked) {
-          const triggerRight = canRight && dx > 52;
-          const triggerLeft = canLeft && dx < -52;
-          card.classList.remove('swipe-right-ready', 'swipe-left-ready');
-          card.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
-          card.style.transform = '';
-          setTimeout(() => { card.style.transition = ''; }, 260);
-          if (triggerRight) {
-            triggerHaptic('success');
-            card.querySelector('[data-toggle-eaten]')?.click();
-          } else if (triggerLeft) {
-            triggerHaptic('light');
-            card.querySelector('[data-swap-meal]')?.click();
-          }
+      if (!sheetTouch) return;
+      const { sheet, dy, active } = sheetTouch;
+      sheetTouch = null;
+      if (active) {
+        sheet.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        if (dy > 90) {
+          const backdrop = sheet.closest('.modal-backdrop');
+          const closeBtn = sheet.querySelector('.modal-close, [data-close-modal], #modal-close, #btn-close-recipe');
+          sheet.style.transform = '';
+          sheet.style.transition = '';
+          triggerHaptic('light');
+          if (closeBtn) closeBtn.click();
+          else if (backdrop) backdrop.click();
+        } else {
+          sheet.style.transform = '';
+          setTimeout(() => { sheet.style.transition = ''; }, 250);
         }
       }
     };
@@ -9411,6 +9362,11 @@
   }
 
   initModernGestures();
+  if (state.activeDay > 0) {
+    requestAnimationFrame(() => {
+      document.querySelector('.day-pill.active')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+    });
+  }
   pingUniqueUser();
 
   // Фоновое обновление цен РФ, курсов RS/ME/US и краудсорс-медиан
