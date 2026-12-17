@@ -8422,3 +8422,85 @@ html.theme-dark .tab-btn.active {
   box-shadow: 0 2px 8px rgba(22, 138, 86, 0.18);
   transform: translateY(-0.5px);
 }
+
+/* ==================== SILKY 60FPS ANIMATIONS ==================== */
+@keyframes cardSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.anim-cards-enter .meal-card,
+.anim-cards-enter .diary-meal-card,
+.anim-cards-enter .kpi-card,
+.anim-cards-enter .shop-group,
+.anim-cards-enter .settings-card {
+  animation: cardSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-cards-enter .meal-card:nth-child(2),
+.anim-cards-enter .diary-meal-card:nth-child(2),
+.anim-cards-enter .kpi-card:nth-child(2),
+.anim-cards-enter .shop-group:nth-child(2),
+.anim-cards-enter .settings-card:nth-child(2) { animation-delay: 30ms; }
+
+.anim-cards-enter .meal-card:nth-child(3),
+.anim-cards-enter .diary-meal-card:nth-child(3),
+.anim-cards-enter .shop-group:nth-child(3),
+.anim-cards-enter .settings-card:nth-child(3) { animation-delay: 60ms; }
+
+.anim-cards-enter .meal-card:nth-child(4),
+.anim-cards-enter .diary-meal-card:nth-child(4),
+.anim-cards-enter .shop-group:nth-child(4),
+.anim-cards-enter .settings-card:nth-child(4) { animation-delay: 90ms; }
+
+@keyframes detailsFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+details[open] > *:not(summary) {
+  animation: detailsFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes modalSheetDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 44px, 0);
+  }
+}
+
+.modal-backdrop.is-closing {
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+
+.modal-backdrop.is-closing .modal-sheet {
+  animation: modalSheetDown 0.18s ease-in forwards !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-cards-enter .meal-card,
+  .anim-cards-enter .diary-meal-card,
+  .anim-cards-enter .kpi-card,
+  .anim-cards-enter .shop-group,
+  .anim-cards-enter .settings-card,
+  details[open] > *:not(summary) {
+    animation: none !important;
+  }
+}

@@ -1211,8 +1211,39 @@
     syncTgBackButton();
     const root = document.getElementById('app');
     if (state.view === 'dashboard' && state.plan) {
+      const prevBarWidths = Array.from(root.querySelectorAll('.macro-bar-fill, .store-progress-fill')).map(el => el.style.width || '0%');
+      const prevRingOffsets = Array.from(root.querySelectorAll('.diary-ring-svg circle[stroke-dashoffset]')).map(el => el.getAttribute('stroke-dashoffset'));
       root.innerHTML = renderDashboard();
+      state._animateCards = false;
       bindDashboardEvents();
+      const newBars = root.querySelectorAll('.macro-bar-fill, .store-progress-fill');
+      const newRings = root.querySelectorAll('.diary-ring-svg circle[stroke-dashoffset]');
+      if (newBars.length || newRings.length) {
+        const targetWidths = Array.from(newBars).map(el => el.style.width);
+        const targetOffsets = Array.from(newRings).map(el => el.getAttribute('stroke-dashoffset'));
+        let needsAnim = false;
+        newBars.forEach((el, i) => {
+          const prev = prevBarWidths[i];
+          if (prev !== undefined && prev !== targetWidths[i]) {
+            el.style.width = prev;
+            needsAnim = true;
+          }
+        });
+        newRings.forEach((el, i) => {
+          const prev = prevRingOffsets[i];
+          if (prev !== undefined && prev !== targetOffsets[i]) {
+            el.setAttribute('stroke-dashoffset', prev);
+            needsAnim = true;
+          }
+        });
+        if (needsAnim) {
+          void root.offsetWidth;
+          requestAnimationFrame(() => {
+            newBars.forEach((el, i) => { el.style.width = targetWidths[i]; });
+            newRings.forEach((el, i) => { el.setAttribute('stroke-dashoffset', targetOffsets[i]); });
+          });
+        }
+      }
     } else {
       root.innerHTML = renderWizard();
       bindWizardEvents();
@@ -2659,7 +2690,7 @@
     const isStoreFocus = state.activeTab === 'shopping' && Boolean(state.storeMode);
 
     return `
-      <div class="dashboard-container">
+      <div class="dashboard-container ${state._animateCards ? 'anim-cards-enter' : ''}">
         <h1 class="sr-only">Сытый Бэг - ${{ menu: 'Меню', diary: 'Дневник', shopping: 'Корзина', fridge: 'Остатки', analytics: 'Итоги', settings: 'Настройки' }[state.activeTab] || 'Меню'}</h1>
         ${state.isSharedView && !isStoreFocus ? `
           <div class="share-banner">
@@ -4594,6 +4625,7 @@
           state.fridgeSearch = '';
         }
         state.activeTab = btn.dataset.tab;
+        state._animateCards = true;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         withViewTransition(() => {
           render();
@@ -4630,6 +4662,7 @@
         if (nextDay === state.activeDay) return;
         state.daySlideDir = nextDay > state.activeDay ? 'right' : 'left';
         state.activeDay = nextDay;
+        state._animateCards = true;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
         requestAnimationFrame(() => {
