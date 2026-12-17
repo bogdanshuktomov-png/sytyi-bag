@@ -204,7 +204,10 @@ window.RationEngine = (() => {
     if (!db) return { price: 0, oldPrice: 0, discountPct: 0 };
 
     const cFactor = getIngredientCountryFactor(ingId, country || activeCountry);
-    const base = (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100) * cFactor;
+    const curMonth = new Date().getMonth();
+    const isWinter = curMonth === 11 || curMonth <= 2;
+    const seasonalMult = (isWinter && (ingId === 'cucumber' || ingId === 'tomato')) ? 1.35 : 1.0;
+    const base = (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100) * cFactor * seasonalMult;
     const regular = base * storeMultiplier;
     const discountPct = promos && promos[ingId] ? promos[ingId] : 0;
     let finalPrice = discountPct > 0 ? regular * (1 - discountPct / 100) : regular;

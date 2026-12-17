@@ -691,7 +691,7 @@
       const migratedHour = Number.isFinite(Number(parsed.reminderHour))
         ? `${String(Math.max(0, Math.min(23, Number(parsed.reminderHour)))).padStart(2, '0')}:00`
         : '08:00';
-      return {
+      const loaded = {
         ...structuredClone(defaultState),
         ...parsed,
         reminders: {
@@ -700,6 +700,8 @@
         },
         profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
       };
+      if (!loaded.plan && loaded.view === 'wizard') loaded.step = 1;
+      return loaded;
     } catch (_) {
       return structuredClone(defaultState);
     }
@@ -1347,7 +1349,7 @@
             </button>
           </div>
           <div class="geo-bar-row">
-            <input id="city-input" class="text-input" list="ru-cities-list" type="text" placeholder="${country === 'us' ? 'Введи город США (New York, Miami...)' : (country === 'me' ? 'Введи город Черногории (Будва, Подгорица...)' : (country === 'rs' ? 'Введи город Сербии (Белград, Нови-Сад...)' : 'Или введи любой город РФ...'))}" value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
+            <input id="city-input" class="text-input" list="ru-cities-list" type="text" aria-label="Город для поиска магазинов" placeholder="${country === 'us' ? 'Введи город США (New York, Miami...)' : (country === 'me' ? 'Введи город Черногории (Будва, Подгорица...)' : (country === 'rs' ? 'Введи город Сербии (Белград, Нови-Сад...)' : 'Или введи любой город РФ...'))}" value="${escapeHtml(loc.city || '')}" style="padding:9px 12px; font-size:13.5px;" ${state.geoLoading ? 'disabled' : ''} />
             <datalist id="ru-cities-list">
               ${citySuggestions.map(c => `<option value="${c}"></option>`).join('')}
             </datalist>
@@ -1837,11 +1839,11 @@
           `).join('')}
         </div>
 
-        <div class="section-caption">✕ НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
+        <div class="section-caption">${window.Visuals.icon('x', 13)} НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
         <div class="grid-4">
           ${window.DISLIKES_LIST.map(d => `
-            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected-warn' : ''}" data-dislike="${d.id}" style="padding:11px 6px;">
-              <span class="check-dot warn">✕</span>
+            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected-warn' : ''}" data-dislike="${d.id}" role="button" tabindex="0" style="padding:11px 6px;">
+              <span class="check-dot warn">${window.Visuals.icon('x', 11)}</span>
               <span class="emoji-md">${d.icon}</span>
               <div class="card-label" style="font-size:12px;">${d.label}</div>
             </div>
@@ -1895,7 +1897,7 @@
         </div>
 
         <div class="panel" style="margin-top:14px;">
-          <div class="toggle-row">
+          <label class="toggle-row" for="batch-toggle" style="cursor:pointer;">
             <div style="display:flex; align-items:center; gap:10px;">
               ${uiIcon('batch_cooking', 'ui-icon-md')}
               <div>
@@ -1903,11 +1905,11 @@
                 <div style="font-size:12.5px; color:var(--ink-muted);">Обед и ужин сразу на 2 дня - экономит до 3 часов в неделю</div>
               </div>
             </div>
-            <label class="switch">
+            <span class="switch">
               <input type="checkbox" id="batch-toggle" ${p.batchCooking ? 'checked' : ''} />
               <span class="slider-pill"></span>
-            </label>
-          </div>
+            </span>
+          </label>
         </div>
       `;
     }
@@ -1930,6 +1932,9 @@
       } else {
         state.weekNumber = 1;
         state.profile.carryoverStock = {};
+        state.dayLogs = {};
+        state.dayExtras = {};
+        state.fridgeSearch = '';
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
         resetOwnedFromFridge();
         state.view = 'dashboard';
@@ -2503,12 +2508,24 @@
                 <span>Весь набор: <strong>${window.RationEngine.formatRub(summary.totalCost)}</strong></span>
                 <span>съедим ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</span>
               </div>
-              ${savingsLine || (isSplit && summary.multiStoreSplit.savingsVsCurrent > 0) ? `
+              ${(() => {
+                const packDiff = Math.round((summary.eatenCost + summary.leftoverValue) - summary.totalCost);
+                if (Math.abs(packDiff) < 15) return '';
+                return `
+                  <div class="receipt-meta-row" style="font-size:11.5px; color:var(--ink-muted);">
+                    <span>Разница за счёт целых упаковок и скидок</span>
+                    <span>${packDiff > 0 ? '−' : '+'}${window.RationEngine.formatRub(Math.abs(packDiff))}</span>
+                  </div>
+                `;
+              })()}
+              ${(ownedSavings > 0 || summary.promoSavings > 0 || (isSplit && summary.multiStoreSplit.savingsVsCurrent > 0)) ? `
                 <div class="receipt-meta-row receipt-meta-accent">
                   <span>${savingsLine || 'Сплит по сетям'}</span>
-                  ${isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
-                    ? `<span>экономия −${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}</span>`
-                    : ''}
+                  ${summary.promoSavings > 0 && ownedSavings > 0
+                    ? `<span>скидки −${window.RationEngine.formatRub(summary.promoSavings)}</span>`
+                    : (isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
+                      ? `<span>экономия −${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}</span>`
+                      : '')}
                 </div>
               ` : ''}
             </div>
@@ -2572,6 +2589,7 @@
 
     return `
       <div class="dashboard-container">
+        <h1 class="sr-only">Сытый Бэг - ${{ menu: 'Меню', diary: 'Дневник', shopping: 'Корзина', fridge: 'Остатки', analytics: 'Итоги', settings: 'Настройки' }[state.activeTab] || 'Меню'}</h1>
         ${state.isSharedView && !isStoreFocus ? `
           <div class="share-banner">
             <div><strong>Открыта совместная корзина семьи</strong> - вычёркивай купленное и делись обновлённой ссылкой.</div>
@@ -2582,7 +2600,7 @@
         ${!isStoreFocus && !state.hideDashHero ? `
           <div class="dash-hero">
             <img class="dash-hero-bg" src="brand_banner.jpg" alt="" decoding="async" fetchpriority="high" />
-            <button id="btn-hide-hero" class="dash-hero-close" type="button" aria-label="Скрыть верхнюю плашку" title="Скрыть плашку">✕</button>
+            <button id="btn-hide-hero" class="dash-hero-close" type="button" aria-label="Скрыть верхнюю плашку" title="Скрыть плашку">${window.Visuals.icon('x', 14)}</button>
             <div class="dash-hero-content">
               <div>
                 <div class="brand-mark">
@@ -2787,7 +2805,7 @@
 
           return `
             <div class="meal-card ${log.eaten ? 'is-eaten' : ''}">
-              <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">
+              <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
                 <img src="${photo}" alt="${r.name}" loading="lazy" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
@@ -2807,10 +2825,10 @@
               <div class="meal-body">
                 <div>
                   <div class="meal-title-row">
-                    <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${r.name}</h3>
+                    <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0">${r.name}</h3>
                     <div class="meal-vote-btns">
                       <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'like' ? 'active-like' : ''}" data-vote-recipe="${r.id}" data-vote-dir="like" title="Любимое блюдо (показывать чаще)">❤️</button>
-                      <button type="button" class="vote-btn" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
+                      <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'dislike' ? 'active-dislike' : ''}" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
                     </div>
                   </div>
                   <div class="meal-meta-sub tabular">
@@ -2834,7 +2852,7 @@
                     <button type="button" class="eaten-toggle-btn meal-quick-eaten ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}" title="${log.eaten ? 'Отметить как не съеденное' : 'Отметить съеденным'}">${log.eaten ? '✓ Съедено' : '○ Съел'}</button>
                     <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${uiIcon('chef_hat')} Рецепт</button>
                     ${(entry.isExtraMeal || String(mealKey).startsWith('extra_'))
-                      ? `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px; color:#DC2626; border-color:rgba(220,38,38,0.3);" data-remove-extra-meal="${mealKey}" data-day-idx="${day.dayIndex}">✕ Убрать</button>`
+                      ? `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px; color:#DC2626; border-color:rgba(220,38,38,0.3); gap:5px;" data-remove-extra-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('x', 13)} Убрать</button>`
                       : `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>`}
                   </div>
                 </div>
@@ -3127,8 +3145,8 @@
                               <div class="extra-macros" style="margin-top:3px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
                             </div>
                             <div class="extra-row-actions">
-                              <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить">✎</button>
-                              <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">✕</button>
+                              <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить">${window.Visuals.icon('edit', 13)}</button>
+                              <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
                             </div>
                           </div>
                         `).join('')}
@@ -3194,8 +3212,8 @@
                   <div class="extra-macros" style="margin-top:4px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
                 </div>
                 <div class="extra-row-actions">
-                  <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">✎</button>
-                  <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">✕</button>
+                  <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">${window.Visuals.icon('edit', 13)}</button>
+                  <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
                 </div>
               </div>
             `).join('')}
@@ -3507,8 +3525,8 @@
                 <button type="button" class="shop-price" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену из чека" style="background:none; border:none; padding:0; cursor:pointer; font:inherit; color:inherit; display:inline-flex; align-items:center; gap:4px;">
                   ${item.discountPct > 0 ? `<span class="old-price">${window.RationEngine.formatRub(item.oldPrice)}</span>` : ''}
                   ${(item.price === 0 && !item.owned && item.boughtQty > 0)
-                    ? `<span style="color:var(--brand); font-weight:800; font-size:12.5px;">+ цена</span><span style="font-size:11px; opacity:0.75;">✎</span>`
-                    : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="font-size:11px; opacity:0.55;">${item.hasCustomPrice ? '✓' : '✎'}</span>`}
+                    ? `<span style="color:var(--brand); font-weight:800; font-size:12.5px;">+ цена</span><span style="display:inline-flex; opacity:0.75;">${window.Visuals.icon('edit', 11)}</span>`
+                    : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>`}
                 </button>
                 <div class="shop-qty">${buyLabel}</div>
               </div>
@@ -3621,7 +3639,7 @@
     const diffBadge = (val, target) => {
       const delta = Math.round(((val - target) / Math.max(1, target)) * 100);
       const sign = delta > 0 ? `+${delta}%` : `${delta}%`;
-      const ok = Math.abs(delta) <= 12;
+      const ok = Math.abs(delta) <= 10;
       return `<span class="macro-diff-pill ${ok ? 'ok' : 'warn'}">${sign}</span>`;
     };
     const fmtM = v => window.RationEngine.formatMoney(v, state.profile.country || 'ru');
@@ -4479,6 +4497,9 @@
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.daySlideDir = null;
+        if (btn.dataset.tab === 'fridge' && state.activeTab !== 'fridge') {
+          state.fridgeSearch = '';
+        }
         state.activeTab = btn.dataset.tab;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
@@ -4646,10 +4667,17 @@
             showToast('❤️ Добавлено в любимые - похожие блюда будут попадаться чаще.');
           }
         } else {
+          const dIdx = Number(btn.dataset.dayIdx);
+          const mKey = btn.dataset.mealKey;
+          const prevId = state.plan?.days?.[dIdx]?.meals?.[mKey]?.recipeId;
           state.profile.swipes[rId] = 'dislike';
-          state.plan = window.RationEngine.swapMeal(state.plan, Number(btn.dataset.dayIdx), btn.dataset.mealKey, state.profile);
+          state.plan = window.RationEngine.swapMeal(state.plan, dIdx, mKey, state.profile);
+          const nextId = state.plan?.days?.[dIdx]?.meals?.[mKey]?.recipeId;
+          haptic('light');
           render();
-          showToast('👎 Запомнили, больше не предлагаем. Подобрали замену!');
+          showToast(nextId && nextId !== prevId
+            ? '👎 Запомнили, больше не предлагаем. Подобрали замену!'
+            : '👎 Запомнили — учтём при следующем подборе меню.');
         }
       });
     });
@@ -5199,7 +5227,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').innerHTML = window.Visuals.icon('spark', 22);
     document.getElementById('modal-title').textContent = 'Хочу конкретное блюдо';
-    document.getElementById('modal-subtitle').textContent = 'Выбери любое из 278 блюд нашей базы - добавим в меню и пересчитаем корзину.';
+    document.getElementById('modal-subtitle').textContent = `Выбери любое из ${(window.RECIPES_DB || []).length} блюд нашей базы - добавим в меню и пересчитаем корзину.`;
 
     const activeMeals = Object.keys(state.plan.days[state.activeDay]?.meals || { breakfast: true, lunch: true, dinner: true });
     const store = window.RationEngine.getStore(state.profile.storeId);
@@ -5792,7 +5820,7 @@
           <span style="color:var(--ink-muted);">${escapeHtml(e.date)}</span>
           <div style="display:flex; align-items:center; gap:8px;">
             <strong>${e.kg} кг</strong>
-            <button type="button" class="weight-del-btn" data-del-weight="${origIdx}" aria-label="Удалить замер" title="Удалить">✕</button>
+            <button type="button" class="weight-del-btn" data-del-weight="${origIdx}" aria-label="Удалить замер" title="Удалить">${window.Visuals.icon('x', 13)}</button>
           </div>
         </div>
       `;
@@ -5802,14 +5830,15 @@
       ${renderWeightChart()}
       <div class="stat-field" style="margin-top:12px; margin-bottom:10px;">
         <label for="weight-log-inp">Новый замер (кг)</label>
-        <input id="weight-log-inp" class="tabular" type="number" step="0.1" min="30" max="250" value="${curW}" />
+        <input id="weight-log-inp" class="tabular" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" value="${curW}" />
       </div>
       <button type="button" id="btn-save-weight-log" class="btn-primary">💾 Сохранить вес</button>
       ${recentHtml ? `<div style="margin-top:14px;"><div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:4px;">ПОСЛЕДНИЕ ЗАМЕРЫ</div>${recentHtml}</div>` : ''}
     `;
 
     document.getElementById('btn-save-weight-log')?.addEventListener('click', () => {
-      const kg = Number(Number(document.getElementById('weight-log-inp')?.value).toFixed(1));
+      const rawW = String(document.getElementById('weight-log-inp')?.value || '').replace(',', '.').trim();
+      const kg = Number(Number(rawW).toFixed(1));
       if (!kg || kg < 30 || kg > 250) {
         showToast('Введи корректный вес (от 30 до 250 кг).');
         return;
@@ -6355,11 +6384,11 @@
           </div>
         ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:6px;">Пока ничего не добавлено - введи продукт выше или нажми «🚫 Не ем» прямо в рецепте.</div>`}
 
-        <div class="section-caption">✕ НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
+        <div class="section-caption">${window.Visuals.icon('x', 13)} НЕ ЛЮБЛЮ (УБИРАЕМ ИЗ МЕНЮ)</div>
         <div class="grid-4">
           ${window.DISLIKES_LIST.map(d => `
-            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected-warn' : ''}" data-modal-dislike="${d.id}" style="padding:11px 6px;">
-              <span class="check-dot warn">✕</span>
+            <div class="select-card ${p.dislikes.includes(d.id) ? 'selected-warn' : ''}" data-modal-dislike="${d.id}" role="button" tabindex="0" style="padding:11px 6px;">
+              <span class="check-dot warn">${window.Visuals.icon('x', 11)}</span>
               <span class="emoji-md">${d.icon}</span>
               <div class="card-label" style="font-size:12px;">${d.label}</div>
             </div>
@@ -7469,7 +7498,7 @@
                   <div class="extra-picker-name" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <span>${item.emoji || '🍽️'} ${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</span>
                     ${item.isUser ? `
-                      <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(item.id)}" title="Редактировать продукт" style="width:24px; height:24px; font-size:12px;">✎</button>
+                      <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(item.id)}" title="Редактировать продукт" style="width:24px; height:24px;">${window.Visuals.icon('edit', 12)}</button>
                       <button type="button" class="icon-btn" data-del-cf="${escapeHtml(item.id)}" title="Удалить продукт" style="width:24px; height:24px; font-size:12px;">🗑️</button>
                     ` : ''}
                   </div>
@@ -7505,7 +7534,7 @@
                 <div class="barcode-scanner-actions">
                   <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">${uiIcon('camera')} По фото</label>
                   <input id="barcode-photo-fallback" type="file" accept="image/*" capture="environment" style="display:none;" />
-                  <button type="button" id="btn-barcode-close" class="barcode-bar-btn">✕ Закрыть</button>
+                  <button type="button" id="btn-barcode-close" class="barcode-bar-btn" style="display:inline-flex; align-items:center; gap:4px;">${window.Visuals.icon('x', 12)} Закрыть</button>
                 </div>
               </div>
             </div>
@@ -7752,7 +7781,7 @@
                   <div class="barcode-scanner-actions">
                     <label for="barcode-photo-fallback" class="barcode-bar-btn" style="margin:0;">${uiIcon('camera')} По фото</label>
                     <input id="barcode-photo-fallback" type="file" accept="image/*" capture="environment" style="display:none;" />
-                    <button type="button" id="btn-barcode-close" class="barcode-bar-btn">✕ Закрыть</button>
+                    <button type="button" id="btn-barcode-close" class="barcode-bar-btn" style="display:inline-flex; align-items:center; gap:4px;">${window.Visuals.icon('x', 12)} Закрыть</button>
                   </div>
                 </div>
               </div>
@@ -8824,7 +8853,7 @@
             ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ×${Number((displayPortions * potDays).toFixed(1))})`
             : `ИНГРЕДИЕНТЫ (${displayPortions > 1 ? `на кастрюлю · ${displayPortions} порц.` : 'на 1 порцию'})`}
         </div>
-        ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px;">↺ Сбросить замены</button>` : ''}
+        ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px; display:inline-flex; align-items:center; gap:4px;">${window.Visuals.icon('undo', 12)} Сбросить замены</button>` : ''}
       </div>
       <div style="font-size:12px; color:var(--ink-muted); margin-bottom:10px;">
         Нажми <strong>⇄ Заменить</strong> или <strong>− / +</strong> - корзина и БЖУ обновятся сами.
@@ -8983,6 +9012,14 @@
       showToast('Состав рецепта возвращён к исходному.');
     });
   }
+
+  document.getElementById('app')?.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const btn = e.target?.closest?.('[role="button"][tabindex="0"]');
+    if (!btn) return;
+    e.preventDefault();
+    btn.click();
+  });
 
   document.getElementById('modal-close')?.addEventListener('click', () => {
     closeRecipeModal();
