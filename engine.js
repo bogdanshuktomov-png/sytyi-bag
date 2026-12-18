@@ -368,6 +368,138 @@ window.RationEngine = (() => {
       });
   }
 
+  const STARCHY_VEG_IDS = new Set(['potato', 'sweet_potato']);
+  const PLANT_GROUP_IDS = new Set([
+    'oats', 'buckwheat', 'brown_rice', 'quinoa', 'bulgur', 'lentils', 'chickpeas',
+    'beans', 'green_peas', 'dry_peas', 'couscous', 'pearl_barley', 'millet',
+    'nuts', 'peanut_butter', 'seeds', 'sesame', 'olives', 'corn_can', 'tofu', 'dark_choc',
+  ]);
+
+  function isFishRecipe(recipe) {
+    return Boolean(recipe && getRecipeTasteCategories(recipe).includes('fish'));
+  }
+
+  function hasNonStarchyVeg(recipe) {
+    if (!recipe || !Array.isArray(recipe.ingredients)) return false;
+    return recipe.ingredients.some(ing => {
+      if (!ing.qty || ing.qty <= 0 || STARCHY_VEG_IDS.has(ing.id)) return false;
+      const db = window.INGREDIENTS_DB[ing.id];
+      return Boolean(db && db.cat === 'Овощи и фрукты');
+    });
+  }
+
+  function getDinnerSatietyBonus(recipe, profile) {
+    if (!recipe) return 0;
+    const kcal = Math.max(1, Number(recipe.kcal) || 0);
+    const p = Number(recipe.p) || 0;
+    const c = Number(recipe.c) || 0;
+    const pShare = (p * 4) / kcal;
+    if ((p >= 22 || pShare >= 0.24) && hasNonStarchyVeg(recipe)) return 10;
+    if (c > 60 && p < 16 && profile?.goal !== 'gain') return -8;
+    return 0;
+  }
+
+  /**
+   * Подбирает ПП-замены ингредиентов из INGREDIENT_SWAPS для снижения калорийности/жирности
+   * без потери белка и с учётом стоп-листа пользователя.
+   */
+  function getLightenRecipeEdits(recipe, dislikes = []) {
+    if (!recipe || !Array.isArray(recipe.ingredients)) {
+      return { edits: {}, changes: [], totalDKcal: 0, totalDF: 0, totalDP: 0 };
+    }
+    const dislikeSet = new Set(dislikes || []);
+    const edits = {};
+    const changes = [];
+    let totalDKcal = 0;
+    let totalDF = 0;
+    let totalDP = 0;
+
+    recipe.ingredients.forEach((ing, idx) => {
+      if (!ing || !ing.id || !ing.qty || ing.qty <= 0) return;
+      const srcDb = window.INGREDIENTS_DB[ing.id];
+      if (!srcDb) return;
+      const options = getSwapOptions(ing.id, ing.qty);
+      if (!options.length) return;
+
+      // Ищем замену, которая заметно снижает ккал или жирность без просадки по белку
+      const best = options
+        .filter(opt => !dislikeSet.has(opt.id))
+        .filter(opt => opt.dKcal <= -5 || (opt.dF <= -2 && opt.dP >= 0))
+        .sort((a, b) => (a.dKcal - b.dKcal) || (a.dF - b.dF))[0];
+
+      if (!best) return;
+      edits[idx] = { id: best.id, qty: ing.qty };
+      changes.push({
+        idx,
+        fromId: ing.id,
+        fromName: srcDb.name,
+        toId: best.id,
+        toName: best.name,
+        dKcal: best.dKcal,
+        dP: best.dP,
+        dF: best.dF,
+      });
+      totalDKcal += best.dKcal;
+      totalDF += best.dF;
+      totalDP += best.dP;
+    });
+
+    return { edits, changes, totalDKcal, totalDF, totalDP };
+  }
+
+  /**
+   * Считает показатели доказательного ПП для плана:
+   * - овощи и фрукты г/день (норма ВОЗ/Минздрава >= 400 г, без картофеля)
+   * - частота рыбы и морепродуктов (норма >= 2 раза/неделю)
+   * - разнообразие уникальных растительных продуктов за период
+   */
+  function calcPlanNutritionQuality(plan, profile, { customRecipes = [], recipeEdits = null } = {}) {
+    const days = Array.isArray(plan?.days) ? plan.days : [];
+    const dayCount = Math.max(1, days.length);
+    let totalVegFruitG = 0;
+    let fishCount = 0;
+    const uniquePlantIds = new Set();
+
+    for (const day of days) {
+      if (!day || !day.meals) continue;
+      for (const entry of Object.values(day.meals)) {
+        if (!entry || entry.skipped) continue;
+        const raw = findRecipe(entry.recipeId, customRecipes);
+        if (!raw) continue;
+        const recipe = resolveRecipe(raw, recipeEdits, profile?.dislikes);
+        const scale = Number(entry.calScale) || 1;
+        if (isFishRecipe(recipe)) fishCount += 1;
+
+        for (const ing of (recipe.ingredients || [])) {
+          if (!ing.qty || ing.qty <= 0) continue;
+          const db = window.INGREDIENTS_DB[ing.id];
+          if (!db) continue;
+
+          const isVegFruit = db.cat === 'Овощи и фрукты';
+          if (isVegFruit && !STARCHY_VEG_IDS.has(ing.id)) {
+            const grams = db.unit === 'шт' ? ing.qty * 100 * scale : ing.qty * scale;
+            totalVegFruitG += grams;
+          }
+          if (isVegFruit || PLANT_GROUP_IDS.has(ing.id)) {
+            uniquePlantIds.add(ing.id);
+          }
+        }
+      }
+    }
+
+    const noFishAllowed = profile?.diet === 'vegetarian' || profile?.diet === 'vegan' || (profile?.allergies || []).includes('fish');
+    const fishTarget = noFishAllowed ? 0 : Math.max(1, Math.round((dayCount / 7) * 2));
+
+    return {
+      avgVegFruitG: Math.round(totalVegFruitG / dayCount),
+      vegTargetG: 400,
+      fishCount,
+      fishTarget,
+      plantDiversityCount: uniquePlantIds.size,
+      plantDiversityTarget: 25,
+    };
+  }
+
   // Расчёт дневной нормы КБЖУ для одного человека по Миффлину - Сан-Жеора
   function calcPersonTargets(person) {
     if (person.macroMode === 'custom') {
@@ -1138,6 +1270,8 @@ window.RationEngine = (() => {
     const soupPotEnabled = profile.soupPotMode !== false;
     let soupPotsUsed = 0;
     let lastSoupDay = -3;
+    let fishMealsCount = 0;
+    const wantsFish = profile.diet !== 'vegetarian' && profile.diet !== 'vegan' && !(profile.allergies || []).includes('fish');
 
     for (let d = 0; d < 7; d++) {
       // Какие слоты фиксированы из вчерашней кастрюли супа или batch cooking
@@ -1203,6 +1337,16 @@ window.RationEngine = (() => {
               } else if (soupPotEnabled && d === 6) {
                 baseScore -= 60; // не начинаем новую кастрюлю на 2 дня в последний день цикла
               }
+            }
+            if (wantsFish && (m === 'lunch' || m === 'dinner') && isFishRecipe(r)) {
+              if (fishMealsCount < 2) {
+                baseScore += (d >= 4 && fishMealsCount === 0) ? 55 : ((d >= 5 && fishMealsCount < 2) ? 45 : 26);
+              } else if (fishMealsCount >= 3 && profile.diet !== 'pescatarian') {
+                baseScore -= 15;
+              }
+            }
+            if (m === 'dinner') {
+              baseScore += getDinnerSatietyBonus(r, profile);
             }
             return { recipe: r, baseScore };
           })
@@ -1277,6 +1421,9 @@ window.RationEngine = (() => {
           if ((m === 'lunch' || m === 'dinner') && getSoupShelfLife(chosen)) {
             soupPotsUsed += 1;
             lastSoupDay = d;
+          }
+          if (isFishRecipe(chosen)) {
+            fishMealsCount += 1;
           }
         }
         dayMeals[m] = {
@@ -3657,6 +3804,8 @@ window.RationEngine = (() => {
     calcRecipeCookedPer100,
     resolveRecipe,
     getSwapOptions,
+    getLightenRecipeEdits,
+    calcPlanNutritionQuality,
     getStorePromos,
     calcPersonTargets,
     calcDailyTargets,

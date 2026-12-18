@@ -4055,6 +4055,11 @@
       return `<span class="macro-diff-pill ${ok ? 'ok' : 'warn'}">${sign}</span>`;
     };
     const fmtM = v => window.RationEngine.formatMoney(v, state.profile.country || 'ru');
+    const nq = window.RationEngine.calcPlanNutritionQuality(plan, state.profile, {
+      customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
+    });
+    const qualPill = (ok, text) => `<span class="macro-diff-pill ${ok ? 'ok' : 'warn'}">${text}</span>`;
 
     return `
       <div class="meals-grid">
@@ -4078,6 +4083,29 @@
           <div class="bar-row tabular" style="margin-bottom:0;">
             <div class="bar-head"><span>Углеводы</span><span>${summary.avgDayC} / ${plan.targets.c} г ${diffBadge(summary.avgDayC, plan.targets.c)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(summary.avgDayC, plan.targets.c)}%; background:#0284C7;"></div></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:0;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+            <h3 style="margin:0; font-size:17px; font-weight:700;">🥗 Качество рациона</h3>
+          </div>
+          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:12px;">
+            Ориентиры без жёстких диет: ≥400 г овощей и фруктов (без картофеля), рыба 2× в нед. и разнообразие растений.
+          </div>
+          <div class="bar-row tabular">
+            <div class="bar-head"><span>🥗 Овощи и фрукты</span><span>${nq.avgVegFruitG} / ${nq.vegTargetG} г/день ${qualPill(nq.avgVegFruitG >= 350, nq.avgVegFruitG >= nq.vegTargetG ? 'норма ✓' : `${pct(nq.avgVegFruitG, nq.vegTargetG)}%`)}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct(nq.avgVegFruitG, nq.vegTargetG)}%; background:#168A56;"></div></div>
+          </div>
+          ${nq.fishTarget > 0 ? `
+            <div class="bar-row tabular">
+              <div class="bar-head"><span>🐟 Рыба и морепродукты</span><span>${nq.fishCount} / ${nq.fishTarget} раз за период ${qualPill(nq.fishCount >= nq.fishTarget, nq.fishCount >= nq.fishTarget ? 'норма ✓' : `ещё ${nq.fishTarget - nq.fishCount}`)}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct(nq.fishCount, nq.fishTarget)}%; background:#0284C7;"></div></div>
+            </div>
+          ` : ''}
+          <div class="bar-row tabular" style="margin-bottom:0;">
+            <div class="bar-head"><span>🌈 Разнообразие растений</span><span>${nq.plantDiversityCount} / ${nq.plantDiversityTarget} видов ${qualPill(nq.plantDiversityCount >= 20, nq.plantDiversityCount >= nq.plantDiversityTarget ? 'отлично ✓' : `${pct(nq.plantDiversityCount, nq.plantDiversityTarget)}%`)}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct(nq.plantDiversityCount, nq.plantDiversityTarget)}%; background:#D97706;"></div></div>
           </div>
         </div>
 
@@ -9308,6 +9336,8 @@
     const cookedInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
     const basePortion = Number(entry.portionFactor) || 1;
     const displayPortions = Math.max(1, Number((basePortion + (Number(entry.extraGuests) || 0)).toFixed(1)));
+    const lightenInfo = window.RationEngine.getLightenRecipeEdits(r, state.profile.dislikes);
+    const lightenKcalLabel = lightenInfo.totalDKcal < 0 ? `${Math.round(lightenInfo.totalDKcal * scale)} ккал` : 'меньше жира';
 
     document.getElementById('modal-body').innerHTML = `
       <div class="recipe-per100-banner tabular">
@@ -9340,7 +9370,10 @@
             ? `ИНГРЕДИЕНТЫ НА КАСТРЮЛЮ (${potDays} дня · ×${Number((displayPortions * potDays).toFixed(1))})`
             : `ИНГРЕДИЕНТЫ (${displayPortions > 1 ? `на кастрюлю · ${displayPortions} порц.` : 'на 1 порцию'})`}
         </div>
-        ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px; display:inline-flex; align-items:center; gap:4px;">${window.Visuals.icon('undo', 12)} Сбросить замены</button>` : ''}
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${lightenInfo.changes.length > 0 ? `<button type="button" id="btn-lighten-recipe" class="ing-swap-trigger" style="background:#EFF9F3; border-color:#C5E8D5; color:#0F6E43;">🌿 Облегчить (${lightenKcalLabel})</button>` : ''}
+          ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px; display:inline-flex; align-items:center; gap:4px;">${window.Visuals.icon('undo', 12)} Сбросить замены</button>` : ''}
+        </div>
       </div>
       <div style="font-size:12px; color:var(--ink-muted); margin-bottom:10px;">
         Нажми <strong>⇄ Заменить</strong> или <strong>− / +</strong> - корзина и БЖУ обновятся сами.
@@ -9427,6 +9460,17 @@
       entry.extraGuests = Math.min(8, (Number(entry.extraGuests) || 0) + 1);
       render();
       openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+    });
+
+    document.getElementById('btn-lighten-recipe')?.addEventListener('click', () => {
+      if (!lightenInfo.changes.length) return;
+      if (!state.recipeEdits) state.recipeEdits = {};
+      if (!state.recipeEdits[r.id]) state.recipeEdits[r.id] = {};
+      Object.assign(state.recipeEdits[r.id], lightenInfo.edits);
+      render();
+      openRecipeModal(recipeId, dayIdx, mealKey, -1);
+      const names = lightenInfo.changes.map(c => c.toName).slice(0, 2).join(', ');
+      showToast(`🌿 Облегчили: ${names}${lightenInfo.changes.length > 2 ? '…' : ''} (${lightenKcalLabel})`);
     });
 
     // События внутри модалки рецепта
