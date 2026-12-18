@@ -810,6 +810,13 @@
     } catch (_) {}
   }
 
+  function sanitizeMacroPer100(val) {
+    let n = Number(val) || 0;
+    if (n <= 0) return 0;
+    while (n > 100) n = n / 10;
+    return Number(n.toFixed(1));
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -828,6 +835,41 @@
         profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
       };
       if (!loaded.plan && loaded.view === 'wizard') loaded.step = 1;
+
+      const healFood = (it) => {
+        if (!it || it.unit === 'шт') return it;
+        if (it.p > 100 || it.f > 100 || it.c > 100) {
+          it.p = sanitizeMacroPer100(it.p);
+          it.f = sanitizeMacroPer100(it.f);
+          it.c = sanitizeMacroPer100(it.c);
+        }
+        return it;
+      };
+      if (Array.isArray(loaded.customFoods)) loaded.customFoods = loaded.customFoods.map(healFood);
+      if (Array.isArray(loaded.recentFoods)) loaded.recentFoods = loaded.recentFoods.map(healFood);
+      if (loaded.dayExtras && typeof loaded.dayExtras === 'object') {
+        Object.values(loaded.dayExtras).forEach(arr => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach(ex => {
+            if (!ex || ex.unit === 'шт') return;
+            const qty = Number(ex.qty) || 0;
+            if (ex.per100 && (ex.per100.p > 100 || ex.per100.f > 100 || ex.per100.c > 100)) {
+              ex.per100.p = sanitizeMacroPer100(ex.per100.p);
+              ex.per100.f = sanitizeMacroPer100(ex.per100.f);
+              ex.per100.c = sanitizeMacroPer100(ex.per100.c);
+              if (qty > 0) {
+                ex.p = Math.round(ex.per100.p * qty / 100);
+                ex.f = Math.round(ex.per100.f * qty / 100);
+                ex.c = Math.round(ex.per100.c * qty / 100);
+              }
+            } else if (qty > 0 && (ex.p > qty * 1.05 || ex.f > qty * 1.05 || ex.c > qty * 1.05)) {
+              if (ex.p > qty * 1.05) ex.p = Math.round(sanitizeMacroPer100((ex.p / qty) * 100) * qty / 100);
+              if (ex.f > qty * 1.05) ex.f = Math.round(sanitizeMacroPer100((ex.f / qty) * 100) * qty / 100);
+              if (ex.c > qty * 1.05) ex.c = Math.round(sanitizeMacroPer100((ex.c / qty) * 100) * qty / 100);
+            }
+          });
+        });
+      }
       return loaded;
     } catch (_) {
       return structuredClone(defaultState);
@@ -7877,10 +7919,12 @@
     const renderModalBody = () => {
       const modalSheetEl = document.querySelector('#recipe-modal .modal-sheet');
       const modalBodyEl = document.getElementById('modal-body');
+      const pickerListEl = modalBodyEl?.querySelector('.extra-picker-list');
       const viewKey = `${mode}:${recipeSubView}`;
       const sameView = lastRenderedViewKey === viewKey;
       const prevScrollTop = (modalSheetEl && sameView) ? modalSheetEl.scrollTop : 0;
       const prevBodyScrollTop = (modalBodyEl && sameView) ? modalBodyEl.scrollTop : 0;
+      const prevPickerScrollTop = (pickerListEl && sameView) ? pickerListEl.scrollTop : 0;
       lastRenderedViewKey = viewKey;
       const q = query.trim().toLowerCase();
       const catalog = getCatalog();
@@ -9052,9 +9096,9 @@
         const name = (document.getElementById('cf-name')?.value || '').trim();
         if (!name) { showToast('Введи название продукта.'); return; }
         const qty = Math.max(1, Number(document.getElementById('cf-qty')?.value) || 40);
-        const p = Math.max(0, Number(document.getElementById('cf-p')?.value) || 0);
-        const f = Math.max(0, Number(document.getElementById('cf-f')?.value) || 0);
-        const c = Math.max(0, Number(document.getElementById('cf-c')?.value) || 0);
+        const p = sanitizeMacroPer100(Math.max(0, Number(document.getElementById('cf-p')?.value) || 0));
+        const f = sanitizeMacroPer100(Math.max(0, Number(document.getElementById('cf-f')?.value) || 0));
+        const c = sanitizeMacroPer100(Math.max(0, Number(document.getElementById('cf-c')?.value) || 0));
         const rawKcal = Number(document.getElementById('cf-kcal')?.value);
         const kcal = rawKcal > 0 ? rawKcal : Math.round(p * 4 + f * 9 + c * 4);
 
@@ -9133,12 +9177,15 @@
 
       document.getElementById('btn-save-custom-food-only')?.addEventListener('click', () => saveCustomFoodRecord(false));
       document.getElementById('btn-save-custom-food')?.addEventListener('click', () => saveCustomFoodRecord(true));
-      if (sameView && (prevScrollTop > 0 || prevBodyScrollTop > 0)) {
+      if (sameView && (prevScrollTop > 0 || prevBodyScrollTop > 0 || prevPickerScrollTop > 0)) {
+        const nextPickerListEl = modalBodyEl?.querySelector('.extra-picker-list');
         if (modalSheetEl && prevScrollTop > 0) modalSheetEl.scrollTop = prevScrollTop;
         if (modalBodyEl && prevBodyScrollTop > 0) modalBodyEl.scrollTop = prevBodyScrollTop;
+        if (nextPickerListEl && prevPickerScrollTop > 0) nextPickerListEl.scrollTop = prevPickerScrollTop;
         requestAnimationFrame(() => {
           if (modalSheetEl && prevScrollTop > 0) modalSheetEl.scrollTop = prevScrollTop;
           if (modalBodyEl && prevBodyScrollTop > 0) modalBodyEl.scrollTop = prevBodyScrollTop;
+          if (nextPickerListEl && prevPickerScrollTop > 0) nextPickerListEl.scrollTop = prevPickerScrollTop;
         });
       }
     };
