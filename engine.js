@@ -3534,14 +3534,18 @@ window.RationEngine = (() => {
       }
     };
 
+    const dataPrefix = (typeof document !== 'undefined' && document.querySelector('script[src*="data/stores.js"]'))
+      ? './data/'
+      : './';
+
     // 1) Сначала загружаем приоритетный JSON цен по сетям (store-prices-{ru,rs,me,us}.json) и метаданные даты среза
     if (force || !storePricesByCountry[targetCid] || Object.keys(storePricesByCountry[targetCid]).length === 0) {
       const bustStore = force ? `?t=${Date.now()}` : '';
       const fname = `store-prices-${targetCid}.json${bustStore}`;
       const metaName = `store-prices-meta.json${bustStore}`;
       const [storeJson, storeMetaJson] = await Promise.all([
-        fetchJson(`./${fname}`, 3500).then(r => r || fetchJson(`./data/${fname}`, 3500)),
-        fetchJson(`./${metaName}`, 2500).then(r => r || fetchJson(`./data/${metaName}`, 2500)),
+        fetchJson(`${dataPrefix}${fname}`, 3500),
+        fetchJson(`${dataPrefix}${metaName}`, 2500),
       ]);
       const sliceDate = (storeMetaJson && typeof storeMetaJson[targetCid] === 'string') ? storeMetaJson[targetCid] : STORE_PRICES_DEFAULT_DATE;
       livePriceMeta = { ...livePriceMeta, storeDateLabel: formatSliceDateLabel(sliceDate) };
@@ -3560,7 +3564,7 @@ window.RationEngine = (() => {
     if (force || !livePriceMeta.fxUpdatedAt) {
       let fxPayload = null;
       if (!force) {
-        const repoFx = (await fetchJson('./live-prices-fx.json', 3000)) || (await fetchJson('./data/live-prices-fx.json', 3000));
+        const repoFx = await fetchJson(`${dataPrefix}live-prices-fx.json`, 3000);
         if (repoFx && repoFx.scaleMultipliers) fxPayload = repoFx;
       }
       if (!fxPayload) {
@@ -3580,7 +3584,7 @@ window.RationEngine = (() => {
         }
       }
       if (!fxPayload) {
-        const fallbackFx = (await fetchJson('./live-prices-fx.json', 3000)) || (await fetchJson('./data/live-prices-fx.json', 3000));
+        const fallbackFx = await fetchJson(`${dataPrefix}live-prices-fx.json`, 3000);
         if (fallbackFx && fallbackFx.scaleMultipliers) fxPayload = fallbackFx;
       }
       if (fxPayload) {

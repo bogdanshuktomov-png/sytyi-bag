@@ -1,7 +1,9 @@
 ﻿(() => {
   const STORAGE_KEY = 'sytyi_plan_state_v3';
+  const WORKER_BASE_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
   const TG_BOT_USERNAME = 'sytyibag_bot'; // Бот в @BotFather
   const TG_APP_SHORT_NAME = 'app'; // Короткое имя Mini App из /newapp
+  let storageQuotaWarned = false;
 
   const uiIcon = (name, cls = 'ui-icon-sm') => `<img class="${cls}" src="icon_${name}.png" alt="" decoding="async" />`;
   const macroPills = (kcal, p, f, c, { showKcal = true, large = false, unit = '' } = {}) => {
@@ -934,7 +936,7 @@
     return false;
   }
 
-  const REMINDERS_WORKER_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
+  const REMINDERS_WORKER_URL = WORKER_BASE_URL;
   const VAPID_PUBLIC_KEY = 'BB9DcXuM19EMMCjRVlYu9ZW50Q6y1yxGUeJ95wnv4wYgCnt9Col7XXWegq4q9u70bDiyV-qgNDwnfbC6UgL-Y7o';
   let remindersSyncTimer = null;
 
@@ -1114,7 +1116,7 @@
       const reg = await navigator.serviceWorker.ready;
       await reg.showNotification('Сытый Бэг — Напоминание', {
         body: todayInfo.morningText?.slice(0, 140) || 'Пора готовить по плану.',
-        icon: './assets/brand_logo.png',
+        icon: './brand_logo.png',
       });
       showToast('🔔 Локальное уведомление отправлено.');
     } catch (_) {
@@ -1397,7 +1399,16 @@
   function saveState() {
     syncActivePlanToFoodHistory();
     state._updatedAt = Date.now();
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      if (!storageQuotaWarned) {
+        storageQuotaWarned = true;
+        try {
+          showToast('Память браузера заполнена — часть изменений может не сохраниться. Очистите старые данные в настройках.');
+        } catch (_) {}
+      }
+    }
     scheduleCloudSync();
     scheduleRemindersSync();
   }
@@ -4962,7 +4973,7 @@
         btn.textContent = '...';
         try {
           const uid = getAnalyticsUid();
-          const resp = await fetch('https://sytyi-bag-perek.bogdanshuktomov.workers.dev/v1/stars/invoice', {
+          const resp = await fetch(`${WORKER_BASE_URL}/v1/stars/invoice`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ amount, uid }),
@@ -7159,7 +7170,7 @@
           localStorage.setItem('sytyi_bag_fb_contact', contact);
         } catch (_) {}
 
-        const resp = await fetch('https://sytyi-bag-perek.bogdanshuktomov.workers.dev/v1/feedback', {
+        const resp = await fetch(`${WORKER_BASE_URL}/v1/feedback`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -7294,7 +7305,7 @@
       : (activePlanMeals.includes('lunch') ? 'lunch' : activePlanMeals[0]);
     let query = '';
     let activeCat = 'all';
-    const PEREK_PROXY_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
+    const PEREK_PROXY_URL = WORKER_BASE_URL;
     let offQuery = '';
     let offResults = [];
     let offLoading = false;
@@ -7769,11 +7780,20 @@
         const body = {};
         if (cleanText) body.text = cleanText;
         if (imageDataUrl) body.image = imageDataUrl;
-        let resp = await fetch(`${PEREK_PROXY_URL}/v1/parse`, {
+        const fetchWithTimeout = async (url, opts = {}, ms = 25000) => {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), ms);
+          try {
+            return await fetch(url, { ...opts, signal: ctrl.signal });
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        let resp = await fetchWithTimeout(`${PEREK_PROXY_URL}/v1/parse`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        });
+        }, 30000);
         if (resp.status === 429) {
           throw new Error('Лимит ИИ-разборов на сегодня/месяц исчерпан - воспользуйся обычным поиском выше.');
         }
@@ -7784,7 +7804,7 @@
           const stMap = { recognizing: 'Распознаю блюда...', researching: 'Уточняю граммовки и КБЖУ...', composition: 'Финализирую состав...' };
           aiParseStage = stMap[data.stage] || 'Обрабатываю...';
           renderModalBody();
-          resp = await fetch(`${PEREK_PROXY_URL}/v1/parse/${encodeURIComponent(data.id)}?wait=15`);
+          resp = await fetchWithTimeout(`${PEREK_PROXY_URL}/v1/parse/${encodeURIComponent(data.id)}?wait=15`, {}, 25000);
           data = await resp.json().catch(() => ({}));
         }
         if (!resp.ok && resp.status !== 200) {
@@ -9782,7 +9802,7 @@
       const lastPing = localStorage.getItem('sytyi_bag_ping_day');
       if (lastPing === today) return;
       const uid = getAnalyticsUid();
-      fetch('https://sytyi-bag-perek.bogdanshuktomov.workers.dev/v1/ping', {
+      fetch(`${WORKER_BASE_URL}/v1/ping`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

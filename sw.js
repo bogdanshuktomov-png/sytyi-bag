@@ -1,5 +1,5 @@
-// Лёгкий офлайн-кэш «Сытый Бэг» - HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
-const CACHE_NAME = 'sytyi-bag-cache-v191';
+﻿// Лёгкий офлайн-кэш «Сытый Бэг» - HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
+const CACHE_NAME = 'sytyi-bag-cache-v192';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -26,11 +26,13 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(req)
         .then(resp => {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then(c => c.put(req, clone));
+          if (resp && resp.ok && resp.type === 'basic') {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then(c => c.put(req, clone));
+          }
           return resp;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then(cached => cached || new Response('Offline', { status: 503, statusText: 'Offline' })))
     );
     return;
   }
@@ -39,7 +41,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(req).then(cached => {
       const fetchPromise = fetch(req).then(resp => {
-        if (resp && resp.ok) {
+        if (resp && resp.ok && resp.type === 'basic') {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then(c => c.put(req, clone));
         }
@@ -63,8 +65,8 @@ self.addEventListener('push', event => {
   const title = data.title || 'Сытый Бэг — Напоминание';
   const options = {
     body: data.body || 'Загляните в план питания на сегодня.',
-    icon: './assets/brand_logo.png',
-    badge: './assets/brand_logo.png',
+    icon: './brand_logo.png',
+    badge: './brand_logo.png',
     tag: data.tag || 'sytyi-bag-reminder',
     renotify: true,
     data: { url: data.url || './' },
