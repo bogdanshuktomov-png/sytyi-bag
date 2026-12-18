@@ -3396,7 +3396,7 @@
         <div class="diary-head diary-head-compact">
           <div class="diary-title">🔥 КБЖУ${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
           <div class="diary-head-pills">
-            <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:var(--brand); color:var(--brand);">📅 Календарь</button>
+            <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:rgba(22,138,86,0.35); color:var(--brand); background:var(--brand-soft);">📅 Календарь</button>
             <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
           </div>
         </div>
@@ -4004,7 +4004,7 @@
     return `
       <div class="panel">
         <div class="fridge-hero-banner">
-          <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="lazy" decoding="async" />
+          <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="eager" decoding="async" />
           <div style="flex:1; min-width:180px;">
             <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:4px;">
               <h3 style="margin:0; font-size:17px; font-weight:700;">🧊 Остатки после Недели ${state.weekNumber}</h3>
@@ -4019,7 +4019,7 @@
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:10px; margin:12px 0;">
-          <button id="btn-carryover-next-week" class="btn-primary" style="width:auto; min-height:42px; padding:10px 18px; font-size:14px;">
+          <button id="btn-carryover-next-week" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; padding:10px 18px; font-size:14px;">
             Перенести остатки в Неделю ${state.weekNumber + 1} ${window.Visuals.icon('arrowRight', 16)}
           </button>
           ${(state.weekNumber > 1 || hasCarryover) ? `
@@ -4067,7 +4067,7 @@
           Отметь продукты, которые уже есть в холодильнике прямо сейчас - пересоберём текущую неделю вокруг них и вычеркнем из чека.
         </p>
 
-        <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: говядина, курица, творог, кабачок, цветная капуста..." value="${escapeHtml(state.fridgeSearch)}" />
+        <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, говядина, творог, овощи..." value="${escapeHtml(state.fridgeSearch)}" />
         ${!(state.fridgeSearch || '').trim() ? `
           <div class="extras-suggest-chips" style="margin-top:8px; margin-bottom:4px;">
             ${FRIDGE_CAT_TABS.map(t => `
