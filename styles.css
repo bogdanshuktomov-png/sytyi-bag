@@ -9342,3 +9342,16 @@ html.theme-dark .day-heading::after {
     animation: none !important;
   }
 }
+
+/* Compact swipe-down sheet for «Добавить продукт в дневник» */
+@media (max-width: 599px) {
+  #recipe-modal.is-compact-sheet #modal-header-std {
+    display: none !important;
+  }
+  #recipe-modal.is-compact-sheet .modal-sheet {
+    padding-top: 22px;
+  }
+  #recipe-modal.is-compact-sheet .modal-body {
+    padding-top: 4px;
+  }
+}

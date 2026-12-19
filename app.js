@@ -514,7 +514,7 @@
     const finishClose = () => {
       modalCloseTimer = null;
       modal.classList.add('hidden');
-      modal.classList.remove('is-closing', 'is-swipe-closing', 'is-steady', 'kb-open');
+      modal.classList.remove('is-closing', 'is-swipe-closing', 'is-steady', 'kb-open', 'is-compact-sheet');
       modal.style.removeProperty('--modal-vv-height');
       modal.style.removeProperty('--modal-vv-top');
       modal.style.removeProperty('opacity');
@@ -7412,13 +7412,16 @@
 
   // ===== Модалка «Добавить съеденное (добор / свой продукт / свой рецепт в план)» =====
   function openExtraModal(dayIdx, opts = {}) {
+    const modalEl = document.getElementById('recipe-modal');
+    const isRecipeMode = opts.initialMode === 'recipe';
+    if (modalEl) modalEl.classList.toggle('is-compact-sheet', !isRecipeMode);
     document.getElementById('modal-hero').classList.add('hidden');
     document.getElementById('modal-header-std').classList.remove('hidden');
-    document.getElementById('modal-emoji').textContent = opts.initialMode === 'recipe' ? '🍳' : '🍬';
-    document.getElementById('modal-title').textContent = opts.initialMode === 'recipe' ? 'Создать свой рецепт' : 'Добавить продукт в дневник';
-    document.getElementById('modal-subtitle').textContent = opts.initialMode === 'recipe'
+    document.getElementById('modal-emoji').textContent = isRecipeMode ? '🍳' : '🍬';
+    document.getElementById('modal-title').textContent = isRecipeMode ? 'Создать свой рецепт' : 'Добавить продукт в дневник';
+    document.getElementById('modal-subtitle').textContent = isRecipeMode
       ? 'Собери блюдо из продуктов - сохранится в «Мои рецепты»'
-      : `${state.plan?.days[dayIdx]?.dayName || 'Сегодня'} · внеплановый перекус или поиск продукта`;
+      : '';
 
     let mode = opts.initialMode || 'search'; // 'search' | 'off' | 'recipe' | 'custom'
     let diaryMealKey = opts.diaryMealKey || 'extra';
