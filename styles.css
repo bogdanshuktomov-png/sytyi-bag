@@ -4372,31 +4372,37 @@ html.theme-dark .taste-leg-pill.exclude {
 .menu-carousel-viewport {
   overflow-x: clip;
   position: relative;
-  display: flow-root;
+  margin-top: 14px;
 }
 
 .menu-carousel-track {
   position: relative;
-  display: flow-root;
+  width: 100%;
+}
+
+.menu-carousel-active,
+.menu-carousel-peek {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .menu-carousel-active {
   position: relative;
-  width: 100%;
-  display: flow-root;
 }
 
 .menu-carousel-peek {
   position: absolute;
   top: 0;
-  width: 100%;
-  display: flow-root;
+  left: 0;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
 .menu-carousel-peek.is-prev {
+  left: auto;
   right: calc(100% + 14px);
 }
 
@@ -5645,7 +5651,7 @@ html.theme-dark .cart-home-fridge-img {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 14px 0 4px;
+  margin: 0 0 4px;
   flex-wrap: wrap;
 }
 
