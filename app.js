@@ -3214,7 +3214,7 @@
           return `
             <div class="meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
-                <img src="${photo}" alt="${r.name}" loading="${isPeek ? 'lazy' : 'eager'}" decoding="async" />
+                <img src="${photo}" alt="${r.name}" loading="eager" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
                   ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
