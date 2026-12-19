@@ -498,7 +498,148 @@
     }
   }
 
+  let activeCookWakeLock = null;
+  let activeCookTimer = null; // { intervalId, totalSec, remSec, paused, label }
+
+  function stopCookModeResources() {
+    if (activeCookTimer?.intervalId) {
+      clearInterval(activeCookTimer.intervalId);
+    }
+    activeCookTimer = null;
+    if (activeCookWakeLock) {
+      try { activeCookWakeLock.release?.(); } catch (_) {}
+      activeCookWakeLock = null;
+    }
+  }
+
+  function linkifyStepTimers(rawText) {
+    const escaped = escapeHtml(rawText);
+    return escaped.replace(/(\d{1,3})(?:\s*[–\-]\s*(\d{1,3}))?\s*(мин(?:ут[уыа]?)?|час(?:а|ов)?)/gi, (full, n1, n2, unit) => {
+      const val = Number(n2 || n1);
+      if (!Number.isFinite(val) || val <= 0 || val > 240) return full;
+      const isHour = /^час/i.test(unit);
+      const sec = isHour ? val * 3600 : val * 60;
+      const lbl = `${n1}${n2 ? `–${n2}` : ''} ${isHour ? 'ч' : 'мин'}`;
+      return `<button type="button" class="cook-timer-chip" data-cook-timer-sec="${sec}" data-cook-timer-label="${lbl}" title="Запустить таймер">⏱ ${full}</button>`;
+    });
+  }
+
+  function formatTimerMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function bindCookModeControls(scopeEl) {
+    if (!scopeEl) return;
+    const renderTimerBar = () => {
+      let bar = scopeEl.querySelector('.cook-active-timer-bar');
+      if (!activeCookTimer) {
+        if (bar) bar.remove();
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'cook-active-timer-bar';
+        const hint = scopeEl.querySelector('.recipe-cook-hint');
+        if (hint) hint.after(bar);
+        else scopeEl.prepend(bar);
+      }
+      bar.classList.toggle('is-paused', Boolean(activeCookTimer.paused));
+      bar.innerHTML = `
+        <div class="cook-active-timer-left">
+          ${uiIcon('clock')}
+          <div>
+            <div class="cook-active-timer-time tabular">${formatTimerMMSS(activeCookTimer.remSec)}</div>
+            <div style="font-size:11px; color:var(--ink-muted); font-weight:700;">${escapeHtml(activeCookTimer.label || 'Таймер готовки')}</div>
+          </div>
+        </div>
+        <div class="cook-active-timer-actions">
+          <button type="button" class="btn-secondary" data-timer-toggle style="min-height:32px; padding:4px 10px; font-size:12px;">${activeCookTimer.paused ? '▶' : '⏸'}</button>
+          <button type="button" class="btn-secondary" data-timer-stop style="min-height:32px; padding:4px 10px; font-size:12px; color:#DC2626;">✕</button>
+        </div>
+      `;
+      bar.querySelector('[data-timer-toggle]')?.addEventListener('click', () => {
+        if (!activeCookTimer) return;
+        activeCookTimer.paused = !activeCookTimer.paused;
+        triggerHaptic('selection');
+        renderTimerBar();
+      });
+      bar.querySelector('[data-timer-stop]')?.addEventListener('click', () => {
+        if (activeCookTimer?.intervalId) clearInterval(activeCookTimer.intervalId);
+        activeCookTimer = null;
+        renderTimerBar();
+      });
+    };
+
+    scopeEl.querySelectorAll('[data-cook-timer-sec]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const sec = Number(btn.dataset.cookTimerSec) || 60;
+        const label = btn.dataset.cookTimerLabel || `${Math.round(sec / 60)} мин`;
+        if (activeCookTimer?.intervalId) clearInterval(activeCookTimer.intervalId);
+        activeCookTimer = {
+          totalSec: sec,
+          remSec: sec,
+          paused: false,
+          label: `Таймер: ${label}`,
+          intervalId: setInterval(() => {
+            if (!activeCookTimer || activeCookTimer.paused) return;
+            activeCookTimer.remSec -= 1;
+            if (activeCookTimer.remSec <= 0) {
+              clearInterval(activeCookTimer.intervalId);
+              const doneLabel = activeCookTimer.label;
+              activeCookTimer = null;
+              triggerHaptic('success');
+              showToast(`⏰ Готово! ${doneLabel}`);
+            }
+            renderTimerBar();
+          }, 1000),
+        };
+        triggerHaptic('light');
+        showToast(`Таймер запущен на ${label}`);
+        renderTimerBar();
+      });
+    });
+
+    const wlBtn = scopeEl.querySelector('[data-cook-wakelock]');
+    if (wlBtn) {
+      wlBtn.classList.toggle('active', Boolean(activeCookWakeLock));
+      wlBtn.addEventListener('click', async () => {
+        if (!('wakeLock' in navigator)) {
+          showToast('Твой браузер не поддерживает удержание экрана.');
+          return;
+        }
+        if (activeCookWakeLock) {
+          try { await activeCookWakeLock.release(); } catch (_) {}
+          activeCookWakeLock = null;
+          wlBtn.classList.remove('active');
+          showToast('Автоблокировка экрана снова включена.');
+        } else {
+          try {
+            activeCookWakeLock = await navigator.wakeLock.request('screen');
+            activeCookWakeLock.addEventListener?.('release', () => {
+              activeCookWakeLock = null;
+              wlBtn.classList.remove('active');
+            });
+            wlBtn.classList.add('active');
+            triggerHaptic('light');
+            showToast('☀️ Экран не погаснет, пока открыт рецепт.');
+          } catch (_) {
+            showToast('Не удалось удержать экран включённым.');
+          }
+        }
+      });
+    }
+
+    if (activeCookTimer) renderTimerBar();
+  }
+
   function closeRecipeModal(viaSwipe = false) {
+    stopCookModeResources();
     if (typeof activeBarcodeStop === 'function') {
       try { activeBarcodeStop(); } catch (_) {}
       activeBarcodeStop = null;
@@ -3099,15 +3240,6 @@
           ${state.activeTab === 'settings' ? renderSettingsTab(summary, budget) : ''}
         </div>
 
-        ${!isStoreFocus && state.activeTab !== 'settings' ? `
-          <div class="feedback-cta-bar">
-            <div class="feedback-cta-copy">
-              <div class="feedback-cta-title">💡 Делаем «Сытый Бэг» ещё круче!</div>
-              <div class="feedback-cta-sub">Есть идея, не хватает магазина или нашёлся косяк? Напиши сюда - читаем каждое сообщение.</div>
-            </div>
-            <button type="button" class="btn-secondary feedback-cta-btn" data-open-feedback>Предложить идею →</button>
-          </div>
-        ` : ''}
       </div>
       </div>
     `;
@@ -3162,8 +3294,8 @@
           return `
             <div class="defrost-banner">
               <div class="defrost-banner-head">
-                <span class="defrost-banner-title">❄️ Достать на завтра (${nextDay.dayShort})</span>
-                <button type="button" class="defrost-banner-link" data-goto-reminders="1">Напомнить ⏰</button>
+                <span class="defrost-banner-title" style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('freeze')} Достать на завтра (${nextDay.dayShort})</span>
+                <button type="button" class="defrost-banner-link" data-goto-reminders="1" style="display:inline-flex; align-items:center; gap:4px;">Напомнить ${uiIcon('clock')}</button>
               </div>
               <div class="defrost-chips">
                 ${defrostList.map(item => `
@@ -3225,7 +3357,7 @@
                     ${entry.isSoupPotCookDay ? `<span class="soup-pot-badge">🍲 Кастрюля (${entry.soupPotDays || 2} дн.)</span>` : ''}
                     ${entry.isSoupPotRepeat ? '<span class="soup-repeat-badge">♻️ Из кастрюли</span>' : ''}
                     ${r.isEdited ? '<span class="meal-type-glass" style="background:rgba(217,119,6,0.94);">✏️ Изменён состав</span>' : ''}
-                    ${r.trend2026 ? '<span class="meal-type-glass" style="background:rgba(5,150,105,0.92);">2026</span>' : ''}
+                    ${r.trend2026 ? '<span class="meal-type-glass" style="background:rgba(5,150,105,0.92);">Новинка</span>' : ''}
                     ${entry.isBatchCookDay ? '<span class="batch-badge">На 2 дня</span>' : ''}
                     ${entry.isBatchRepeat ? '<span class="batch-badge">Из заготовки</span>' : ''}
                   </div>
@@ -3236,6 +3368,11 @@
                   <div class="meal-title-row">
                     <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0">${r.name}</h3>
                     <div class="meal-vote-btns">
+                      ${(() => {
+                        const lockKey = `${day.dayIndex}_${mealKey}`;
+                        const isLocked = Boolean(state.lockedMeals?.[lockKey]);
+                        return `<button type="button" class="vote-btn ${isLocked ? 'active-lock' : ''}" data-lock-meal="${lockKey}" title="${isLocked ? 'Открепить блюдо (сможет меняться при обновлении)' : 'Закрепить блюдо (не менять при обновлении меню)'}">${isLocked ? '🔒' : '🔓'}</button>`;
+                      })()}
                       <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'like' ? 'active-like' : ''}" data-vote-recipe="${r.id}" data-vote-dir="like" title="Любимое блюдо (показывать чаще)">❤️</button>
                       <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'dislike' ? 'active-dislike' : ''}" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
                     </div>
@@ -3465,6 +3602,11 @@
                 }).join('')}
               </div>
             </div>
+            ${fact.remaining.p >= 15 ? `
+              <button type="button" class="diary-boost-chip" data-open-extra-boost="${day.dayIndex}">
+                ${uiIcon('bolt')} Чем добить ${Math.round(fact.remaining.p)} г белка?
+              </button>
+            ` : ''}
           `;
         })()}
       </div>
@@ -3845,7 +3987,12 @@
     }
 
     const grouped = {};
+    const collapsedOwned = [];
     allItems.forEach(item => {
+      if (item.owned) {
+        collapsedOwned.push(item);
+        return;
+      }
       if (!grouped[item.cat]) grouped[item.cat] = [];
       grouped[item.cat].push(item);
     });
@@ -3990,6 +4137,22 @@
           }).join('')}
         </div>
       `).join('')}
+      ${collapsedOwned.length > 0 && !(state.cartSplitMode && summary.multiStoreSplit) ? `
+        <details class="store-bought-box" style="margin-top:8px;">
+          <summary>✓ Уже дома / отмечено (${collapsedOwned.length})</summary>
+          <div style="margin-top:8px;">
+            ${collapsedOwned.map(item => `
+              <div class="shop-item owned" data-toggle-owned="${item.id}">
+                <div class="shop-item-left">
+                  <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
+                  <span style="font-weight:700; font-size:14px;">${item.name} ${item.fromFridge ? '<span class="fridge-pill-soft">дома</span>' : ''}</span>
+                </div>
+                <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      ` : ''}
     `;
   }
 
@@ -4736,12 +4899,33 @@
     });
 
     document.getElementById('btn-regen-week')?.addEventListener('click', () => {
+      const savedLocked = {};
+      if (state.lockedMeals && state.plan?.days) {
+        Object.keys(state.lockedMeals).forEach(lk => {
+          if (!state.lockedMeals[lk]) return;
+          const idx = lk.indexOf('_');
+          if (idx < 0) return;
+          const dIdx = Number(lk.slice(0, idx));
+          const mKey = lk.slice(idx + 1);
+          const prevEntry = state.plan.days[dIdx]?.meals?.[mKey];
+          if (prevEntry && !prevEntry.skipped) savedLocked[lk] = { dIdx, mKey, entry: JSON.parse(JSON.stringify(prevEntry)) };
+        });
+      }
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+      let restoredCount = 0;
+      Object.values(savedLocked).forEach(({ dIdx, mKey, entry }) => {
+        if (state.plan?.days?.[dIdx]?.meals) {
+          state.plan.days[dIdx].meals[mKey] = entry;
+          restoredCount++;
+        }
+      });
       resetOwnedFromFridge();
       state.activeDay = 0;
       state.activeTab = 'menu';
       render();
-      showToast(`Обновили блюда в меню на цикл ${state.weekNumber}`);
+      showToast(restoredCount > 0
+        ? `Меню обновлено (сохранили ${restoredCount} закреплённых блюд 🔒)`
+        : `Обновили блюда в меню на цикл ${state.weekNumber}`);
     });
 
     document.getElementById('soup-pot-toggle')?.addEventListener('change', e => {
@@ -5317,6 +5501,32 @@
       el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
     });
 
+    // Закрепление любимого блюда (🔒 не меняется при «Обновить блюда в меню»)
+    document.querySelectorAll('[data-lock-meal]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const lk = btn.dataset.lockMeal;
+        if (!state.lockedMeals) state.lockedMeals = {};
+        if (state.lockedMeals[lk]) {
+          delete state.lockedMeals[lk];
+          showToast('Блюдо откреплено — может меняться при обновлении.');
+        } else {
+          state.lockedMeals[lk] = true;
+          showToast('🔒 Блюдо закреплено — не сбросится при обновлении меню.');
+        }
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        render();
+      });
+    });
+
+    // Быстрый добор белка из Дневника
+    document.querySelectorAll('[data-open-extra-boost]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        openExtraModal(Number(btn.dataset.openExtraBoost), { diaryMealKey: 'extra' });
+      });
+    });
+
     // Дообучение вкусовой карты прямо из Меню (❤️ любимое / 👎 не предлагать + заменить)
     document.querySelectorAll('[data-vote-recipe]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -5602,6 +5812,7 @@
     document.querySelectorAll('[data-fridge-id]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!state.profile.fridgeIds) state.profile.fridgeIds = [];
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         const fid = btn.dataset.fridgeId;
         const wasSelected = state.profile.fridgeIds.includes(fid);
         toggleArr(state.profile.fridgeIds, fid);
@@ -9484,7 +9695,7 @@
     const stepsHtml = r.steps.map((s, i) => `
       <li class="recipe-step-item" data-step-toggle>
         <span class="recipe-step-num">${i + 1}</span>
-        <span class="recipe-step-text">${escapeHtml(s)}</span>
+        <span class="recipe-step-text">${linkifyStepTimers(s)}</span>
       </li>
     `).join('');
     const plates = window.RationEngine.calcMemberPlateBreakdown(r, entry, state.profile);
@@ -9586,9 +9797,12 @@
       <div class="recipe-cook-card">
         <div class="recipe-cook-header">
           <div class="recipe-cook-title">👨‍🍳 Как готовить</div>
-          <span class="recipe-cook-badge tabular">⏱️ ${r.time} мин · ${r.steps.length} шаг${r.steps.length === 1 ? '' : r.steps.length < 5 ? 'а' : 'ов'}</span>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="cook-wakelock-btn" data-cook-wakelock>☀️ Экран не гаснет</button>
+            <span class="recipe-cook-badge tabular">⏱️ ${r.time} мин · ${r.steps.length} шаг${r.steps.length === 1 ? '' : r.steps.length < 5 ? 'а' : 'ов'}</span>
+          </div>
         </div>
-        <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное во время готовки</div>
+        <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное, или на время (например, 15 мин) — запустится таймер</div>
         <ol class="recipe-steps-cards">${stepsHtml}</ol>
         ${r.tip ? `
           <div class="recipe-chef-tip">
@@ -9612,15 +9826,18 @@
         const freshStepsHtml = freshR.steps.map((s, i) => `
           <li class="recipe-step-item" data-step-toggle>
             <span class="recipe-step-num">${i + 1}</span>
-            <span class="recipe-step-text">${escapeHtml(s)}</span>
+            <span class="recipe-step-text">${linkifyStepTimers(s)}</span>
           </li>
         `).join('');
         card.innerHTML = `
           <div class="recipe-cook-header">
             <div class="recipe-cook-title">👨‍🍳 Как готовить</div>
-            <span class="recipe-cook-badge tabular">⏱️ ${freshR.time} мин · ${freshR.steps.length} шаг${freshR.steps.length === 1 ? '' : freshR.steps.length < 5 ? 'а' : 'ов'}</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="cook-wakelock-btn" data-cook-wakelock>☀️ Экран не гаснет</button>
+              <span class="recipe-cook-badge tabular">⏱️ ${freshR.time} мин · ${freshR.steps.length} шаг${freshR.steps.length === 1 ? '' : freshR.steps.length < 5 ? 'а' : 'ов'}</span>
+            </div>
           </div>
-          <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное во время готовки</div>
+          <div class="recipe-cook-hint">Нажимай на шаг, чтобы отмечать выполненное, или на время (например, 15 мин) — запустится таймер</div>
           <ol class="recipe-steps-cards">${freshStepsHtml}</ol>
           ${freshR.tip ? `
             <div class="recipe-chef-tip">
@@ -9635,8 +9852,11 @@
             try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
           });
         });
+        bindCookModeControls(card);
       });
     }
+
+    bindCookModeControls(document.querySelector('#modal-body .recipe-cook-card'));
 
     document.querySelectorAll('[data-step-toggle]').forEach(el => {
       el.addEventListener('click', () => {
