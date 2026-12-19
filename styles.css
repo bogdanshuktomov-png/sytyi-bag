@@ -4372,21 +4372,25 @@ html.theme-dark .taste-leg-pill.exclude {
 .menu-carousel-viewport {
   overflow-x: clip;
   position: relative;
+  display: flow-root;
 }
 
 .menu-carousel-track {
   position: relative;
+  display: flow-root;
 }
 
 .menu-carousel-active {
   position: relative;
   width: 100%;
+  display: flow-root;
 }
 
 .menu-carousel-peek {
   position: absolute;
   top: 0;
   width: 100%;
+  display: flow-root;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
