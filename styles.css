@@ -9207,3 +9207,115 @@ html.theme-dark .day-heading::after {
   background: linear-gradient(90deg, rgba(230, 126, 34, 0.72), rgba(22, 138, 86, 0.68));
   box-shadow: 0 0 12px rgba(230, 126, 34, 0.25);
 }
+
+/* ===== 60fps Entrance & Chart Animations (Итоги, Меню, Остатки) ===== */
+@keyframes chartBarGrowX {
+  from {
+    transform: scaleX(0);
+    opacity: 0.65;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes kpiPopUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes mealCardRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes valuePillPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes chipSelectBounce {
+  0% { transform: scale(0.94); }
+  55% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.anim-cards-enter .bar-fill,
+.anim-cards-enter .diary-bar-fill,
+.anim-cards-enter .store-progress-fill {
+  transform-origin: left center;
+  animation: chartBarGrowX 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-cards-enter .bar-row:nth-child(2) .bar-fill { animation-delay: 0.05s; }
+.anim-cards-enter .bar-row:nth-child(3) .bar-fill { animation-delay: 0.10s; }
+.anim-cards-enter .bar-row:nth-child(4) .bar-fill { animation-delay: 0.15s; }
+.anim-cards-enter .bar-row:nth-child(5) .bar-fill { animation-delay: 0.20s; }
+
+.anim-cards-enter .kpi-card,
+.anim-cards-enter .fridge-v2-hero,
+.anim-cards-enter .settings-v2-profile-card {
+  animation: kpiPopUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-cards-enter .kpi-card:nth-child(2) { animation-delay: 0.06s; }
+
+.anim-cards-enter .menu-carousel-active .meal-card {
+  animation: mealCardRise 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.anim-cards-enter .menu-carousel-active .meal-card:nth-child(2) { animation-delay: 0.05s; }
+.anim-cards-enter .menu-carousel-active .meal-card:nth-child(3) { animation-delay: 0.10s; }
+.anim-cards-enter .menu-carousel-active .meal-card:nth-child(4) { animation-delay: 0.15s; }
+.anim-cards-enter .menu-carousel-active .meal-card:nth-child(5) { animation-delay: 0.20s; }
+
+.anim-cards-enter .fridge-v2-value-pill {
+  animation: valuePillPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.fridge-chip.active {
+  animation: chipSelectBounce 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.meal-footer-actions button:active,
+.fridge-v2-cat-tab:active,
+.settings-v2-row:active {
+  transform: scale(0.96);
+  transition: transform 0.1s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-cards-enter .bar-fill,
+  .anim-cards-enter .diary-bar-fill,
+  .anim-cards-enter .store-progress-fill,
+  .anim-cards-enter .fridge-v2-hero,
+  .anim-cards-enter .settings-v2-profile-card,
+  .anim-cards-enter .menu-carousel-active .meal-card,
+  .anim-cards-enter .fridge-v2-value-pill,
+  .fridge-chip.active {
+    animation: none !important;
+  }
+}
