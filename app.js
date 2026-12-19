@@ -3603,7 +3603,7 @@
               </div>
             </div>
             ${fact.remaining.p >= 15 ? `
-              <button type="button" class="diary-boost-chip" data-open-extra-boost="${day.dayIndex}">
+              <button type="button" class="diary-boost-chip" data-open-extra-boost="${day.dayIndex}" data-protein-boost="${Math.round(fact.remaining.p)}">
                 ${uiIcon('bolt')} Чем добить ${Math.round(fact.remaining.p)} г белка?
               </button>
             ` : ''}
@@ -5519,11 +5519,14 @@
       });
     });
 
-    // Быстрый добор белка из Дневника
+    // Быстрый добор белка из Дневника (сортировка по белку + авторасчёт граммов)
     document.querySelectorAll('[data-open-extra-boost]').forEach(btn => {
       btn.addEventListener('click', () => {
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-        openExtraModal(Number(btn.dataset.openExtraBoost), { diaryMealKey: 'extra' });
+        openExtraModal(Number(btn.dataset.openExtraBoost), {
+          diaryMealKey: 'extra',
+          proteinBoostTarget: Number(btn.dataset.proteinBoost) || 0,
+        });
       });
     });
 
@@ -7651,7 +7654,8 @@
       ? opts.targetMeal
       : (activePlanMeals.includes('lunch') ? 'lunch' : activePlanMeals[0]);
     let query = '';
-    let activeCat = 'all';
+    const proteinBoostTarget = Number(opts.proteinBoostTarget) || 0;
+    let activeCat = proteinBoostTarget > 0 ? '__protein_boost' : 'all';
     const PEREK_PROXY_URL = WORKER_BASE_URL;
     let offQuery = '';
     let offResults = [];
@@ -8299,6 +8303,9 @@
       const frequentList = frozenFrequentList;
       const hasRecents = recentList.length > 0;
       const cats = [
+        ...(proteinBoostTarget > 0 ? [
+          { id: '__protein_boost', label: '💪 Добор белка' },
+        ] : []),
         ...(hasRecents ? [
           { id: '__frequent', label: '⭐ Частые' },
           { id: '__recent', label: '🕒 Недавние' },
@@ -8313,7 +8320,61 @@
         { id: 'Кафе и фастфуд', label: '🍔 Кафе' },
       ];
       let filtered = [];
-      if (!q && activeCat === '__frequent') {
+      const isEdibleProteinSnack = (it) => {
+        const pVal = Number(it.p) || 0;
+        if (it.unit === 'шт') {
+          if (pVal < 5) return false;
+        } else if (pVal < 8) {
+          return false;
+        }
+        const cat = String(it.cat || '');
+        if (/бакале|круп|масла|соус|овощ|хлеб|специ/i.test(cat)) return false;
+        const name = String(it.name || '');
+        // Exclude raw cooking ingredients & dry pantry staples you can't eat straight to top up protein
+        if (/сыр(ой|ая|ое)\b|фарш|филе\s+(кур|инд|говя|свин|лосос|сёмг|форел|минт|треск)|грудк.*сыр|окороч|голень|рёбр|ребр|лопатк|вырезк|шейк|корейк|крыл|субпрод|печень\s+(кур|говя|свин)|сердечк|желудк|крупа|мука\b|макарон|спагетти|вермишел|лапша|греч|овсян|булгур|кус.?кус|пшено|перлов|ячнев|чечевиц|нут\b|горох\s+сух|фасоль\s+сух|желатин|дрожж|крахмал|какао.?порош|сода|масло\b|уксус|горчиц|томатн.*паст|сахар|соль\b|яйц[оа]\s+сыр/i.test(name)) {
+          return false;
+        }
+        // Keep explicitly edible categories or items known to be ready-to-eat
+        if (/фитнес|молочк|мои рецепты|кафе|фрукты и орехи|напитки/i.test(cat)) return true;
+        if (/протеин|творог|йогурт|скир|экспонент|кефир|ряженк|тунец|сардин|шпрот|консерв|яйц.*вар|омлет|сыр\b|моцарелл|пармезан|брынз|фета|сулугуни|батончик|печенье\s+прот|ветчин|балык|буженин|креветк|кальмар|крабов|эдамаме|хумус|арахис|миндал|кешью|грецк|тыквен.*семеч|семена\s+чиа|семена\s+льна/i.test(name)) {
+          return true;
+        }
+        return !/мясо и рыба/i.test(cat);
+      };
+      const calcBoostQty = (it) => {
+        const pVal = Math.max(1, Number(it.p) || 1);
+        if (it.unit === 'шт') {
+          return Math.max(1, Math.min(6, Math.round(proteinBoostTarget / pVal)));
+        }
+        const rawG = (proteinBoostTarget / pVal) * 100;
+        const rounded = Math.round(rawG / 5) * 5;
+        return Math.max(15, Math.min(400, rounded));
+      };
+      if (!q && activeCat === '__protein_boost' && proteinBoostTarget > 0) {
+        const pool = hasRecents ? [...frequentList, ...catalog] : catalog;
+        const seenNames = new Set();
+        filtered = pool
+          .filter(it => {
+            const k = String(it.name || '').trim().toLowerCase();
+            if (!k || seenNames.has(k)) return false;
+            if (!isEdibleProteinSnack(it)) return false;
+            seenNames.add(k);
+            return true;
+          })
+          .map(it => {
+            const bQty = calcBoostQty(it);
+            const pGain = it.unit === 'шт'
+              ? Math.round((Number(it.p) || 0) * bQty)
+              : Math.round(((Number(it.p) || 0) * bQty) / 100);
+            return { ...it, defaultQty: bQty, _boostProteinGain: pGain };
+          })
+          .sort((a, b) => {
+            const scoreA = a.unit === 'шт' ? (Number(a.p) || 0) * 1.6 : (Number(a.p) || 0);
+            const scoreB = b.unit === 'шт' ? (Number(b.p) || 0) * 1.6 : (Number(b.p) || 0);
+            return scoreB - scoreA;
+          })
+          .slice(0, 35);
+      } else if (!q && activeCat === '__frequent') {
         filtered = frequentList.slice(0, 35);
       } else if (!q && activeCat === '__recent') {
         filtered = recentList.slice(0, 35);
@@ -8412,6 +8473,11 @@
               <button type="button" class="suggest-chip ${activeCat === c.id && !q ? 'active-cat' : ''}" data-extra-cat="${c.id}" style="${activeCat === c.id && !q ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${c.label}</button>
             `).join('')}
           </div>
+          ${activeCat === '__protein_boost' && proteinBoostTarget > 0 && !q ? `
+            <div style="font-size:12px; font-weight:700; color:var(--brand-hover); background:var(--brand-soft); border:1px solid rgba(22,138,86,0.22); border-radius:10px; padding:7px 10px; margin-bottom:8px;">
+              Готовые продукты от самых белковых — вес уже посчитан под <strong>+${proteinBoostTarget} г Б</strong>
+            </div>
+          ` : ''}
           <div class="extra-picker-list">
             ${filtered.map((item, idx) => `
               <div class="extra-picker-row">
@@ -8423,7 +8489,7 @@
                       <button type="button" class="icon-btn" data-del-cf="${escapeHtml(item.id)}" title="Удалить продукт" style="width:24px; height:24px; font-size:12px;">🗑️</button>
                     ` : ''}
                   </div>
-                  <div class="extra-picker-meta tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
+                  <div class="extra-picker-meta tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: ${Math.round(item.kcal)} ккал · Б ${item.p} / Ж ${item.f} / У ${item.c}${item._boostProteinGain ? ` · <strong style="color:var(--brand);">≈ +${item._boostProteinGain} г Б</strong>` : ''}</div>
                 </div>
                 <div class="extra-picker-actions">
                   <input type="number" class="extra-qty-inp tabular" data-qty-idx="${idx}" min="1" max="2000" value="${item.defaultQty}" />
