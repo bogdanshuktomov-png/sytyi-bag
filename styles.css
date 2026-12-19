@@ -8693,3 +8693,414 @@ details > summary:active {
 .rem-row-left input[type="checkbox"]:disabled + span {
   opacity: 0.45;
 }
+
+/* ===== Stylish Redesign: Остатки (Fridge) ===== */
+.fridge-v2-hero {
+  background: linear-gradient(145deg, rgba(22, 138, 86, 0.08) 0%, var(--surface) 62%, rgba(230, 126, 34, 0.05) 100%);
+  border: 1px solid rgba(22, 138, 86, 0.18);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+html.theme-dark .fridge-v2-hero {
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.13) 0%, var(--surface) 65%, rgba(245, 158, 11, 0.06) 100%);
+  border-color: rgba(110, 231, 183, 0.22);
+}
+
+.fridge-v2-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.fridge-v2-hero-media {
+  width: 96px;
+  height: 76px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  flex-shrink: 0;
+}
+
+.fridge-v2-hero-media .fridge-hero-img {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.fridge-v2-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand);
+  margin-bottom: 3px;
+}
+
+.fridge-v2-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.fridge-v2-value-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+html.theme-dark .fridge-v2-value-pill {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6EE7B7;
+}
+
+.fridge-v2-desc {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--ink-muted);
+}
+
+.fridge-v2-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+
+.fridge-v2-manual {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.fridge-v2-search-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.fridge-v2-search-wrap .fridge-v2-search-ico {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.fridge-v2-search-wrap .text-input {
+  padding-left: 36px !important;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+/* Segmented underline category tabs — clearly separated from selectable item chips */
+.fridge-v2-cat-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.fridge-v2-cat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.fridge-v2-cat-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.fridge-v2-cat-tab:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.fridge-v2-cat-tab.active {
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+}
+
+html.theme-dark .fridge-v2-cat-tab.active {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6EE7B7;
+}
+
+.fridge-v2-cat-tab .ui-icon-sm {
+  width: 18px;
+  height: 18px;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.fridge-v2-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.fridge-v2-summary-stat {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fridge-v2-summary-stat .savings {
+  color: var(--brand);
+  font-weight: 800;
+}
+
+/* ===== Stylish Redesign: Настройки (Settings) — iOS Inset Grouped ===== */
+.settings-v2-profile-card {
+  background: linear-gradient(135deg, rgba(22, 138, 86, 0.10) 0%, var(--surface) 60%, rgba(230, 126, 34, 0.06) 100%);
+  border: 1px solid rgba(22, 138, 86, 0.18);
+  border-radius: var(--radius-lg);
+  padding: 15px 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+html.theme-dark .settings-v2-profile-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, var(--surface) 62%, rgba(245, 158, 11, 0.06) 100%);
+  border-color: rgba(110, 231, 183, 0.22);
+}
+
+.settings-v2-profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.settings-v2-profile-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-v2-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+
+.settings-v2-section-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin: 16px 4px 8px;
+}
+
+.settings-v2-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+
+.settings-v2-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.settings-v2-row:last-child {
+  border-bottom: none;
+}
+
+button.settings-v2-row:hover {
+  background: var(--surface-soft);
+}
+
+button.settings-v2-row:active {
+  background: var(--bg);
+}
+
+.settings-v2-row.is-static {
+  cursor: default;
+}
+
+.settings-v2-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+  background: var(--surface-soft);
+}
+
+.settings-v2-icon.is-green { background: rgba(22, 138, 86, 0.12); color: var(--brand); }
+.settings-v2-icon.is-amber { background: rgba(245, 158, 11, 0.14); color: #D97706; }
+.settings-v2-icon.is-blue  { background: rgba(2, 132, 199, 0.12); color: #0284C7; }
+.settings-v2-icon.is-rose  { background: rgba(225, 29, 72, 0.11); color: #E11D48; }
+.settings-v2-icon.is-violet { background: rgba(124, 58, 237, 0.12); color: #7C3AED; }
+
+.settings-v2-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-v2-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-v2-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.settings-v2-chev {
+  font-size: 18px;
+  color: var(--ink-muted);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.settings-v2-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.settings-v2-seg .pill-btn {
+  flex: 1;
+  justify-content: center;
+  border: none !important;
+  box-shadow: none;
+  background: transparent;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.settings-v2-seg .pill-btn.active {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);
+}
+
+html.theme-dark .settings-v2-seg .pill-btn.active {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+
+.settings-v2-stores-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 7px;
+}
+
+.settings-v2-stores-grid .custom-period-chip {
+  justify-content: space-between;
+  padding: 9px 11px;
+  border-radius: 12px;
+  font-size: 12.5px;
+}
+
+.settings-v2-danger-card {
+  margin-top: 14px;
+  background: rgba(220, 38, 38, 0.04);
+  border: 1px solid rgba(220, 38, 38, 0.16);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+
+html.theme-dark .settings-v2-danger-card {
+  background: rgba(220, 38, 38, 0.09);
+  border-color: rgba(248, 113, 113, 0.25);
+}
+
+html.theme-dark .donate-stars-panel {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, var(--surface) 100%) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+}
+
+html.theme-dark .donate-stars-panel [data-donate-stars] {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #FCD34D !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}

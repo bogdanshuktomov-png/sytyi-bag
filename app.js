@@ -4002,33 +4002,35 @@
     const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
 
     return `
-      <div class="panel">
-        <div class="fridge-hero-banner">
-          <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="eager" decoding="async" />
-          <div style="flex:1; min-width:180px;">
-            <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:4px;">
-              <h3 style="margin:0; font-size:17px; font-weight:700;">🧊 Остатки после Недели ${state.weekNumber}</h3>
-              <div class="tabular" style="font-weight:800; font-size:15px; color:var(--brand); white-space:nowrap;">
-                Запас: ≈ ${window.RationEngine.formatRub(summary.leftoverValue)}
-              </div>
+      <div class="fridge-v2-hero">
+        <div class="fridge-v2-hero-top">
+          <div class="fridge-v2-hero-media">
+            <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="eager" decoding="async" />
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div class="fridge-v2-eyebrow">🧊 Холодильник · Неделя ${state.weekNumber}</div>
+            <h3 class="fridge-v2-title">Остатки после закупки</h3>
+            <div class="fridge-v2-value-pill tabular">
+              <span>Запас дома</span>
+              <strong>≈ ${window.RationEngine.formatRub(summary.leftoverValue)}</strong>
             </div>
-            <p style="margin:0; font-size:13px; color:var(--ink-muted); line-height:1.4;">
-              Продукты покупаются целыми упаковками - перенеси эти остатки в Неделю ${state.weekNumber + 1}, чтобы не покупать лишнее.
-            </p>
           </div>
         </div>
+        <p class="fridge-v2-desc">
+          Продукты покупаются целыми упаковками — перенеси остатки в Неделю ${state.weekNumber + 1}, чтобы не платить за них дважды.
+        </p>
 
-        <div style="display:flex; flex-wrap:wrap; gap:10px; margin:12px 0;">
+        <div class="fridge-v2-actions">
           <button id="btn-carryover-next-week" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; padding:10px 18px; font-size:14px;">
             Перенести остатки в Неделю ${state.weekNumber + 1} ${window.Visuals.icon('arrowRight', 16)}
           </button>
           ${(state.weekNumber > 1 || hasCarryover) ? `
-            <button id="btn-reset-carryover" class="btn-secondary">Сбросить перенос (Неделя 1)</button>
+            <button id="btn-reset-carryover" class="btn-secondary" style="width:100%; justify-content:center;">Сбросить перенос (Неделя 1)</button>
           ` : ''}
         </div>
 
         ${leftovers.length > 0 ? `
-          <details class="receipt-collapse-box" style="margin-top:8px; margin-bottom:0;">
+          <details class="receipt-collapse-box" style="margin-top:8px; margin-bottom:0; background:var(--surface);">
             <summary class="receipt-collapse-summary tabular">
               <span class="receipt-collapse-left">
                 <strong>📦 Список остатков</strong>
@@ -4058,20 +4060,28 @@
               ` : ''}
             </div>
           </details>
-        ` : `<div style="font-size:14px; color:var(--ink-muted); margin:10px 0;">Все купленные продукты расходуются полностью.</div>`}
+        ` : `<div style="font-size:13.5px; color:var(--ink-muted); margin-top:8px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1px dashed var(--border);">Все купленные продукты расходуются полностью.</div>`}
       </div>
 
-      <div id="fridge-manual-panel" class="panel">
-        <h3 style="margin:0 0 6px; font-size:17px; font-weight:700;">Добавить вручную, что уже лежит дома</h3>
-        <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
-          Отметь продукты, которые уже есть в холодильнике прямо сейчас - пересоберём текущую неделю вокруг них и вычеркнем из чека.
-        </p>
+      <div id="fridge-manual-panel" class="fridge-v2-manual">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0 0 3px; font-size:16.5px; font-weight:700;">Что уже лежит дома</h3>
+            <p style="margin:0; font-size:12.5px; color:var(--ink-muted); line-height:1.38;">
+              Отметь продукты — пересоберём неделю вокруг них и вычеркнем из чека.
+            </p>
+          </div>
+          ${selected.size > 0 ? `<span class="carry-pill tabular" style="flex-shrink:0;">${selected.size}</span>` : ''}
+        </div>
 
-        <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, говядина, творог, овощи..." value="${escapeHtml(state.fridgeSearch)}" />
+        <div class="fridge-v2-search-wrap">
+          <span class="fridge-v2-search-ico">🔍</span>
+          <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, говядина, творог, овощи..." value="${escapeHtml(state.fridgeSearch)}" />
+        </div>
         ${!(state.fridgeSearch || '').trim() ? `
-          <div class="extras-suggest-chips" style="margin-top:8px; margin-bottom:4px;">
+          <div class="fridge-v2-cat-tabs" role="tablist">
             ${FRIDGE_CAT_TABS.map(t => `
-              <button type="button" class="suggest-chip ${fridgeActiveCat === t.id ? 'active-cat' : ''}" data-fridge-cat="${t.id}" style="${fridgeActiveCat === t.id ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${t.label}</button>
+              <button type="button" class="fridge-v2-cat-tab ${fridgeActiveCat === t.id ? 'active' : ''}" data-fridge-cat="${t.id}" role="tab" aria-selected="${fridgeActiveCat === t.id}">${t.label}</button>
             `).join('')}
           </div>
         ` : ''}
@@ -4082,17 +4092,17 @@
             if (!db) return '';
             const isSel = selected.has(id);
             return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}</button>`;
-          }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:6px 0;">Ничего не найдено - выбери категорию выше.</div>'}
+          }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:8px 0;">Ничего не найдено — выбери категорию выше.</div>'}
         </div>
 
-        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
-          <div style="font-size:14px; font-weight:700;" class="tabular">
-            Выбрано вручную: <strong>${selected.size}</strong>
-            ${summary.fridgeSavings > 0 ? ` · Экономия: <span style="color:var(--brand);">${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
+        <div class="fridge-v2-footer-bar">
+          <div class="fridge-v2-summary-stat tabular">
+            Выбрано: <strong>${selected.size}</strong>
+            ${summary.fridgeSavings > 0 ? ` · <span class="savings">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
           </div>
           <div style="display:flex; gap:8px;">
-            ${selected.size > 0 ? `<button id="btn-fridge-clear" class="btn-secondary">Очистить</button>` : ''}
-            <button id="btn-fridge-apply" class="btn-secondary" style="border-color:var(--brand); color:var(--brand);">Встроить в меню</button>
+            ${selected.size > 0 ? `<button id="btn-fridge-clear" class="btn-secondary" style="min-height:38px; padding:7px 12px; font-size:13px;">Очистить</button>` : ''}
+            <button id="btn-fridge-apply" class="btn-primary" style="width:auto; min-height:38px; padding:7px 14px; font-size:13px;">Встроить в меню</button>
           </div>
         </div>
       </div>
@@ -4460,123 +4470,129 @@
   function renderSettingsTab(summary, budget) {
     const p = state.profile;
     const days = Number(summary.periodDays) || 7;
+    const stopCount = (p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0);
+    const activeRegime = getActiveMealRegimeId(p.myMeals);
+    const lm = window.RationEngine.getLivePriceMeta();
+    const isRu = (summary.store.country || 'ru') === 'ru';
+    const storeDateTxt = (lm && lm.storeDateLabel) ? ` · ${lm.storeDateLabel}` : ' · от 15 декабря 2026';
+    const fxTxt = (!isRu && lm && lm.fxUpdatedAt) ? ' · курс' : '';
+    const crowdTxt = (lm && lm.crowdCount > 0) ? ` · 👥 ${lm.crowdCount}` : '';
 
     return `
-      <div class="panel">
-        <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
-        <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
+      <div class="settings-v2-profile-card">
+        <div class="settings-v2-profile-head">
+          <div>
+            <div class="fridge-v2-eyebrow">⚙️ Профиль питания</div>
+            <div style="font-family:var(--font-display); font-size:18px; font-weight:700; color:var(--ink);">
+              ${summary.store.name}${state.location?.city ? `, ${escapeHtml(state.location.city.split(',')[0].trim())}` : ''}
+            </div>
+          </div>
+          <button id="btn-edit-quiz" type="button" class="btn-secondary" style="min-height:36px; padding:6px 12px; font-size:12.5px; font-weight:800; flex-shrink:0;">
+            ✏️ Изменить
+          </button>
+        </div>
+        <div class="settings-v2-profile-chips tabular">
+          <span class="settings-v2-chip">👥 ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''}</span>
+          <span class="settings-v2-chip">🔥 ${summary.avgDayKcal} ккал/день</span>
+          <span class="settings-v2-chip">💰 ${window.RationEngine.formatRub(budget)}</span>
+          <span class="settings-v2-chip">🗓️ ${summary.periodMeta.short}</span>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px;">
+        <h3 style="margin:0 0 4px; font-size:16.5px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
+        <p style="margin:0 0 12px; font-size:13px; color:var(--ink-muted);">
           Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
         </p>
-
         ${renderPeriodRoulette('dash', days)}
       </div>
 
-      <div class="panel">
+      <div class="panel" style="margin-bottom:4px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-          <h3 style="margin:0; font-size:18px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('store_pin')} Мои магазины</h3>
+          <h3 style="margin:0; font-size:16.5px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('store_pin')} Мои магазины</h3>
           <button type="button" id="btn-edit-fav-stores" class="link-btn" style="font-size:13px; padding:0;">+ Выбрать несколько</button>
         </div>
-        <p style="margin:0 0 10px; font-size:13px; color:var(--ink-muted);">
-          Переключай основной магазин или выбери несколько сетей - в Корзине появится выгодная разбивка чека.
+        <p style="margin:0 0 10px; font-size:12.5px; color:var(--ink-muted);">
+          Переключай основной магазин — в Корзине появится выгодная разбивка чека.
         </p>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <div class="settings-v2-stores-grid">
           ${(summary.favoriteStoresSummary || []).map(fs => `
-            <button type="button" class="custom-period-chip ${fs.isCurrent ? 'active' : ''}" data-switch-store="${fs.id}" style="flex:1 1 auto; justify-content:center; text-align:center;">
-              ${fs.name} · <strong>${window.RationEngine.formatRub(fs.price)}</strong>
+            <button type="button" class="custom-period-chip ${fs.isCurrent ? 'active' : ''}" data-switch-store="${fs.id}">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fs.name}</span>
+              <strong class="tabular">${window.RationEngine.formatRub(fs.price)}</strong>
             </button>
           `).join('')}
         </div>
       </div>
 
-      <div class="panel">
-        <h3 style="margin:0 0 4px; font-size:18px; font-weight:700;">⚙️ Управление меню и данными</h3>
-        <p style="margin:0 0 8px; font-size:13.5px; color:var(--ink-muted);">
-          Магазин: <strong>${summary.store.name}${state.location?.city ? ` (${escapeHtml(state.location.city)})` : ''}</strong> ·
-          ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''} ·
-          Цель: ${summary.avgDayKcal} ккал/день
-        </p>
-
-        <div class="settings-action-list">
-          <button id="btn-edit-quiz" class="settings-action-card" type="button">
-            <div>
-              <div class="settings-action-title">✏️ Заполнить данные</div>
-              <div class="settings-action-sub">Изменить магазин, город, состав семьи, бюджет, КБЖУ, диету и вкусы</div>
-            </div>
-            <span style="font-size:18px; color:var(--ink-muted);">›</span>
-          </button>
-
-          <button id="btn-open-stoplist" class="settings-action-card" type="button">
-            <div>
-              <div class="settings-action-title">🚫 Стоп-лист продуктов и аллергии${((p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0)) > 0 ? ` <span class="carry-pill" style="margin-left:6px;">${(p.allergies?.length || 0) + (p.dislikes?.length || 0) + (p.customStops?.length || 0)}</span>` : ''}</div>
-              <div class="settings-action-sub">${(p.customStops?.length || 0) > 0
-                ? `Исключено: ${escapeHtml(p.customStops.slice(0, 3).join(', '))}${p.customStops.length > 3 ? ` и ещё ${p.customStops.length - 3}` : ''}`
-                : 'Убрать нелюбимые продукты (чечевица, нут и др.) и аллергены в 1 клик'}</div>
-            </div>
-            <span style="font-size:18px; color:var(--ink-muted);">›</span>
-          </button>
-
-          <button id="btn-regen-week" class="settings-action-card" type="button">
-            <div>
-              <div class="settings-action-title">🎲 Обновить блюда в меню</div>
-              <div class="settings-action-sub">Собрать новую подборку блюд на текущий срок (${summary.periodMeta.short}) под твои параметры</div>
-            </div>
-            <span style="font-size:18px; color:var(--ink-muted);">›</span>
-          </button>
-
-          <button id="btn-lazy-day" class="settings-action-card" type="button">
-            <div>
-              <div class="settings-action-title">⚡ Устал - быстрый ужин до 12 мин</div>
-              <div class="settings-action-sub">Заменить ужин выбранного дня на простой вариант без поломки КБЖУ</div>
-            </div>
-            <span style="font-size:18px; color:var(--ink-muted);">›</span>
-          </button>
-
-          <button id="btn-replay-tour" class="settings-action-card" type="button">
-            <div>
-              <div class="settings-action-title">💡 Показать подсказки по приложению</div>
-              <div class="settings-action-sub">Короткий гид из 9 шагов: куда нажимать и где прячутся главные фишки</div>
-            </div>
-            <span style="font-size:18px; color:var(--ink-muted);">›</span>
-          </button>
-
-          ${(() => {
-            const lm = window.RationEngine.getLivePriceMeta();
-            const isRu = (summary.store.country || 'ru') === 'ru';
-            const storeDateTxt = (lm && lm.storeDateLabel) ? ` · ${lm.storeDateLabel}` : ' · от 15 декабря 2026';
-            const fxTxt = (!isRu && lm && lm.fxUpdatedAt) ? ' · курс' : '';
-            const crowdTxt = (lm && lm.crowdCount > 0) ? ` · 👥 ${lm.crowdCount}` : '';
-            return `
-              <div class="settings-action-card" style="cursor:default;">
-                <div>
-                  <div class="settings-action-title">🔄 Актуальные цены</div>
-                  <div class="settings-action-sub tabular">Файлы сетей${storeDateTxt}${fxTxt}${crowdTxt}</div>
-                </div>
-                <button type="button" id="btn-sync-live-prices" class="btn-secondary" style="min-height:34px; padding:6px 12px; font-size:12.5px; flex-shrink:0;">Обновить</button>
-              </div>
-            `;
-          })()}
-        </div>
-
-        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-          <div style="font-weight:800; font-size:14.5px; margin-bottom:4px;">🍽️ Приёмы пищи в день</div>
-          <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:8px;">Переключи режим - меню и порции перестроятся автоматически</div>
-          <div class="grid-2" style="gap:6px;">
-            ${(() => {
-              const activeRegime = getActiveMealRegimeId(p.myMeals);
-              return MEAL_REGIME_PRESETS.map(pr => `
-                <button type="button" class="pill-btn ${activeRegime === pr.id ? 'active' : ''}" data-dash-meal-preset="${pr.id}" style="justify-content:center; flex-direction:column; gap:1px; padding:8px 8px; text-align:center;">
-                  <span style="font-weight:800; font-size:12.5px;">${pr.title}</span>
-                  <span style="font-size:10.5px; opacity:0.85;">${pr.sub}</span>
-                </button>
-              `).join('');
-            })()}
+      <div class="settings-v2-section-label">Быстрые действия</div>
+      <div class="settings-v2-group">
+        <button id="btn-open-stoplist" class="settings-v2-row" type="button">
+          <span class="settings-v2-icon is-rose">🚫</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Стоп-лист и аллергии${stopCount > 0 ? ` <span class="carry-pill">${stopCount}</span>` : ''}</div>
+            <div class="settings-v2-sub">${(p.customStops?.length || 0) > 0
+              ? `Исключено: ${escapeHtml(p.customStops.slice(0, 3).join(', '))}${p.customStops.length > 3 ? ` и ещё ${p.customStops.length - 3}` : ''}`
+              : 'Убрать нелюбимые продукты и аллергены в 1 клик'}</div>
           </div>
-        </div>
+          <span class="settings-v2-chev">›</span>
+        </button>
 
-        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-          <div>
-            <div style="font-weight:800; font-size:14.5px;">🍲 Варить супы кастрюлей на 2 дня</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Рецепт и корзина считают 1 кастрюлю на 2 дня подряд, во 2-й день - разогрев 5 мин с учётом сроков хранения</div>
+        <button id="btn-regen-week" class="settings-v2-row" type="button">
+          <span class="settings-v2-icon is-green">🎲</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Обновить блюда в меню</div>
+            <div class="settings-v2-sub">Новая подборка на ${summary.periodMeta.short} под твои параметры</div>
+          </div>
+          <span class="settings-v2-chev">›</span>
+        </button>
+
+        <button id="btn-lazy-day" class="settings-v2-row" type="button">
+          <span class="settings-v2-icon is-amber">⚡</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Устал — быстрый ужин до 12 мин</div>
+            <div class="settings-v2-sub">Заменить ужин выбранного дня без поломки КБЖУ</div>
+          </div>
+          <span class="settings-v2-chev">›</span>
+        </button>
+
+        <button id="btn-replay-tour" class="settings-v2-row" type="button">
+          <span class="settings-v2-icon is-blue">💡</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Показать подсказки по приложению</div>
+            <div class="settings-v2-sub">Короткий гид из 9 шагов по главным фишкам</div>
+          </div>
+          <span class="settings-v2-chev">›</span>
+        </button>
+
+        <div class="settings-v2-row is-static">
+          <span class="settings-v2-icon is-violet">🔄</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Актуальные цены</div>
+            <div class="settings-v2-sub tabular">Файлы сетей${storeDateTxt}${fxTxt}${crowdTxt}</div>
+          </div>
+          <button type="button" id="btn-sync-live-prices" class="btn-secondary" style="min-height:34px; padding:6px 12px; font-size:12.5px; flex-shrink:0;">Обновить</button>
+        </div>
+      </div>
+
+      <div class="settings-v2-section-label">Режим готовки и приёмы пищи</div>
+      <div class="panel" style="margin-bottom:10px; padding:14px;">
+        <div class="grid-2" style="gap:6px;">
+          ${MEAL_REGIME_PRESETS.map(pr => `
+            <button type="button" class="pill-btn ${activeRegime === pr.id ? 'active' : ''}" data-dash-meal-preset="${pr.id}" style="justify-content:center; flex-direction:column; gap:1px; padding:9px 8px; text-align:center;">
+              <span style="font-weight:800; font-size:12.5px;">${pr.title}</span>
+              <span style="font-size:10.5px; opacity:0.85;">${pr.sub}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="settings-v2-group">
+        <div class="settings-v2-row is-static">
+          <span class="settings-v2-icon is-amber">🍲</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Варить супы кастрюлей на 2 дня</div>
+            <div class="settings-v2-sub">1 кастрюля на 2 дня подряд, во 2-й день — разогрев 5 мин</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="soup-pot-toggle" ${p.soupPotMode !== false ? 'checked' : ''} />
@@ -4584,10 +4600,11 @@
           </label>
         </div>
 
-        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-          <div>
-            <div style="font-weight:800; font-size:14.5px;">🥘 Готовить обеды и ужины сразу на 2 дня</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Вкл - готовишь один раз, ешь сегодня и завтра (экономит время). Выкл - каждый день новое блюдо</div>
+        <div class="settings-v2-row is-static">
+          <span class="settings-v2-icon is-green">🥘</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Обеды и ужины сразу на 2 дня</div>
+            <div class="settings-v2-sub">Готовишь один раз, ешь сегодня и завтра</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="dash-batch-toggle" ${p.batchCooking ? 'checked' : ''} />
@@ -4595,10 +4612,11 @@
           </label>
         </div>
 
-        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-          <div>
-            <div style="font-weight:800; font-size:14.5px;">🔁 Разрешить повторы блюд на неделе</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Выкл — каждый день разные блюда (кроме супа на 2 дня). Вкл — можно повторять удачные блюда для экономии</div>
+        <div class="settings-v2-row is-static">
+          <span class="settings-v2-icon is-blue">🔁</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Разрешить повторы блюд на неделе</div>
+            <div class="settings-v2-sub">Вкл — повторять удачные блюда для экономии</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="allow-repeats-toggle" ${p.allowRepeats ? 'checked' : ''} />
@@ -4606,30 +4624,29 @@
           </label>
         </div>
 
-        <div class="toggle-row" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-          <div>
-            <div style="font-weight:800; font-size:14.5px;">🏷️ Показывать верхнюю плашку с циклом</div>
-            <div style="font-size:12.5px; color:var(--ink-muted);">Зелёный баннер «Сытый Бэг» с магазином и бюджетом над вкладками</div>
+        <div class="settings-v2-row is-static">
+          <span class="settings-v2-icon is-violet">🏷️</span>
+          <div class="settings-v2-body">
+            <div class="settings-v2-title">Верхняя плашка с циклом</div>
+            <div class="settings-v2-sub">Зелёный баннер «Сытый Бэг» над вкладками</div>
           </div>
           <label class="switch">
             <input type="checkbox" id="show-dash-hero-toggle" ${!state.hideDashHero ? 'checked' : ''} />
             <span class="slider-pill"></span>
           </label>
         </div>
-
-        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
-          <div style="font-weight:800; font-size:14.5px; margin-bottom:8px;">🌓 Тема оформления</div>
-          <div class="pill-group" style="gap:6px;">
-            ${[
-              { id: 'auto', label: 'Авто' },
-              { id: 'light', label: `${uiIcon('theme_light')} Светлая` },
-              { id: 'dark', label: `${uiIcon('theme_dark')} Тёмная` },
-            ].map(t => `<button type="button" class="pill-btn ${(state.themeMode || 'auto') === t.id ? 'active' : ''}" data-theme-mode="${t.id}" style="flex:1; justify-content:center;">${t.label}</button>`).join('')}
-          </div>
-        </div>
       </div>
 
-      <div class="panel feedback-settings-panel" style="margin-top:12px;">
+      <div class="settings-v2-section-label">Тема оформления</div>
+      <div class="settings-v2-seg">
+        ${[
+          { id: 'auto', label: 'Авто' },
+          { id: 'light', label: `${uiIcon('theme_light')} Светлая` },
+          { id: 'dark', label: `${uiIcon('theme_dark')} Тёмная` },
+        ].map(t => `<button type="button" class="pill-btn ${(state.themeMode || 'auto') === t.id ? 'active' : ''}" data-theme-mode="${t.id}">${t.label}</button>`).join('')}
+      </div>
+
+      <div class="panel feedback-settings-panel" style="margin-top:14px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
           <div style="font-weight:800; font-size:15.5px; color:var(--ink); display:flex; align-items:center; gap:7px;">${uiIcon('idea', 'ui-icon-md')} Идеи и отзывы</div>
           <span class="feedback-pill-tag">Читаем лично</span>
@@ -4657,12 +4674,12 @@
         </div>
       </div>
 
-      <div class="panel" style="margin-top:12px;">
-        <div style="font-weight:800; font-size:15px; color:var(--ink); margin-bottom:4px;">🗑️ Начать с чистого листа</div>
+      <div class="settings-v2-danger-card">
+        <div style="font-weight:800; font-size:14.5px; color:var(--ink); margin-bottom:3px;">Начать с чистого листа</div>
         <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">
-          Сбросит профиль, магазин, меню, корзину, стоп-лист и дневник - откроется первый шаг настройки, как при первом запуске.
+          Сбросит профиль, магазин, меню, корзину, стоп-лист и дневник — откроется первый шаг настройки.
         </div>
-        <button type="button" id="btn-reset-all-data" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; color:#DC2626; border-color:rgba(220,38,38,0.3);">
+        <button type="button" id="btn-reset-all-data" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; color:#DC2626; border-color:rgba(220,38,38,0.32);">
           🔄 Сбросить всё и начать заново
         </button>
       </div>
