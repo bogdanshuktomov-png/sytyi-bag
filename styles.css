@@ -4370,11 +4370,11 @@ html.theme-dark .taste-leg-pill.exclude {
 }
 
 .menu-swipe-area.slide-from-right {
-  animation: slideDayFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideDayFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .menu-swipe-area.slide-from-left {
-  animation: slideDayFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideDayFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes slideDayFromRight {

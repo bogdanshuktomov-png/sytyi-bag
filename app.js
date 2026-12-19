@@ -5100,6 +5100,17 @@
       let pendingFade = 1;
       let isSwipingOut = false;
 
+      const clearSlideAnimClass = () => {
+        swipeArea.classList.remove('slide-from-right', 'slide-from-left');
+        swipeArea.style.animation = 'none';
+      };
+
+      // Remove entrance animation class as soon as it finishes so CSS fill-mode never locks inline transform/opacity
+      swipeArea.addEventListener('animationend', () => {
+        swipeArea.classList.remove('slide-from-right', 'slide-from-left');
+        state.daySlideDir = null;
+      }, { once: true });
+
       const applyTransform = () => {
         rafId = 0;
         swipeArea.style.transform = `translate3d(${pendingShift.toFixed(1)}px, 0, 0)`;
@@ -5123,6 +5134,8 @@
         if (isSwipingOut || e.touches.length !== 1) return;
         if (e.target.closest?.('input, select, textarea, .day-pills')) return;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        clearSlideAnimClass();
+        state.daySlideDir = null;
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         touchStartTime = performance.now();
