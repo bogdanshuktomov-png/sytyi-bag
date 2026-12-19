@@ -4115,7 +4115,7 @@
       <div class="meals-grid">
         <div class="panel" style="margin-bottom:0;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
-            <h3 style="margin:0; font-size:17px; font-weight:700;">🎯 Попадание в норму КБЖУ</h3>
+            <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('target')} Попадание в норму КБЖУ</h3>
             <span class="carry-pill">${plan.targets.isCustom ? 'Ручная цель ±10%' : 'Автонорма ±10%'}</span>
           </div>
           <div class="bar-row tabular">
@@ -4138,23 +4138,23 @@
 
         <div class="panel" style="margin-bottom:0;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-            <h3 style="margin:0; font-size:17px; font-weight:700;">🥗 Качество рациона</h3>
+            <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('salad')} Качество рациона</h3>
           </div>
           <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:12px;">
             Ориентиры без жёстких диет: ≥400 г овощей и фруктов (без картофеля), рыба 2× в нед. и разнообразие растений.
           </div>
           <div class="bar-row tabular">
-            <div class="bar-head"><span>🥗 Овощи и фрукты</span><span>${nq.avgVegFruitG} / ${nq.vegTargetG} г/день ${qualPill(nq.avgVegFruitG >= 350, nq.avgVegFruitG >= nq.vegTargetG ? 'норма ✓' : `${pct(nq.avgVegFruitG, nq.vegTargetG)}%`)}</span></div>
+            <div class="bar-head"><span style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('salad')} Овощи и фрукты</span><span>${nq.avgVegFruitG} / ${nq.vegTargetG} г/день ${qualPill(nq.avgVegFruitG >= 350, nq.avgVegFruitG >= nq.vegTargetG ? 'норма ✓' : `${pct(nq.avgVegFruitG, nq.vegTargetG)}%`)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(nq.avgVegFruitG, nq.vegTargetG)}%; background:#168A56;"></div></div>
           </div>
           ${nq.fishTarget > 0 ? `
             <div class="bar-row tabular">
-              <div class="bar-head"><span>🐟 Рыба и морепродукты</span><span>${nq.fishCount} / ${nq.fishTarget} раз за период ${qualPill(nq.fishCount >= nq.fishTarget, nq.fishCount >= nq.fishTarget ? 'норма ✓' : `ещё ${nq.fishTarget - nq.fishCount}`)}</span></div>
+              <div class="bar-head"><span style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('fish')} Рыба и морепродукты</span><span>${nq.fishCount} / ${nq.fishTarget} раз за период ${qualPill(nq.fishCount >= nq.fishTarget, nq.fishCount >= nq.fishTarget ? 'норма ✓' : `ещё ${nq.fishTarget - nq.fishCount}`)}</span></div>
               <div class="bar-track"><div class="bar-fill" style="width:${pct(nq.fishCount, nq.fishTarget)}%; background:#0284C7;"></div></div>
             </div>
           ` : ''}
           <div class="bar-row tabular" style="margin-bottom:0;">
-            <div class="bar-head"><span>🌈 Разнообразие растений</span><span>${nq.plantDiversityCount} / ${nq.plantDiversityTarget} видов ${qualPill(nq.plantDiversityCount >= 20, nq.plantDiversityCount >= nq.plantDiversityTarget ? 'отлично ✓' : `${pct(nq.plantDiversityCount, nq.plantDiversityTarget)}%`)}</span></div>
+            <div class="bar-head"><span style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('diversity')} Разнообразие растений</span><span>${nq.plantDiversityCount} / ${nq.plantDiversityTarget} видов ${qualPill(nq.plantDiversityCount >= 20, nq.plantDiversityCount >= nq.plantDiversityTarget ? 'отлично ✓' : `${pct(nq.plantDiversityCount, nq.plantDiversityTarget)}%`)}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct(nq.plantDiversityCount, nq.plantDiversityTarget)}%; background:#D97706;"></div></div>
           </div>
         </div>
@@ -4203,7 +4203,7 @@
             <div class="panel reminders-panel" id="reminders-card" style="margin-bottom:0;">
               <div class="reminders-head">
                 <div>
-                  <h3 style="margin:0; font-size:17px; font-weight:700;">⏰ Напоминания и разморозка</h3>
+                  <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('clock')} Напоминания и разморозка</h3>
                   <p style="margin:3px 0 0; font-size:12.5px; color:var(--ink-muted);">
                     Утреннее меню с КБЖУ и вечерняя подсказка, что достать из морозилки.
                   </p>
