@@ -5113,6 +5113,20 @@
       let pendingShift = 0;
       let pendingFade = 1;
       let isSwipingOut = false;
+      const dayPillsEl = document.querySelector('.day-pills');
+      let startPillsScroll = 0;
+      let prevPillScroll = 0;
+      let nextPillScroll = 0;
+      let pillsMaxScroll = 0;
+
+      const calcPillCenterLeft = (idx) => {
+        if (!dayPillsEl) return 0;
+        const pills = dayPillsEl.querySelectorAll('.day-pill');
+        const pill = pills[idx];
+        if (!pill) return dayPillsEl.scrollLeft;
+        const raw = pill.offsetLeft - (dayPillsEl.clientWidth - pill.offsetWidth) / 2;
+        return Math.max(0, Math.min(pillsMaxScroll, raw));
+      };
 
       const clearSlideAnimClass = () => {
         swipeArea.classList.remove('slide-from-right', 'slide-from-left');
@@ -5129,6 +5143,14 @@
         rafId = 0;
         swipeArea.style.transform = `translate3d(${pendingShift.toFixed(1)}px, 0, 0)`;
         swipeArea.style.opacity = pendingFade.toFixed(3);
+        if (dayPillsEl && pillsMaxScroll > 0) {
+          const width = swipeArea.offsetWidth || window.innerWidth || 360;
+          const progress = Math.max(-1, Math.min(1, pendingShift / width));
+          const target = progress < 0 ? nextPillScroll : prevPillScroll;
+          // Slower, gentler parallax factor (0.58) so the calendar glides behind the page
+          const easedP = Math.abs(progress) * 0.58;
+          dayPillsEl.scrollLeft = startPillsScroll + (target - startPillsScroll) * easedP;
+        }
       };
 
       const scheduleTransform = (shift, fade) => {
@@ -5142,12 +5164,25 @@
         swipeArea.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
         swipeArea.style.transform = 'translate3d(0, 0, 0)';
         swipeArea.style.opacity = '1';
+        if (dayPillsEl && pillsMaxScroll > 0) {
+          smoothScrollLeft(dayPillsEl, startPillsScroll, 300);
+        }
       };
 
       swipeArea.addEventListener('touchstart', e => {
         if (isSwipingOut || e.touches.length !== 1) return;
         if (e.target.closest?.('input, select, textarea, .day-pills')) return;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (dayPillsEl) {
+          if (dayPillsEl._smoothScrollRaf) {
+            cancelAnimationFrame(dayPillsEl._smoothScrollRaf);
+            dayPillsEl._smoothScrollRaf = 0;
+          }
+          pillsMaxScroll = Math.max(0, dayPillsEl.scrollWidth - dayPillsEl.clientWidth);
+          startPillsScroll = dayPillsEl.scrollLeft;
+          prevPillScroll = calcPillCenterLeft(Math.max(0, state.activeDay - 1));
+          nextPillScroll = calcPillCenterLeft(Math.min(state.plan.days.length - 1, state.activeDay + 1));
+        }
         clearSlideAnimClass();
         state.daySlideDir = null;
         touchStartX = e.touches[0].clientX;
@@ -5228,13 +5263,17 @@
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
           const dir = nextDay > state.activeDay ? 'right' : 'left';
           const waitMs = hasCarouselPeeks ? 215 : 125;
+          if (dayPillsEl && pillsMaxScroll > 0) {
+            const targetPillScroll = nextDay > state.activeDay ? nextPillScroll : prevPillScroll;
+            smoothScrollLeft(dayPillsEl, targetPillScroll, 460);
+          }
           setTimeout(() => {
             // Carousel already slid the next day to x=0, so skip duplicate enter animation
             state.daySlideDir = hasCarouselPeeks ? null : dir;
             state.activeDay = nextDay;
             render();
             requestAnimationFrame(() => {
-              scrollDayPillCenter(true);
+              scrollDayPillCenter(true, 320);
             });
           }, waitMs);
         } else {
@@ -9924,12 +9963,45 @@
     fn();
   }
 
-  function scrollDayPillCenter(smooth = true) {
+  function smoothScrollLeft(container, targetLeft, duration = 460) {
+    if (!container) return;
+    if (container._smoothScrollRaf) {
+      cancelAnimationFrame(container._smoothScrollRaf);
+      container._smoothScrollRaf = 0;
+    }
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    const clampedTarget = Math.max(0, Math.min(maxLeft, targetLeft));
+    const startLeft = container.scrollLeft;
+    const delta = clampedTarget - startLeft;
+    if (Math.abs(delta) < 1 || duration <= 0) {
+      container.scrollLeft = clampedTarget;
+      return;
+    }
+    const startTime = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      // Soft cubic ease-out for calm, seamless gliding slower than the page snap
+      const eased = 1 - Math.pow(1 - t, 3);
+      container.scrollLeft = startLeft + delta * eased;
+      if (t < 1) {
+        container._smoothScrollRaf = requestAnimationFrame(step);
+      } else {
+        container._smoothScrollRaf = 0;
+      }
+    };
+    container._smoothScrollRaf = requestAnimationFrame(step);
+  }
+
+  function scrollDayPillCenter(smooth = true, duration = 460) {
     const pill = document.querySelector('.day-pill.active');
     const container = pill?.closest('.day-pills');
     if (!pill || !container) return;
     const targetLeft = pill.offsetLeft - (container.clientWidth - pill.offsetWidth) / 2;
-    container.scrollTo({ left: Math.max(0, targetLeft), behavior: smooth ? 'smooth' : 'auto' });
+    if (!smooth) {
+      container.scrollLeft = Math.max(0, targetLeft);
+      return;
+    }
+    smoothScrollLeft(container, targetLeft, duration);
   }
 
   function initModernGestures() {
