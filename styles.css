@@ -4369,6 +4369,40 @@ html.theme-dark .taste-leg-pill.exclude {
   backface-visibility: hidden;
 }
 
+.menu-carousel-viewport {
+  overflow-x: clip;
+  position: relative;
+}
+
+.menu-carousel-track {
+  position: relative;
+}
+
+.menu-carousel-active {
+  position: relative;
+  width: 100%;
+}
+
+.menu-carousel-peek {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.96;
+}
+
+.menu-carousel-peek.is-prev {
+  right: calc(100% + 14px);
+}
+
+.menu-carousel-peek.is-next {
+  left: calc(100% + 14px);
+}
+
 .menu-swipe-area.slide-from-right {
   animation: slideDayFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }

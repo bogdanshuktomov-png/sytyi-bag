@@ -3131,20 +3131,12 @@
       ? 'slide-from-left'
       : (state.daySlideDir === 'right' ? 'slide-from-right' : '');
 
-    return `
-      ${renderDayPills(plan, summary, dayIdx, relMult)}
-
-      ${mCtx.hasMembers ? `
-        <div class="family-shares-bar family-shares-compact tabular">
-          ${mCtx.members.map((m, idx) => `
-            <button type="button" class="family-share-chip ${idx === mCtx.mIdx ? 'active' : ''}" data-select-member="${idx}">
-              ${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)} · ${m.kcal} ккал (${m.sharePct}%)
-            </button>
-          `).join('')}
-        </div>
-      ` : ''}
-
-      <div id="menu-swipe-area" class="menu-swipe-area ${swipeDirCls}">
+    const renderDaySlideHtml = (targetIdx, isPeek = false) => {
+      const day = plan.days[targetIdx] || plan.days[0];
+      const daySum = summary.daySummaries[targetIdx];
+      const dKey = mCtx.mIdx > 0 ? `${targetIdx}_m${mCtx.mIdx}` : String(targetIdx);
+      const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
+      const html = `
         <div class="menu-day-header-row">
           <h2 class="day-heading">${day.dayName}</h2>
           <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
@@ -3156,7 +3148,7 @@
         </div>
         ${(() => {
           const remCfg = getRemindersConfig();
-          const nextIdx = (dayIdx + 1) % plan.days.length;
+          const nextIdx = (targetIdx + 1) % plan.days.length;
           const nextDay = plan.days[nextIdx];
           const defrostList = window.RationEngine.analyzeDayDefrost(
             nextDay,
@@ -3215,8 +3207,6 @@
               ? (Math.abs(relMult - 1) < 0.08 ? `1 порция (${mCtx.member.sharePct}%)` : `порция ×${relMult.toFixed(1)} (${mCtx.member.sharePct}%)`)
               : (entry.portionFactor > 1 ? `семья ×${entry.portionFactor}` : '1 порция'));
           const sharedHint = summary.sharedBaseMap?.[`${day.dayIndex}_${mealKey}`] || null;
-          const usesFridge = (state.profile.fridgeIds || []).some(fid => r.ingredients.some(i => i.id === fid));
-          const usesCarry = r.ingredients.some(i => carryKeys.has(i.id));
           const photo = window.Visuals.getRecipePhoto(r);
           const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
           const isNowMeal = getDayDateInfo(day.dayIndex, plan).isToday && !log.eaten && mealKey === getCurrentMealSlotByTime();
@@ -3224,7 +3214,7 @@
           return `
             <div class="meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
-                <img src="${photo}" alt="${r.name}" loading="eager" decoding="async" />
+                <img src="${photo}" alt="${r.name}" loading="${isPeek ? 'lazy' : 'eager'}" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
                   ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
@@ -3279,6 +3269,30 @@
             </div>
           `;
         }).join('')}
+        </div>
+      `;
+      return isPeek ? html.replace(/\sid="[^"]+"/g, '') : html;
+    };
+
+    return `
+      ${renderDayPills(plan, summary, dayIdx, relMult)}
+
+      ${mCtx.hasMembers ? `
+        <div class="family-shares-bar family-shares-compact tabular">
+          ${mCtx.members.map((m, idx) => `
+            <button type="button" class="family-share-chip ${idx === mCtx.mIdx ? 'active' : ''}" data-select-member="${idx}">
+              ${m.gender === 'female' ? '👩' : '👨'} ${escapeHtml(m.name)} · ${m.kcal} ккал (${m.sharePct}%)
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div class="menu-carousel-viewport">
+        <div id="menu-swipe-area" class="menu-swipe-area menu-carousel-track ${swipeDirCls}">
+          ${dayIdx > 0 ? `<div class="menu-carousel-peek is-prev" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx - 1, true)}</div>` : ''}
+          <div class="menu-carousel-active">${renderDaySlideHtml(dayIdx, false)}</div>
+          ${dayIdx < plan.days.length - 1 ? `<div class="menu-carousel-peek is-next" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx + 1, true)}</div>` : ''}
+        </div>
       </div>
 
       <div style="margin-top:10px;">
@@ -5161,9 +5175,12 @@
         const shift = atEdge
           ? Math.sign(dx) * Math.min(72, Math.abs(dx) * 0.24)
           : dx;
-        const fade = atEdge
-          ? Math.max(0.86, 1 - Math.abs(shift) / 420)
-          : Math.max(0.62, 1 - Math.abs(shift) / (width * 1.45));
+        const hasCarouselPeeks = swipeArea.classList.contains('menu-carousel-track');
+        const fade = hasCarouselPeeks
+          ? 1
+          : (atEdge
+              ? Math.max(0.86, 1 - Math.abs(shift) / 420)
+              : Math.max(0.62, 1 - Math.abs(shift) / (width * 1.45)));
         scheduleTransform(shift, fade);
       }, { passive: false });
 
@@ -5198,20 +5215,28 @@
         if (nextDay !== state.activeDay) {
           isSwipingOut = true;
           if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-          const exitX = dx < 0 ? -Math.round(width * 0.38) : Math.round(width * 0.38);
-          swipeArea.style.transition = 'transform 0.14s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.13s ease-out';
+          const hasCarouselPeeks = swipeArea.classList.contains('menu-carousel-track');
+          const gap = 14;
+          const exitX = hasCarouselPeeks
+            ? (dx < 0 ? -(width + gap) : (width + gap))
+            : (dx < 0 ? -Math.round(width * 0.38) : Math.round(width * 0.38));
+          swipeArea.style.transition = hasCarouselPeeks
+            ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'transform 0.14s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.13s ease-out';
           swipeArea.style.transform = `translate3d(${exitX}px, 0, 0)`;
-          swipeArea.style.opacity = '0.28';
+          if (!hasCarouselPeeks) swipeArea.style.opacity = '0.28';
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
           const dir = nextDay > state.activeDay ? 'right' : 'left';
+          const waitMs = hasCarouselPeeks ? 215 : 125;
           setTimeout(() => {
-            state.daySlideDir = dir;
+            // Carousel already slid the next day to x=0, so skip duplicate enter animation
+            state.daySlideDir = hasCarouselPeeks ? null : dir;
             state.activeDay = nextDay;
             render();
             requestAnimationFrame(() => {
               scrollDayPillCenter(true);
             });
-          }, 125);
+          }, waitMs);
         } else {
           resetSwipePos();
         }
