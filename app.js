@@ -4020,7 +4020,7 @@
           <details class="receipt-collapse-box" style="margin-top:8px; margin-bottom:0; background:var(--surface);">
             <summary class="receipt-collapse-summary tabular">
               <span class="receipt-collapse-left">
-                <strong>📦 Список остатков</strong>
+                <strong style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('box')} Список остатков</strong>
                 <span class="receipt-collapse-count">· ${leftovers.length} поз.</span>
               </span>
               <span class="receipt-collapse-right">
@@ -4296,10 +4296,10 @@
 
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
                 ${hasTgBot ? `
-                  <button id="btn-sync-tg-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📲 ${remCfg.tgEnabled ? 'Обновить в боте' : 'Подключить в Telegram'}</button>
+                  <button id="btn-sync-tg-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px; gap:6px;">${uiIcon('push_phone')} ${remCfg.tgEnabled ? 'Обновить в боте' : 'Подключить в Telegram'}</button>
                   <button id="btn-test-tg-rem" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест в Telegram</button>
                 ` : `
-                  <button id="btn-sync-push-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px;">📲 ${remCfg.pushEnabled ? 'Обновить расписание' : 'Включить Push'}</button>
+                  <button id="btn-sync-push-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px; gap:6px;">${uiIcon('push_phone')} ${remCfg.pushEnabled ? 'Обновить расписание' : 'Включить Push'}</button>
                   <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест пуша</button>
                 `}
                 <button id="btn-download-ics" class="btn-secondary" style="gap:6px;">📆 В Календарь (.ics)</button>
@@ -4469,17 +4469,17 @@
       <div class="settings-v2-profile-card">
         <div class="settings-v2-profile-head">
           <div>
-            <div class="fridge-v2-eyebrow">⚙️ Профиль питания</div>
+            <div class="fridge-v2-eyebrow">${uiIcon('settings_gear')} Профиль питания</div>
             <div style="font-family:var(--font-display); font-size:18px; font-weight:700; color:var(--ink);">
               ${summary.store.name}${state.location?.city ? `, ${escapeHtml(state.location.city.split(',')[0].trim())}` : ''}
             </div>
           </div>
-          <button id="btn-edit-quiz" type="button" class="btn-secondary" style="min-height:36px; padding:6px 12px; font-size:12.5px; font-weight:800; flex-shrink:0;">
-            ✏️ Изменить
+          <button id="btn-edit-quiz" type="button" class="btn-secondary" style="min-height:36px; padding:6px 12px; font-size:12.5px; font-weight:800; flex-shrink:0; gap:5px;">
+            ${uiIcon('edit')} Изменить
           </button>
         </div>
         <div class="settings-v2-profile-chips tabular">
-          <span class="settings-v2-chip">👥 ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''}</span>
+          <span class="settings-v2-chip">${uiIcon('family')} ${p.adults} взр.${p.hasKids ? ` + ${p.kidsCount} реб.` : ''}</span>
           <span class="settings-v2-chip">🔥 ${summary.avgDayKcal} ккал/день</span>
           <span class="settings-v2-chip">💰 ${window.RationEngine.formatRub(budget)}</span>
           <span class="settings-v2-chip">🗓️ ${summary.periodMeta.short}</span>
@@ -4526,7 +4526,7 @@
         </button>
 
         <button id="btn-regen-week" class="settings-v2-row" type="button">
-          <span class="settings-v2-icon is-green">🎲</span>
+          <span class="settings-v2-icon is-green">${uiIcon('dice')}</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Обновить блюда в меню</div>
             <div class="settings-v2-sub">Новая подборка на ${summary.periodMeta.short} под твои параметры</div>
@@ -4553,7 +4553,7 @@
         </button>
 
         <div class="settings-v2-row is-static">
-          <span class="settings-v2-icon is-violet">🔄</span>
+          <span class="settings-v2-icon is-violet">${uiIcon('swap')}</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Актуальные цены</div>
             <div class="settings-v2-sub tabular">Файлы сетей${storeDateTxt}${fxTxt}${crowdTxt}</div>
@@ -4600,7 +4600,7 @@
         </div>
 
         <div class="settings-v2-row is-static">
-          <span class="settings-v2-icon is-blue">🔁</span>
+          <span class="settings-v2-icon is-blue">${uiIcon('repeat')}</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Разрешить повторы блюд на неделе</div>
             <div class="settings-v2-sub">Вкл — повторять удачные блюда для экономии</div>
