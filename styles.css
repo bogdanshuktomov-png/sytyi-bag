@@ -8802,12 +8802,18 @@ html.theme-dark .fridge-v2-value-pill {
 
 .fridge-v2-search-wrap .fridge-v2-search-ico {
   position: absolute;
-  left: 12px;
+  left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 14px;
-  opacity: 0.55;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.78;
   pointer-events: none;
+}
+
+.fridge-v2-search-wrap .fridge-v2-search-ico .ui-icon-sm {
+  width: 18px;
+  height: 18px;
 }
 
 .fridge-v2-search-wrap .text-input {

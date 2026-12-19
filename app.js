@@ -3383,7 +3383,7 @@
         <div class="diary-head diary-head-compact">
           <div class="diary-title">🔥 КБЖУ${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
           <div class="diary-head-pills">
-            <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:rgba(22,138,86,0.35); color:var(--brand); background:var(--brand-soft);">📅 Календарь</button>
+            <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:rgba(22,138,86,0.35); color:var(--brand); background:var(--brand-soft); display:inline-flex; align-items:center; gap:4px;">${uiIcon('calendar')} Календарь</button>
             <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
           </div>
         </div>
@@ -3995,7 +3995,7 @@
             <img class="fridge-hero-img" src="brand_fridge.jpg" alt="Полка холодильника Сытый Бэг" loading="eager" decoding="async" />
           </div>
           <div style="flex:1; min-width:0;">
-            <div class="fridge-v2-eyebrow">🧊 Холодильник · Неделя ${state.weekNumber}</div>
+            <div class="fridge-v2-eyebrow">${uiIcon('freeze')} Холодильник · Неделя ${state.weekNumber}</div>
             <h3 class="fridge-v2-title">Остатки после закупки</h3>
             <div class="fridge-v2-value-pill tabular">
               <span>Запас дома</span>
@@ -4062,7 +4062,7 @@
         </div>
 
         <div class="fridge-v2-search-wrap">
-          <span class="fridge-v2-search-ico">🔍</span>
+          <span class="fridge-v2-search-ico">${uiIcon('search')}</span>
           <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, говядина, творог, овощи..." value="${escapeHtml(state.fridgeSearch)}" />
         </div>
         ${!(state.fridgeSearch || '').trim() ? `
@@ -4302,7 +4302,7 @@
                   <button id="btn-sync-push-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px; gap:6px;">${uiIcon('push_phone')} ${remCfg.pushEnabled ? 'Обновить расписание' : 'Включить Push'}</button>
                   <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест пуша</button>
                 `}
-                <button id="btn-download-ics" class="btn-secondary" style="gap:6px;">📆 В Календарь (.ics)</button>
+                <button id="btn-download-ics" class="btn-secondary" style="gap:6px;">${uiIcon('calendar')} В Календарь (.ics)</button>
               </div>
 
               <details class="ics-help" style="margin-top:8px;">
@@ -4487,7 +4487,7 @@
       </div>
 
       <div class="panel" style="margin-bottom:12px;">
-        <h3 style="margin:0 0 4px; font-size:16.5px; font-weight:700;">🗓️ Период расчёта и закупки</h3>
+        <h3 style="margin:0 0 4px; font-size:16.5px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('calendar')} Период расчёта и закупки</h3>
         <p style="margin:0 0 12px; font-size:13px; color:var(--ink-muted);">
           Покрути рулетку — бюджет (${window.RationEngine.formatRub(budget)}) и корзина пересчитаются автоматически.
         </p>
@@ -4515,7 +4515,7 @@
       <div class="settings-v2-section-label">Быстрые действия</div>
       <div class="settings-v2-group">
         <button id="btn-open-stoplist" class="settings-v2-row" type="button">
-          <span class="settings-v2-icon is-rose">🚫</span>
+          <span class="settings-v2-icon is-rose">${uiIcon('stoplist')}</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Стоп-лист и аллергии${stopCount > 0 ? ` <span class="carry-pill">${stopCount}</span>` : ''}</div>
             <div class="settings-v2-sub">${(p.customStops?.length || 0) > 0
@@ -4535,7 +4535,7 @@
         </button>
 
         <button id="btn-lazy-day" class="settings-v2-row" type="button">
-          <span class="settings-v2-icon is-amber">⚡</span>
+          <span class="settings-v2-icon is-amber">${uiIcon('bolt')}</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Устал — быстрый ужин до 12 мин</div>
             <div class="settings-v2-sub">Заменить ужин выбранного дня без поломки КБЖУ</div>
@@ -4576,7 +4576,7 @@
 
       <div class="settings-v2-group">
         <div class="settings-v2-row is-static">
-          <span class="settings-v2-icon is-amber">🍲</span>
+          <span class="settings-v2-icon is-amber">${uiIcon('soup_pot')}</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Варить супы кастрюлей на 2 дня</div>
             <div class="settings-v2-sub">1 кастрюля на 2 дня подряд, во 2-й день — разогрев 5 мин</div>
