@@ -3395,7 +3395,7 @@
 
       <div class="diary-panel tabular">
         <div class="diary-head diary-head-compact">
-          <div class="diary-title">🔥 КБЖУ${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
+          <div class="diary-title" style="display:flex; align-items:center; gap:5px;">🔥 <span class="day-heading is-sm">КБЖУ</span>${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
           <div class="diary-head-pills">
             <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:rgba(22,138,86,0.35); color:var(--brand); background:var(--brand-soft); display:inline-flex; align-items:center; gap:4px;">${uiIcon('calendar')} Календарь</button>
             <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
@@ -4010,7 +4010,7 @@
           </div>
           <div style="flex:1; min-width:0;">
             <div class="fridge-v2-eyebrow">${uiIcon('freeze')} Холодильник · Неделя ${state.weekNumber}</div>
-            <h3 class="fridge-v2-title">Остатки после закупки</h3>
+            <h3 class="fridge-v2-title"><span class="day-heading is-sm">Остатки после закупки</span></h3>
             <div class="fridge-v2-value-pill tabular">
               <span>Запас дома</span>
               <strong>≈ ${window.RationEngine.formatRub(summary.leftoverValue)}</strong>
@@ -4129,7 +4129,7 @@
       <div class="meals-grid">
         <div class="panel" style="margin-bottom:0;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
-            <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('target')} Попадание в норму КБЖУ</h3>
+            <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('target')} <span class="day-heading is-sm">Попадание в норму КБЖУ</span></h3>
             <span class="carry-pill">${plan.targets.isCustom ? 'Ручная цель ±10%' : 'Автонорма ±10%'}</span>
           </div>
           <div class="bar-row tabular">

@@ -9213,6 +9213,18 @@ html.theme-dark .day-heading::after {
   box-shadow: 0 0 12px rgba(230, 126, 34, 0.25);
 }
 
+.day-heading.is-sm {
+  font-size: 18px;
+  line-height: 1.18;
+}
+
+.day-heading.is-sm::after {
+  left: -3px;
+  right: -3px;
+  bottom: 0;
+  height: 8px;
+}
+
 /* ===== 60fps Entrance & Chart Animations (Итоги, Меню, Остатки) ===== */
 @keyframes chartBarGrowX {
   from {
