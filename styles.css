@@ -9135,3 +9135,38 @@ html.theme-dark .donate-stars-panel [data-donate-stars] {
   color: #FCD34D !important;
   border-color: rgba(245, 158, 11, 0.35) !important;
 }
+
+/* ===== Day heading marker highlight (Меню) ===== */
+.day-heading {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  margin: 0;
+  font-family: 'Rubik', var(--font-display), sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #18201c;
+}
+
+.day-heading::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  bottom: 1px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(22, 138, 86, 0.22);
+  z-index: -1;
+}
+
+html.theme-dark .day-heading {
+  color: #f2f5f2;
+}
+
+html.theme-dark .day-heading::after {
+  background: linear-gradient(90deg, rgba(230, 126, 34, 0.72), rgba(22, 138, 86, 0.68));
+  box-shadow: 0 0 12px rgba(230, 126, 34, 0.25);
+}

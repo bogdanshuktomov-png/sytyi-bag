@@ -3146,7 +3146,7 @@
 
       <div id="menu-swipe-area" class="menu-swipe-area ${swipeDirCls}">
         <div class="menu-day-header-row">
-          <h2 style="margin:0; font-size:20px; font-weight:700;">${day.dayName}</h2>
+          <h2 class="day-heading">${day.dayName}</h2>
           <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;" class="tabular">
