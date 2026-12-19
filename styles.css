@@ -7001,7 +7001,8 @@ html.theme-dark .macro-pill.c { background: rgba(56, 189, 248, 0.16); color: #38
 .macro-dot.c { background: #0284C7; }
 
 /* Кнопка «Хочу блюдо» в едином стиле с карточками и кнопкой «Рецепт» */
-#btn-open-craving {
+#btn-open-craving,
+.btn-craving {
   background: #FFF6EB;
   color: #B45309;
   border: 1.5px solid rgba(230, 126, 34, 0.55);
@@ -7010,19 +7011,22 @@ html.theme-dark .macro-pill.c { background: rgba(56, 189, 248, 0.16); color: #38
   font-weight: 800;
 }
 
-#btn-open-craving:hover {
+#btn-open-craving:hover,
+.btn-craving:hover {
   background: #FFEDD5;
   border-color: #E67E22;
 }
 
-html.theme-dark #btn-open-craving {
+html.theme-dark #btn-open-craving,
+html.theme-dark .btn-craving {
   background: rgba(251, 146, 60, 0.14);
   color: #FDBA74;
   border-color: rgba(251, 146, 60, 0.5);
   box-shadow: none;
 }
 
-html.theme-dark #btn-open-craving:hover {
+html.theme-dark #btn-open-craving:hover,
+html.theme-dark .btn-craving:hover {
   background: rgba(251, 146, 60, 0.22);
 }
 

@@ -3139,7 +3139,7 @@
       const html = `
         <div class="menu-day-header-row">
           <h2 class="day-heading">${day.dayName}</h2>
-          <button id="btn-open-craving" class="btn-accent" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
+          <button id="btn-open-craving" class="btn-accent btn-craving" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;" class="tabular">
           <span>План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}:</span>
@@ -5265,17 +5265,28 @@
           const waitMs = hasCarouselPeeks ? 215 : 125;
           if (dayPillsEl && pillsMaxScroll > 0) {
             const targetPillScroll = nextDay > state.activeDay ? nextPillScroll : prevPillScroll;
-            smoothScrollLeft(dayPillsEl, targetPillScroll, 460);
+            smoothScrollLeft(dayPillsEl, targetPillScroll, 480);
           }
-          setTimeout(() => {
+          let finalized = false;
+          const finishSwipe = () => {
+            if (finalized) return;
+            finalized = true;
             // Carousel already slid the next day to x=0, so skip duplicate enter animation
             state.daySlideDir = hasCarouselPeeks ? null : dir;
             state.activeDay = nextDay;
             render();
             requestAnimationFrame(() => {
-              scrollDayPillCenter(true, 320);
+              scrollDayPillCenter(true, 260);
             });
-          }, waitMs);
+          };
+          if (hasCarouselPeeks) {
+            swipeArea.addEventListener('transitionend', (ev) => {
+              if (ev.target === swipeArea && ev.propertyName === 'transform') finishSwipe();
+            }, { once: true });
+            setTimeout(finishSwipe, 270);
+          } else {
+            setTimeout(finishSwipe, waitMs);
+          }
         } else {
           resetSwipePos();
         }
