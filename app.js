@@ -658,6 +658,7 @@
       modal.classList.remove('is-closing', 'is-swipe-closing', 'is-steady', 'kb-open', 'is-compact-sheet');
       modal.style.removeProperty('--modal-vv-height');
       modal.style.removeProperty('--modal-vv-top');
+      modal.style.removeProperty('--modal-kb-offset');
       modal.style.removeProperty('opacity');
       modal.style.removeProperty('transition');
       const sheet = modal.querySelector('.modal-sheet');
@@ -716,19 +717,23 @@
     if (!modal || modal.classList.contains('hidden')) return;
     const el = target || document.activeElement;
     if (!el || !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !modal.contains(el)) return;
-    const sheet = modal.querySelector('.modal-sheet');
-    if (!sheet) return;
-    const sheetRect = sheet.getBoundingClientRect();
+    const isCompact = modal.classList.contains('is-compact-sheet');
+    const scroller = (isCompact && document.getElementById('modal-body')) || modal.querySelector('.modal-sheet');
+    if (!scroller) return;
+    const vv = window.visualViewport;
+    const vvBottom = vv ? (vv.offsetTop + vv.height) : window.innerHeight;
+    const scrollerRect = scroller.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
     const headerStd = document.getElementById('modal-header-std');
-    const headerH = (headerStd && !headerStd.classList.contains('hidden')) ? headerStd.getBoundingClientRect().height : 0;
-    const safeTop = sheetRect.top + headerH + 12;
-    const safeBottom = sheetRect.bottom - 18;
+    const headerH = (!isCompact && headerStd && !headerStd.classList.contains('hidden')) ? headerStd.getBoundingClientRect().height : 0;
+    const safeTop = scrollerRect.top + headerH + 14;
+    const safeBottom = Math.min(scrollerRect.bottom, vvBottom) - 20;
     if (elRect.top < safeTop || elRect.bottom > safeBottom) {
-      const desiredTop = sheetRect.top + headerH + Math.max(16, (sheetRect.height - headerH) * 0.28);
+      const visibleH = Math.max(120, safeBottom - safeTop);
+      const desiredTop = safeTop + visibleH * 0.25;
       const delta = elRect.top - desiredTop;
-      sheet.scrollTo({
-        top: Math.max(0, sheet.scrollTop + delta),
+      scroller.scrollTo({
+        top: Math.max(0, scroller.scrollTop + delta),
         left: 0,
         behavior: 'smooth',
       });
@@ -742,12 +747,15 @@
     if (!vv) return;
     const vvHeight = Math.round(vv.height);
     const vvTop = Math.max(0, Math.round(vv.offsetTop || 0));
+    const layoutH = window.innerHeight || vvHeight;
+    const baseH = Math.max(Number(tg?.viewportStableHeight) || 0, layoutH, vvHeight);
+    const kbOffset = Math.max(0, Math.round(layoutH - (vvHeight + vvTop)));
+    const kbOpen = (baseH - vvHeight) > 120 || kbOffset > 120;
     if (vvHeight > 120) {
       modal.style.setProperty('--modal-vv-height', `${vvHeight}px`);
       modal.style.setProperty('--modal-vv-top', `${vvTop}px`);
     }
-    const baseH = Number(tg?.viewportStableHeight) || window.innerHeight || vvHeight;
-    const kbOpen = (baseH - vvHeight) > 120;
+    modal.style.setProperty('--modal-kb-offset', `${kbOpen ? Math.max(kbOffset, baseH - vvHeight) : 0}px`);
     modal.classList.toggle('kb-open', kbOpen);
     if (kbOpen) {
       if (window.scrollX !== 0 || window.scrollY !== 0) {
@@ -3349,7 +3357,6 @@
                 <img src="${photo}" alt="${r.name}" loading="eager" decoding="async" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
-                  ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
                 </div>
                 ${(entry.isSoupPotCookDay || entry.isSoupPotRepeat || entry.isBatchCookDay || entry.isBatchRepeat || r.trend2026 || r.isEdited) ? `
@@ -3688,7 +3695,6 @@
                   <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
                     <div class="diary-meal-meta">
                       <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
-                      ${isNowMeal ? '<span class="now-meal-pill">● Сейчас</span>' : ''}
                       <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
                     </div>
                     <div class="diary-meal-name">${escapeHtml(r.name)}</div>
