@@ -7007,34 +7007,72 @@ html.theme-dark .macro-pill.c { background: rgba(56, 189, 248, 0.16); color: #38
 .macro-dot.f { background: #D97706; }
 .macro-dot.c { background: #0284C7; }
 
-/* Кнопка «Хочу блюдо» в едином стиле с карточками и кнопкой «Рецепт» */
+/* Кнопка «Хочу блюдо» в едином стиле с заголовком дня и карточками */
 #btn-open-craving,
 .btn-craving {
-  background: #FFF6EB;
-  color: #B45309;
-  border: 1.5px solid rgba(230, 126, 34, 0.55);
-  box-shadow: 0 2px 6px rgba(230, 126, 34, 0.12);
-  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 13px;
   font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #9A4D08;
+  background: linear-gradient(135deg, #FFFDF9 0%, #FFF2DE 100%);
+  border: 1px solid rgba(230, 126, 34, 0.28);
+  box-shadow:
+    0 1px 2px rgba(154, 77, 8, 0.06),
+    0 4px 12px rgba(230, 126, 34, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+#btn-open-craving .ui-icon-sm,
+.btn-craving .ui-icon-sm {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #btn-open-craving:hover,
 .btn-craving:hover {
-  background: #FFEDD5;
-  border-color: #E67E22;
+  background: linear-gradient(135deg, #FFF8EC 0%, #FFE8C7 100%);
+  border-color: rgba(230, 126, 34, 0.48);
+  box-shadow:
+    0 2px 6px rgba(154, 77, 8, 0.08),
+    0 6px 16px rgba(230, 126, 34, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+#btn-open-craving:hover .ui-icon-sm,
+.btn-craving:hover .ui-icon-sm {
+  transform: rotate(-10deg) scale(1.08);
+}
+
+#btn-open-craving:active,
+.btn-craving:active {
+  transform: scale(0.95);
 }
 
 html.theme-dark #btn-open-craving,
 html.theme-dark .btn-craving {
-  background: rgba(251, 146, 60, 0.14);
-  color: #FDBA74;
-  border-color: rgba(251, 146, 60, 0.5);
-  box-shadow: none;
+  color: #FED7AA;
+  background: linear-gradient(135deg, rgba(230, 126, 34, 0.18) 0%, rgba(22, 138, 86, 0.14) 100%);
+  border: 1px solid rgba(251, 146, 60, 0.34);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 html.theme-dark #btn-open-craving:hover,
 html.theme-dark .btn-craving:hover {
-  background: rgba(251, 146, 60, 0.22);
+  background: linear-gradient(135deg, rgba(230, 126, 34, 0.26) 0%, rgba(22, 138, 86, 0.20) 100%);
+  border-color: rgba(251, 146, 60, 0.52);
 }
 
 /* Кнопка «За покупками!» в оранжевом акценте приложения */
