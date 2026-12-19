@@ -8217,7 +8217,7 @@
     const renderCrSearchItemsHtml = (matches) => matches.map(item => `
       <button type="button" class="cr-pick-row" data-cr-add="${escapeHtml(item.id)}">
         <div class="cr-pick-info">
-          <div class="cr-pick-name">${item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : ''}${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</div>
+          <div class="cr-pick-name">${item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : ''}${escapeHtml(item.name)}</div>
           <div class="cr-pick-macros tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: <strong>${Math.round(item.kcal)} ккал</strong> · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
         </div>
         <span class="cr-pick-plus">+</span>
@@ -8417,7 +8417,7 @@
               <div class="extra-picker-row">
                 <div class="extra-picker-info">
                   <div class="extra-picker-name" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span>${item.emoji || '🍽️'} ${escapeHtml(item.name)}${item.count > 1 ? `<span class="recent-badge-cnt">×${item.count}</span>` : ''}</span>
+                    <span>${item.emoji || '🍽️'} ${escapeHtml(item.name)}</span>
                     ${item.isUser ? `
                       <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(item.id)}" title="Редактировать продукт" style="width:24px; height:24px;">${window.Visuals.icon('edit', 12)}</button>
                       <button type="button" class="icon-btn" data-del-cf="${escapeHtml(item.id)}" title="Удалить продукт" style="width:24px; height:24px; font-size:12px;">🗑️</button>
