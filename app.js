@@ -5087,61 +5087,93 @@
       });
     }
 
-    // Интерактивный свайп влево / вправо между днями недели (Меню и Дневник)
+    // Интерактивный 60fps 1-в-1 свайп влево / вправо между днями недели (Меню и Дневник)
     const swipeArea = document.getElementById('menu-swipe-area') || document.getElementById('diary-swipe-area');
     if (swipeArea && state.plan?.days?.length > 1) {
       let touchStartX = 0;
       let touchStartY = 0;
+      let touchStartTime = 0;
       let lockedAxis = null; // 'x' | 'y' | null
       let lastDx = 0;
+      let rafId = 0;
+      let pendingShift = 0;
+      let pendingFade = 1;
+      let isSwipingOut = false;
+
+      const applyTransform = () => {
+        rafId = 0;
+        swipeArea.style.transform = `translate3d(${pendingShift.toFixed(1)}px, 0, 0)`;
+        swipeArea.style.opacity = pendingFade.toFixed(3);
+      };
+
+      const scheduleTransform = (shift, fade) => {
+        pendingShift = shift;
+        pendingFade = fade;
+        if (!rafId) rafId = requestAnimationFrame(applyTransform);
+      };
+
+      const resetSwipePos = () => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        swipeArea.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+        swipeArea.style.transform = 'translate3d(0, 0, 0)';
+        swipeArea.style.opacity = '1';
+      };
 
       swipeArea.addEventListener('touchstart', e => {
-        if (e.touches.length !== 1) return;
+        if (isSwipingOut || e.touches.length !== 1) return;
         if (e.target.closest?.('input, select, textarea, .day-pills')) return;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        touchStartTime = performance.now();
         lockedAxis = null;
         lastDx = 0;
         swipeArea.style.transition = 'none';
       }, { passive: true });
 
       swipeArea.addEventListener('touchmove', e => {
-        if (e.touches.length !== 1) return;
+        if (isSwipingOut || e.touches.length !== 1) return;
         const dx = e.touches[0].clientX - touchStartX;
         const dy = e.touches[0].clientY - touchStartY;
-        if (!lockedAxis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
-          lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+        if (!lockedAxis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+          lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.12 ? 'x' : 'y';
         }
         if (lockedAxis !== 'x') return;
+        if (e.cancelable) e.preventDefault();
         lastDx = dx;
+        const width = swipeArea.offsetWidth || window.innerWidth || 360;
         const totalDays = state.plan.days.length;
         const atEdge = (dx > 0 && state.activeDay === 0) || (dx < 0 && state.activeDay === totalDays - 1);
-        const factor = atEdge ? 0.16 : 0.44;
-        const shift = Math.max(-130, Math.min(130, dx * factor));
-        const fade = Math.max(0.72, 1 - Math.abs(shift) / 320);
-        swipeArea.style.transform = `translate3d(${shift}px, 0, 0)`;
-        swipeArea.style.opacity = String(fade);
-      }, { passive: true });
-
-      const resetSwipePos = () => {
-        swipeArea.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
-        swipeArea.style.transform = 'translate3d(0, 0, 0)';
-        swipeArea.style.opacity = '1';
-      };
+        // 1:1 follow finger inside valid range; soft rubber-band resistance at edges
+        const shift = atEdge
+          ? Math.sign(dx) * Math.min(72, Math.abs(dx) * 0.24)
+          : dx;
+        const fade = atEdge
+          ? Math.max(0.86, 1 - Math.abs(shift) / 420)
+          : Math.max(0.62, 1 - Math.abs(shift) / (width * 1.45));
+        scheduleTransform(shift, fade);
+      }, { passive: false });
 
       swipeArea.addEventListener('touchcancel', () => {
+        if (isSwipingOut) return;
         lockedAxis = null;
         resetSwipePos();
       }, { passive: true });
 
       swipeArea.addEventListener('touchend', e => {
-        if (lockedAxis !== 'x') {
+        if (isSwipingOut || lockedAxis !== 'x') {
           lockedAxis = null;
           return;
         }
         lockedAxis = null;
         const dx = e.changedTouches.length ? (e.changedTouches[0].clientX - touchStartX) : lastDx;
-        if (Math.abs(dx) < 48) {
+        const elapsed = Math.max(16, performance.now() - touchStartTime);
+        const velocity = Math.abs(dx) / elapsed; // px/ms
+        const width = swipeArea.offsetWidth || window.innerWidth || 360;
+        const threshold = Math.min(82, width * 0.22);
+        const shouldSwitch = Math.abs(dx) >= threshold || (Math.abs(dx) >= 28 && velocity > 0.35);
+
+        if (!shouldSwitch) {
           resetSwipePos();
           return;
         }
@@ -5151,13 +5183,22 @@
           ? Math.min(totalDays - 1, state.activeDay + 1)
           : Math.max(0, state.activeDay - 1);
         if (nextDay !== state.activeDay) {
-          state.daySlideDir = nextDay > state.activeDay ? 'right' : 'left';
-          state.activeDay = nextDay;
+          isSwipingOut = true;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          const exitX = dx < 0 ? -Math.round(width * 0.38) : Math.round(width * 0.38);
+          swipeArea.style.transition = 'transform 0.14s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.13s ease-out';
+          swipeArea.style.transform = `translate3d(${exitX}px, 0, 0)`;
+          swipeArea.style.opacity = '0.28';
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-          render();
-          requestAnimationFrame(() => {
-            scrollDayPillCenter(true);
-          });
+          const dir = nextDay > state.activeDay ? 'right' : 'left';
+          setTimeout(() => {
+            state.daySlideDir = dir;
+            state.activeDay = nextDay;
+            render();
+            requestAnimationFrame(() => {
+              scrollDayPillCenter(true);
+            });
+          }, 125);
         } else {
           resetSwipePos();
         }

@@ -4364,20 +4364,23 @@ html.theme-dark .taste-leg-pill.exclude {
 .menu-swipe-area {
   touch-action: pan-y;
   will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .menu-swipe-area.slide-from-right {
-  animation: slideDayFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideDayFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .menu-swipe-area.slide-from-left {
-  animation: slideDayFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slideDayFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes slideDayFromRight {
   from {
-    opacity: 0.45;
-    transform: translate3d(26px, 0, 0);
+    opacity: 0.35;
+    transform: translate3d(14%, 0, 0);
   }
   to {
     opacity: 1;
@@ -4387,8 +4390,8 @@ html.theme-dark .taste-leg-pill.exclude {
 
 @keyframes slideDayFromLeft {
   from {
-    opacity: 0.45;
-    transform: translate3d(-26px, 0, 0);
+    opacity: 0.35;
+    transform: translate3d(-14%, 0, 0);
   }
   to {
     opacity: 1;
