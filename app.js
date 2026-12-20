@@ -4222,7 +4222,7 @@
         <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
       </div>
       <button type="button" id="btn-open-live-cart" class="btn-secondary" style="width:100%; min-height:40px; padding:8px 12px; font-size:13px; font-weight:800; justify-content:center; gap:6px; margin-bottom:12px; border-color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--border)'}; color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--ink)'};">
-        👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Живая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать живую корзину для семьи'}
+        👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Общая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать общую корзину'}
       </button>
 
       <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left;">
