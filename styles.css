@@ -774,7 +774,7 @@ html.theme-dark .wizard-brand-banner::after {
   font-family: var(--font-display);
   font-size: 38px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   min-width: 44px;
   text-align: center;
 }
@@ -955,7 +955,7 @@ html.theme-dark .wizard-brand-banner::after {
   font-family: var(--font-display);
   font-size: 38px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   outline: none;
 }
 
@@ -963,7 +963,7 @@ html.theme-dark .wizard-brand-banner::after {
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .range-slider {
@@ -1454,7 +1454,7 @@ html.theme-dark .wizard-brand-banner::after {
 .link-btn {
   border: none;
   background: transparent;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 700;
@@ -1719,7 +1719,7 @@ html.theme-dark .receipt-checkout-card {
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   background: var(--brand-soft);
   padding: 3px 9px;
   border-radius: 999px;
@@ -1759,7 +1759,7 @@ html.theme-dark .receipt-checkout-card {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   margin-bottom: 5px;
 }
 
@@ -1789,7 +1789,7 @@ html.theme-dark .receipt-checkout-card {
   font-family: var(--font-display);
   font-size: 22px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -2129,7 +2129,7 @@ html.theme-dark .day-pill-shop-badge {
 .food-cal-kcal {
   font-size: 9.5px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   line-height: 1;
 }
 
@@ -2310,7 +2310,7 @@ html.theme-dark .day-pill.active .day-pill-name {
 }
 
 .meal-name:hover {
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .meal-meta-row {
@@ -2570,7 +2570,7 @@ html.theme-dark .shop-item:hover {
 
 .craving-chip:hover {
   border-color: var(--brand);
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .form-grid-2 {
@@ -3006,7 +3006,7 @@ textarea::placeholder {
 .tour-step-count {
   font-size: 11px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -3673,7 +3673,7 @@ textarea::placeholder {
 }
 
 .extra-edit-btn:hover {
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   border-color: var(--brand);
 }
 
@@ -4774,7 +4774,7 @@ textarea::placeholder {
 .tour-step-count {
   font-size: 11px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -6337,7 +6337,7 @@ body.is-tg-app .toast {
   min-height: 38px;
   background: var(--surface);
   border-color: #A7DFC1;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .feedback-settings-panel {
@@ -6564,7 +6564,7 @@ html.theme-dark .menu-cr-card-btn {
 }
 
 .period-wheel-item.is-selected {
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   opacity: 1;
   font-size: 18px;
   font-weight: 800;
@@ -6577,7 +6577,7 @@ html.theme-dark .menu-cr-card-btn {
   padding: 2px 7px;
   border-radius: 999px;
   background: rgba(22, 138, 86, 0.12);
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .period-wheel-hint {
@@ -6607,7 +6607,7 @@ html.theme-dark .period-wheel-tag {
   font-weight: 800;
   font-size: 13.5px;
   border-color: rgba(22, 138, 86, 0.32);
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   background: rgba(22, 138, 86, 0.06);
 }
 
@@ -6723,7 +6723,7 @@ html.theme-dark .period-wheel-tag {
   border-radius: 9px;
   border: 1px solid rgba(22, 138, 86, 0.25);
   background: rgba(22, 138, 86, 0.08);
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -6756,7 +6756,7 @@ html.theme-dark .search-scan-inline-btn.active {
 .recent-badge-cnt {
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   background: rgba(22, 138, 86, 0.1);
   padding: 1px 6px;
   border-radius: 999px;
@@ -6813,7 +6813,7 @@ html.theme-dark .recipe-chef-tip {
 .recipe-per100-title {
   font-size: 11px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   letter-spacing: 0.03em;
   text-transform: uppercase;
   margin-bottom: 3px;
@@ -6831,7 +6831,7 @@ html.theme-dark .recipe-chef-tip {
 .diary-per100-line {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   margin-top: 1px;
 }
 
@@ -7152,7 +7152,7 @@ html.theme-dark .defrost-banner-title {
   padding: 2px 6px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   cursor: pointer;
 }
 .defrost-chips {
@@ -7240,7 +7240,7 @@ html.theme-dark .defrost-chip.is-home {
 }
 .rem-tg-status.is-on {
   background: rgba(22, 138, 86, 0.1);
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   font-weight: 600;
 }
 html.theme-dark .rem-tg-status {
@@ -7420,7 +7420,7 @@ html.theme-dark .rem-preview-pre {
   margin-top: 3px;
   font-size: 10.5px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   background: var(--brand-soft);
   padding: 1px 6px;
   border-radius: var(--radius-pill);
@@ -7757,7 +7757,7 @@ html.theme-dark .rem-preview-pre {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .wiz-step-val.muted {
@@ -7911,7 +7911,7 @@ html.theme-dark .rem-preview-pre {
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   outline: none;
   padding: 0;
 }
@@ -7920,7 +7920,7 @@ html.theme-dark .rem-preview-pre {
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .wiz-budget-presets {
@@ -8150,7 +8150,7 @@ body.modal-open .modal-backdrop:not(.hidden) {
 }
 
 .receipt-collapse-box[open] .receipt-collapse-chev {
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
 }
 
 .receipt-collapse-body {
@@ -8860,7 +8860,7 @@ html.theme-dark .fridge-v2-hero-media .fridge-hero-img {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   margin-bottom: 3px;
 }
 
@@ -9018,7 +9018,7 @@ html.theme-dark .fridge-v2-cat-tab.active {
 }
 
 .fridge-v2-summary-stat .savings {
-  color: var(--brand);
+  color: var(--brand-text, var(--brand));
   font-weight: 800;
 }
 
@@ -9531,11 +9531,18 @@ html.theme-dark .cook-active-timer-bar {
 }
 
 /* Diary quick boost & copy-yesterday pills */
+.diary-boost-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .diary-boost-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin-top: 8px;
+  margin-top: 0;
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid rgba(22, 138, 86, 0.30);
@@ -9547,6 +9554,18 @@ html.theme-dark .cook-active-timer-bar {
   transition: transform 0.14s ease;
 }
 
+.diary-boost-chip.is-f {
+  border-color: rgba(217, 119, 6, 0.32);
+  background: rgba(217, 119, 6, 0.10);
+  color: #B45309;
+}
+
+.diary-boost-chip.is-c {
+  border-color: rgba(2, 132, 199, 0.32);
+  background: rgba(2, 132, 199, 0.10);
+  color: #0369A1;
+}
+
 .diary-boost-chip:active {
   transform: scale(0.96);
 }
@@ -9556,6 +9575,59 @@ html.theme-dark .diary-boost-chip {
   color: #6EE7B7;
   border-color: rgba(110, 231, 183, 0.32);
 }
+
+html.theme-dark .diary-boost-chip.is-f {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FCD34D;
+  border-color: rgba(252, 211, 77, 0.32);
+}
+
+html.theme-dark .diary-boost-chip.is-c {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7DD3FC;
+  border-color: rgba(125, 211, 252, 0.32);
+}
+
+.extra-boost-banner {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  color: var(--brand-hover);
+  background: var(--brand-soft);
+  border: 1px solid rgba(22, 138, 86, 0.22);
+}
+
+.extra-boost-banner.is-f {
+  color: #B45309;
+  background: rgba(217, 119, 6, 0.10);
+  border-color: rgba(217, 119, 6, 0.26);
+}
+
+.extra-boost-banner.is-c {
+  color: #0369A1;
+  background: rgba(2, 132, 199, 0.10);
+  border-color: rgba(2, 132, 199, 0.26);
+}
+
+html.theme-dark .extra-boost-banner.is-f {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(252, 211, 77, 0.28);
+}
+
+html.theme-dark .extra-boost-banner.is-c {
+  color: #7DD3FC;
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(125, 211, 252, 0.28);
+}
+
+.extra-boost-gain.is-p { color: var(--brand); }
+.extra-boost-gain.is-f { color: #D97706; }
+.extra-boost-gain.is-c { color: #0284C7; }
+html.theme-dark .extra-boost-gain.is-f { color: #FCD34D; }
+html.theme-dark .extra-boost-gain.is-c { color: #7DD3FC; }
 
 .diary-copy-yest-btn {
   display: inline-flex;
@@ -9574,3 +9646,139 @@ html.theme-dark .diary-boost-chip {
 .diary-copy-yest-btn:active {
   transform: scale(0.96);
 }
+
+
+/* =====================================================================
+   DESIGN PASS (v220): type scale, dark-theme contrast, touch targets
+   Keep this block LAST so it wins over earlier rules without !important.
+   ===================================================================== */
+:root {
+  --brand-text: var(--brand);
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --tap-min: 44px;
+}
+
+html.theme-dark {
+  --brand-text: #3FD38B;
+  --ink-muted: #B0BEB5;
+  --accent-text: #FFB066;
+}
+
+/* --- Dark theme: no light-colored islands --- */
+html.theme-dark .vote-btn { background: var(--surface-soft); border-color: var(--border-strong); color: var(--ink); }
+html.theme-dark .vote-btn.active-like { background: #4A1F25; border-color: #F87171; }
+html.theme-dark .fridge-hero-banner,
+html.theme-dark .fridge-hero-img { background: var(--surface-soft); }
+html.theme-dark .fridge-hero-img { mix-blend-mode: normal; filter: brightness(0.85) contrast(1.05); }
+html.theme-dark .btn-light,
+html.theme-dark .btn-lighten,
+html.theme-dark [class*="lighten"] { background: var(--brand-soft); color: var(--brand-text); border-color: var(--brand); }
+html.theme-dark .carry-pill,
+html.theme-dark .macro-diff-pill.ok,
+html.theme-dark .receipt-period-badge,
+html.theme-dark .rem-tg-status.is-on { color: var(--brand-text); }
+html.theme-dark .macro-diff-pill.warn { color: var(--accent-text); }
+html.theme-dark .link-btn,
+html.theme-dark .defrost-banner-link { color: var(--brand-text); }
+
+/* --- Contrast: white-on-orange buttons/badges --- */
+.btn-accent { background: #C2570C; color: #fff; }
+.btn-accent:hover { background: #A84A08; }
+html.theme-dark .btn-accent { background: #D9680F; }
+
+/* --- Type scale: no text below 11px, no half-pixel sizes on key UI --- */
+.tab-btn { font-size: var(--fs-sm); }
+.diary-per100-line,
+.diary-bar-rem,
+.diary-bar-rem-row,
+.ing-swap-hint { font-size: var(--fs-xs); }
+
+/* --- Touch targets (>= 44px hit area without changing visual size) --- */
+.vote-btn,
+.icon-btn,
+.counter-btn,
+.ing-step-btn,
+.eaten-toggle-btn,
+.diary-eaten-btn,
+.ing-swap-trigger,
+.ing-stop-trigger,
+.link-btn,
+.period-preset-btn,
+.cook-wakelock-btn,
+.diary-copy-yest-btn,
+.diary-boost-chip,
+.extra-edit-btn,
+.search-scan-inline-btn,
+.barcode-scan-trigger {
+  position: relative;
+}
+
+.vote-btn::after,
+.icon-btn::after,
+.counter-btn::after,
+.ing-step-btn::after,
+.modal-close-float::after,
+.eaten-toggle-btn::after,
+.diary-eaten-btn::after,
+.ing-swap-trigger::after,
+.ing-stop-trigger::after,
+.link-btn::after,
+.period-preset-btn::after,
+.cook-wakelock-btn::after,
+.diary-boost-chip::after,
+.extra-edit-btn::after,
+.search-scan-inline-btn::after,
+.barcode-scan-trigger::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, var(--tap-min));
+  height: max(100%, var(--tap-min));
+  transform: translate(-50%, -50%);
+}
+
+/* Taller real buttons where layout allows */
+.period-preset-btn,
+.eaten-toggle-btn,
+.diary-eaten-btn { min-height: 40px; }
+.link-btn { min-height: 32px; display: inline-flex; align-items: center; }
+
+/* --- Layout: tidy wrapping --- */
+.period-presets-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.diary-meal-name { overflow-wrap: anywhere; }
+.diary-meal-macros { display: flex; flex-wrap: wrap; gap: 4px; }
+.diary-meal-macros > * { white-space: nowrap; }
+.ing-swap-trigger,
+.ing-stop-trigger { white-space: nowrap; }
+
+/* --- Tab bar: stable labels, badge not covering the icon --- */
+.tab-btn { min-width: 0; white-space: nowrap; }
+.tab-btn [class*="badge"] { top: -4px; right: -6px; }
+
+/* --- Hero photo title readability --- */
+.modal-hero-scrim { background: linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0) 100%); }
+.modal-hero-photo .modal-title,
+.modal-hero-photo .modal-subtitle { text-shadow: 0 1px 6px rgba(0,0,0,0.55); }
+
+/* --- Focus ring for cards and tabs --- */
+.tab-btn:focus-visible,
+.select-card:focus-visible,
+.diary-meal-card:focus-visible,
+.vote-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+
+/* Heading highlight: works across wrapped lines (replaces single ::after bar) */
+.day-heading { display: inline; position: static; isolation: auto; padding: 0 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background: linear-gradient(rgba(22,138,86,0.22), rgba(22,138,86,0.22)) no-repeat 0 100% / 100% 0.32em; }
+.day-heading::after { display: none; }
+html.theme-dark .day-heading { background: linear-gradient(90deg, rgba(230,126,34,0.55), rgba(22,138,86,0.55)) no-repeat 0 100% / 100% 0.32em; }
+html.theme-dark .day-heading::after { display: none; }
+
+/* Dark theme leftovers (inline-styled elements) */
+html.theme-dark #btn-lighten-recipe { background: var(--brand-soft) !important; border-color: var(--brand) !important; color: var(--brand-text) !important; }
+html.theme-dark span[style*="color:var(--brand)"] { color: var(--brand-text) !important; }
+html.theme-dark .fridge-hero-img { background: var(--surface-soft); border-radius: inherit; }
