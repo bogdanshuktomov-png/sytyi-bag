@@ -186,12 +186,25 @@ window.RationEngine = (() => {
     return `${num < 0 ? '−' : ''}${formatted} ${meta.currency}`;
   }
 
+  let _recipeMap = null;
+  let _recipeMapLen = -1;
+  function getRecipeByIdMap() {
+    const db = window.RECIPES_DB || [];
+    if (!_recipeMap || _recipeMapLen !== db.length) {
+      _recipeMap = new Map();
+      for (const r of db) {
+        if (r && r.id) _recipeMap.set(r.id, r);
+      }
+      _recipeMapLen = db.length;
+    }
+    return _recipeMap;
+  }
+
   function findRecipe(recipeId, customRecipes = []) {
-    return (
-      window.RECIPES_DB.find(r => r.id === recipeId) ||
-      (customRecipes || []).find(r => r.id === recipeId) ||
-      null
-    );
+    if (!recipeId) return null;
+    const hit = getRecipeByIdMap().get(recipeId);
+    if (hit) return hit;
+    return (customRecipes || []).find(r => r.id === recipeId) || null;
   }
 
   // ===== 1. СКИДКИ ПО МАГАЗИНУ (симуляция отключена - считаем честные регулярные цены полки) =====
@@ -370,7 +383,7 @@ window.RationEngine = (() => {
 
   const STARCHY_VEG_IDS = new Set(['potato', 'sweet_potato']);
   const PLANT_GROUP_IDS = new Set([
-    'oats', 'buckwheat', 'brown_rice', 'quinoa', 'bulgur', 'lentils', 'chickpeas',
+    'oats', 'buckwheat', 'rice', 'quinoa', 'bulgur', 'lentils', 'chickpeas',
     'beans', 'green_peas', 'dry_peas', 'couscous', 'pearl_barley', 'millet',
     'nuts', 'peanut_butter', 'seeds', 'sesame', 'olives', 'corn_can', 'tofu', 'dark_choc',
   ]);
@@ -403,11 +416,17 @@ window.RationEngine = (() => {
    * Подбирает ПП-замены ингредиентов из INGREDIENT_SWAPS для снижения калорийности/жирности
    * без потери белка и с учётом стоп-листа пользователя.
    */
-  function getLightenRecipeEdits(recipe, dislikes = []) {
+  function getLightenRecipeEdits(recipe, dislikes = [], allergies = []) {
     if (!recipe || !Array.isArray(recipe.ingredients)) {
       return { edits: {}, changes: [], totalDKcal: 0, totalDF: 0, totalDP: 0 };
     }
     const dislikeSet = new Set(dislikes || []);
+    const allergySet = new Set(allergies || []);
+    const isBlockedIng = (ingId) => {
+      if (dislikeSet.has(ingId) || allergySet.has(ingId)) return true;
+      const mapped = INGREDIENT_ALLERGEN_MAP[ingId] || [];
+      return mapped.some(a => allergySet.has(a) || dislikeSet.has(a));
+    };
     const edits = {};
     const changes = [];
     let totalDKcal = 0;
@@ -423,7 +442,7 @@ window.RationEngine = (() => {
 
       // Ищем замену, которая заметно снижает ккал или жирность без просадки по белку
       const best = options
-        .filter(opt => !dislikeSet.has(opt.id))
+        .filter(opt => !isBlockedIng(opt.id))
         .filter(opt => opt.dKcal <= -5 || (opt.dF <= -2 && opt.dP >= 0))
         .sort((a, b) => (a.dKcal - b.dKcal) || (a.dF - b.dF))[0];
 
@@ -510,12 +529,13 @@ window.RationEngine = (() => {
       return { kcal, p, f, c, isCustom: true };
     }
 
-    const age = Number(person.age) || 28;
-    const weight = Number(person.weight) || (person.gender === 'male' ? 78 : 62);
-    const height = Number(person.height) || (person.gender === 'male' ? 178 : 165);
-    const activity = Number(person.activity) || 1.375;
+    const isMale = person.gender === 'male' || person.gender === 'm';
+    const age = Math.max(10, Math.min(120, Number(person.age) || 28));
+    const weight = Math.max(25, Math.min(300, Number(person.weight) || (isMale ? 78 : 62)));
+    const height = Math.max(100, Math.min(250, Number(person.height) || (isMale ? 178 : 165)));
+    const activity = Math.max(1.0, Math.min(2.5, Number(person.activity) || 1.375));
 
-    const bmr = person.gender === 'male'
+    const bmr = isMale
       ? 10 * weight + 6.25 * height - 5 * age + 5
       : 10 * weight + 6.25 * height - 5 * age - 161;
 
@@ -580,21 +600,22 @@ window.RationEngine = (() => {
   }
 
   // Стоимость 1 базовой взрослой порции рецепта
-  function calcRecipeBaseCost(recipe, storeMultiplier = 1.0, promos = null, excludeIds = null) {
+  function calcRecipeBaseCost(recipe, storeMultiplier = 1.0, promos = null, excludeIds = null, country = null) {
+    const cid = country || activeCountry || 'ru';
     let total = 0;
     for (const item of recipe.ingredients) {
       if (!item.qty || item.qty <= 0) continue;
       if (excludeIds && excludeIds.has(item.id)) continue;
       const db = window.INGREDIENTS_DB[item.id];
       if (!db) continue;
-      const { price } = getIngredientUnitPrice(item.id, storeMultiplier, promos);
+      const { price } = getIngredientUnitPrice(item.id, storeMultiplier, promos, null, cid);
       if (db.pricePerUnit != null) {
         total += item.qty * price;
       } else {
         total += (item.qty / 100) * price;
       }
     }
-    return Math.round(total);
+    return roundMoneyVal(total, cid);
   }
 
   function getPortionFactor(mealKey, profile) {
@@ -660,7 +681,7 @@ window.RationEngine = (() => {
     pearl_barley: ['gluten'], rye_bread: ['gluten'], tortilla: ['gluten'], plant_milk: ['gluten'],
     soy_sauce: ['soy', 'gluten'], tofu: ['soy'],
     eggs: ['eggs'],
-    salmon: ['fish'], tuna_can: ['fish'], mackerel: ['fish'], cod: ['fish'], herring: ['fish'],
+    salmon: ['fish'], pollock: ['fish'], tuna_can: ['fish'], mackerel: ['fish'], cod: ['fish'], herring: ['fish'],
     shrimp: ['seafood'],
     nuts: ['nuts'],
     peanut_butter: ['peanut'],
@@ -872,7 +893,7 @@ window.RationEngine = (() => {
     if (text.includes('паст') || text.includes('макарон') || text.includes('карбонар') || text.includes('болоньез') || text.includes('итал') || ingIds.has('pasta')) cats.push('pasta');
     if (text.includes('азиат') || text.includes('вок') || text.includes('терияки') || text.includes('swicy') || text.includes('карри') || text.includes('стирфрай') || text.includes('лапш')) cats.push('asian');
     if (text.includes('стритфуд') || text.includes('шаурм') || text.includes('бургер') || text.includes('тако') || text.includes('пицц') || text.includes('кесадиль') || text.includes('чебурек') || text.includes('ролл') || text.includes('сэндвич')) cats.push('streetfood');
-    if (text.includes('рыб') || text.includes('морепродукт') || ingIds.has('salmon') || ingIds.has('pollock') || ingIds.has('tuna_can') || ingIds.has('shrimp') || ingIds.has('mackerel')) cats.push('fish');
+    if (text.includes('рыб') || text.includes('морепродукт') || ingIds.has('salmon') || ingIds.has('pollock') || ingIds.has('tuna_can') || ingIds.has('shrimp') || ingIds.has('mackerel') || ingIds.has('cod') || ingIds.has('herring')) cats.push('fish');
     if (text.includes('творож') || text.includes('сырник') || text.includes('вареник') || ingIds.has('cottage_cheese') || ingIds.has('cottage_cheese_05') || ingIds.has('cottage_cheese_9')) cats.push('cottage');
     if (text.includes('яйц') || text.includes('омлет') || text.includes('скрэмбл') || text.includes('шакшук') || text.includes('яичниц') || text.includes('тост') || text.includes('фриттат')) cats.push('eggs');
     if (text.includes('каш') || text.includes('овсян') || text.includes('гречк') || text.includes('булгур')) cats.push('porridge');
@@ -961,7 +982,21 @@ window.RationEngine = (() => {
   }
 
   // Оценка рецепта с учётом умной вкусовой карты, дообучения, бюджета, акций и холодильника
-  function scoreRecipe(recipe, profile, storeMultiplier, targetMealCost, usedCounts, promos, budgetCtx = null) {
+  function buildSwipeCatBias(profile) {
+    const bias = {};
+    if (!profile?.swipes) return bias;
+    for (const [rId, verdict] of Object.entries(profile.swipes)) {
+      const other = findRecipe(rId);
+      if (!other) continue;
+      const delta = verdict === 'like' ? 4 : -6;
+      for (const c of getRecipeTasteCategories(other)) {
+        bias[c] = (bias[c] || 0) + delta;
+      }
+    }
+    return bias;
+  }
+
+  function scoreRecipe(recipe, profile, storeMultiplier, targetMealCost, usedCounts, promos, budgetCtx = null, precomputedCtx = null) {
     let score = 50;
 
     // 1. Точечные лайки/дизлайки конкретных блюд (в т.ч. из меню)
@@ -980,15 +1015,11 @@ window.RationEngine = (() => {
 
     // 3. Мягкое дообучение из лайков/дизлайков в меню по категориям
     if (profile.swipes && Object.keys(profile.swipes).length > 0) {
+      const biasMap = precomputedCtx?.swipeCatBias || buildSwipeCatBias(profile);
+      const selfDelta = profile.swipes[recipe.id] === 'like' ? 4 : (profile.swipes[recipe.id] === 'dislike' ? -6 : 0);
       let catBias = 0;
-      for (const [rId, verdict] of Object.entries(profile.swipes)) {
-        if (rId === recipe.id) continue;
-        const other = findRecipe(rId);
-        if (!other) continue;
-        const otherCats = getRecipeTasteCategories(other);
-        if (otherCats.some(c => cats.includes(c))) {
-          catBias += verdict === 'like' ? 4 : -6;
-        }
+      for (const c of cats) {
+        catBias += (biasMap[c] || 0) - selfDelta;
       }
       score += Math.max(-18, Math.min(18, catBias));
     }
@@ -996,7 +1027,7 @@ window.RationEngine = (() => {
     if (profile.hasKids && recipe.kidFriendly) score += 12;
 
     // Бонус за продукты из холодильника и остатки с прошлой недели
-    const fridgeSet = expandFridgeIds([
+    const fridgeSet = precomputedCtx?.fridgeSet || expandFridgeIds([
       ...(profile.fridgeIds || []),
       ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
     ]);
@@ -1018,7 +1049,7 @@ window.RationEngine = (() => {
       score += promoMatches * 10;
     }
 
-    const cost = calcRecipeBaseCost(recipe, storeMultiplier, promos, fridgeSet.size > 0 ? fridgeSet : null);
+    const cost = calcRecipeBaseCost(recipe, storeMultiplier, promos, fridgeSet.size > 0 ? fridgeSet : null, profile?.country || activeCountry);
     const isTight = Boolean(budgetCtx && budgetCtx.isTight);
     const isUltraTight = Boolean(budgetCtx && budgetCtx.isUltraTight);
     if (cost <= targetMealCost) {
@@ -1089,7 +1120,7 @@ window.RationEngine = (() => {
       text.includes('сливк') || text.includes('сырн') || text.includes('грибн') ||
       text.includes('шампиньон') ||
       ingIds.has('salmon') || ingIds.has('pollock') || ingIds.has('shrimp') ||
-      ingIds.has('tuna') || ingIds.has('cheese') || ingIds.has('mushrooms');
+      ingIds.has('tuna_can') || ingIds.has('cheese') || ingIds.has('mushrooms');
 
     if (isDelicate) {
       return {
@@ -1272,6 +1303,13 @@ window.RationEngine = (() => {
     let lastSoupDay = -3;
     let fishMealsCount = 0;
     const wantsFish = profile.diet !== 'vegetarian' && profile.diet !== 'vegan' && !(profile.allergies || []).includes('fish');
+    const precomputedScoreCtx = {
+      fridgeSet: expandFridgeIds([
+        ...(profile.fridgeIds || []),
+        ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
+      ]),
+      swipeCatBias: buildSwipeCatBias(profile),
+    };
 
     for (let d = 0; d < 7; d++) {
       // Какие слоты фиксированы из вчерашней кастрюли супа или batch cooking
@@ -1330,7 +1368,7 @@ window.RationEngine = (() => {
         const effectivePool = freshPool.length > 0 ? freshPool : pools[m];
         topByMeal[m] = effectivePool
           .map(r => {
-            let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos, budgetCtx);
+            let baseScore = scoreRecipe(r, profile, storeFactor, targetMealCost, usedCounts, promos, budgetCtx, precomputedScoreCtx);
             if ((m === 'lunch' || m === 'dinner') && getSoupShelfLife(r)) {
               if (soupPotsUsed >= 2 || (d - lastSoupDay <= 1)) {
                 baseScore -= 220; // не ставим 2 разных супа подряд и не более 2 супов в неделю
@@ -1606,10 +1644,19 @@ window.RationEngine = (() => {
     const list = candidates.length > 0 ? candidates : pool;
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
+    const cMeta = getCountryMeta(store.country || profile.country || 'ru');
     const promos = getStorePromos(store.id);
+    const targetMealCost = 180 * (cMeta.priceScale || 1);
+    const precomputedScoreCtx = {
+      fridgeSet: expandFridgeIds([
+        ...(profile.fridgeIds || []),
+        ...Object.keys(profile.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
+      ]),
+      swipeCatBias: buildSwipeCatBias(profile),
+    };
     const sorted = [...list].sort((a, b) =>
-      scoreRecipe(b, profile, storeFactor, 180, usedCounts, promos) -
-      scoreRecipe(a, profile, storeFactor, 180, usedCounts, promos)
+      scoreRecipe(b, profile, storeFactor, targetMealCost, usedCounts, promos, null, precomputedScoreCtx) -
+      scoreRecipe(a, profile, storeFactor, targetMealCost, usedCounts, promos, null, precomputedScoreCtx)
     );
     const chosen = sorted[0];
     if (!chosen) return { plan, addedRecipe: null, slotKey: null };
@@ -1629,6 +1676,7 @@ window.RationEngine = (() => {
       isSoupPotCookDay: false,
       isSoupPotRepeat: false,
     };
+    recalcDayCalScale(day.meals, plan.targets || calcDailyTargets(profile), customRecipes);
     return { plan, addedRecipe: chosen, slotKey };
   }
 
@@ -1654,13 +1702,28 @@ window.RationEngine = (() => {
     }
     if (pool.length === 0) {
       const selectedAppliances = getSelectedAppliancesSet(profile);
+      const customStops = (profile.customStops || []).map(s => String(s || '').trim().toLowerCase()).filter(Boolean);
+      const dislikes = profile.dislikes || [];
       pool = window.RECIPES_DB.filter(r =>
         r.time <= 12 &&
         r.meal !== 'snack' &&
         r.id !== curEntry.recipeId &&
+        (!profile.diet || (r.diets || []).includes(profile.diet)) &&
         !hasAllergenConflict(r, profile.allergies) &&
+        !dislikes.some(d => isBlockedByDislike(r, d, true)) &&
+        !hasCustomStopConflict(r, customStops) &&
         hasRequiredAppliances(r, selectedAppliances)
       );
+      if (pool.length === 0) {
+        pool = window.RECIPES_DB.filter(r =>
+          r.time <= 15 &&
+          r.meal !== 'snack' &&
+          r.id !== curEntry.recipeId &&
+          !hasAllergenConflict(r, profile.allergies) &&
+          !hasCustomStopConflict(r, customStops) &&
+          hasRequiredAppliances(r, selectedAppliances)
+        );
+      }
     }
     if (pool.length === 0) return { plan, swappedMeal: null, recipe: null };
 
@@ -1693,6 +1756,7 @@ window.RationEngine = (() => {
       skipped: false,
       isLazySwap: true,
     };
+    recalcDayCalScale(day.meals, plan.targets || calcDailyTargets(profile));
     return { plan, swappedMeal: targetMealKey, recipe: chosen };
   }
 
@@ -1802,9 +1866,11 @@ window.RationEngine = (() => {
 
   function optimizePlanForBudget(plan, profile, { usePromos = true, customRecipes = [], ownedIds = null } = {}) {
     const store = getStore(profile.storeId);
+    const storeCid = store.country || profile.country || 'ru';
+    const cMeta = getCountryMeta(storeCid);
     const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
-    const budget = Number(profile.weeklyBudget) || 6000;
+    const budget = Number(profile.weeklyBudget) || cMeta.defaultWeeklyBudget || 6000;
     const targets = plan.targets || calcDailyTargets(profile);
     const tastePrefs = profile.tastePrefs || {};
     const swipes = profile.swipes || {};
@@ -1820,6 +1886,7 @@ window.RationEngine = (() => {
 
     const periodDays = Number(profile.periodDays) || 7;
     const periodFactor = periodDays / 7;
+    const userCountryPrices = (profile.priceOverrides && profile.priceOverrides[storeCid]) || null;
 
     const estimateIngPackCost = (ingId, needQty) => {
       if (!needQty || needQty <= 0) return 0;
@@ -1831,8 +1898,25 @@ window.RationEngine = (() => {
       } else if (db.soldByWeight) {
         boughtQty = Math.max(100, Math.ceil(needQty / 50) * 50);
       }
-      const { price } = getIngredientUnitPrice(ingId, storeFactor, promos);
-      return db.pricePerUnit != null ? boughtQty * price : (boughtQty / 100) * price;
+      const isPerUnit = db.pricePerUnit != null;
+      const crowdP = getCrowdPrice(storeCid, store.id, ingId);
+      const storeJsonP = getStoreJsonPrice(storeCid, store.id, ingId);
+      const customUnitPrice = (userCountryPrices && userCountryPrices[ingId] != null && Number(userCountryPrices[ingId]) > 0)
+        ? Number(userCountryPrices[ingId])
+        : (crowdP != null && crowdP > 0
+            ? crowdP
+            : (storeJsonP != null && storeJsonP > 0 ? storeJsonP : null));
+      let reg;
+      if (customUnitPrice != null) {
+        reg = roundMoneyVal(isPerUnit ? boughtQty * customUnitPrice : (boughtQty / 100) * customUnitPrice, storeCid);
+      } else {
+        const cFactor = getIngredientCountryFactor(ingId, storeCid);
+        const catStoreFactor = getStoreCategoryFactor(store, db.cat);
+        const base = (isPerUnit ? boughtQty * db.pricePerUnit : (boughtQty / 100) * db.pricePer100) * cFactor;
+        reg = roundMoneyVal(base * catStoreFactor, storeCid);
+      }
+      const disc = (promos && promos[ingId]) ? promos[ingId] : 0;
+      return disc > 0 ? roundMoneyVal(reg * (1 - disc / 100), storeCid) : reg;
     };
 
     const estimateSwapPackDelta = (curRecipe, candRecipe, entry, cartById) => {
@@ -1872,7 +1956,7 @@ window.RationEngine = (() => {
     };
 
     for (let iter = 0; iter < 60; iter++) {
-      const summary = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
+      const summary = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes, skipExtras: true });
       if (summary.remainingToBuyTotal <= budget) break;
 
       const cartIngs = new Set((summary.shoppingList || []).map(i => i.id));
@@ -1970,7 +2054,7 @@ window.RationEngine = (() => {
 
           dayMeals[cand.mealKey] = { ...origEntry, recipeId: cand.recipeId };
           recalcDayCalScale(dayMeals, targets, customRecipes);
-          const testSum = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes });
+          const testSum = computePlanSummary(plan, profile, fridgeOwnedIds, { usePromos, customRecipes, skipExtras: true });
 
           // Restore before picking the winner
           dayMeals[cand.mealKey] = origEntry;
@@ -2030,8 +2114,11 @@ window.RationEngine = (() => {
         clone.id = `custom_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
         clone.meal = mealKey || clone.meal;
         // Если задан жёсткий лимит цены - слегка оптимизируем дорогие ингредиенты
-        if (maxPrice && maxPrice > 60) {
-          const curCost = calcRecipeBaseCost(clone, store.multiplier, promos);
+        const cMeta = getCountryMeta(store.country || profile.country || 'ru');
+        const storeFactor = getStorePriceFactor(store);
+        const minThreshold = 60 * (cMeta.priceScale || 1);
+        if (maxPrice && maxPrice > minThreshold) {
+          const curCost = calcRecipeBaseCost(clone, storeFactor, promos, null, store.country || profile.country);
           if (curCost > maxPrice) {
             const ratio = Math.max(0.65, maxPrice / curCost);
             clone.ingredients = clone.ingredients.map(i => ({
@@ -2117,7 +2204,7 @@ window.RationEngine = (() => {
   }
 
   // ===== АГРЕГАЦИЯ КОРЗИНЫ, АКЦИЙ, ХОЛОДИЛЬНИКА И СРАВНЕНИЯ МАГАЗИНОВ =====
-  function computePlanSummary(plan, profile, ownedIds = {}, { usePromos = true, customRecipes = [], recipeEdits = null } = {}) {
+  function computePlanSummary(plan, profile, ownedIds = {}, { usePromos = true, customRecipes = [], recipeEdits = null, skipExtras = false } = {}) {
     const store = getStore(profile.storeId);
     const storeFactor = getStorePriceFactor(store);
     const promos = usePromos ? getStorePromos(store.id) : null;
@@ -2344,10 +2431,13 @@ window.RationEngine = (() => {
         };
       }
     });
+    const storeCid = store.country || 'ru';
     Object.entries(carryoverStock).forEach(([id, qty]) => {
       if (qty > 0 && !ingredientsMap[id] && window.INGREDIENTS_DB[id]) {
         const db = window.INGREDIENTS_DB[id];
-        const val = Math.round((db.pricePerUnit != null ? qty * db.pricePerUnit : (qty / 100) * db.pricePer100) * store.multiplier);
+        const cFactor = getIngredientCountryFactor(id, storeCid);
+        const catStoreFactor = getStoreCategoryFactor(store, db.cat);
+        const val = roundMoneyVal((db.pricePerUnit != null ? qty * db.pricePerUnit : (qty / 100) * db.pricePer100) * cFactor * catStoreFactor, storeCid);
         nextWeekLeftoversMap[id] = {
           id,
           name: db.name,
@@ -2361,12 +2451,42 @@ window.RationEngine = (() => {
     const nextWeekLeftovers = Object.values(nextWeekLeftoversMap).sort((a, b) => b.value - a.value);
     const nextWeekLeftoversTotal = nextWeekLeftovers.reduce((s, i) => s + i.value, 0);
 
-    const storeCid = store.country || 'ru';
     const exactCartTotal = roundMoneyVal(shoppingList.reduce((sum, i) => sum + i.price, 0), storeCid);
     const remainingToBuyTotal = roundMoneyVal(shoppingList
       .filter(i => !i.owned)
       .reduce((sum, i) => sum + i.price, 0), storeCid);
     const leftoverValue = roundMoneyVal(nextWeekLeftoversTotal, storeCid);
+
+    const dayCount = Math.max(1, (plan.days || []).length);
+    if (skipExtras) {
+      return {
+        store,
+        periodDays,
+        periodMeta,
+        freshTotal,
+        pantryTotal,
+        promos: promos || {},
+        promoSavings,
+        fridgeSavings,
+        carryoverSavings,
+        nextWeekLeftovers,
+        totalCost: exactCartTotal,
+        eatenCost: eatenTotalCost,
+        leftoverValue,
+        remainingToBuyTotal,
+        avgDayKcal: Math.round(totalKcal / dayCount),
+        avgDayP: Math.round(totalP / dayCount),
+        avgDayF: Math.round(totalF / dayCount),
+        avgDayC: Math.round(totalC / dayCount),
+        daySummaries,
+        shoppingList,
+        storeComparison: [],
+        favoriteStoresSummary: [],
+        multiStoreSplit: null,
+        prepTips: [],
+        sharedBaseMap: {},
+      };
+    }
 
     const defaultCompareIds = store.country === 'us'
       ? ['aldi_us', 'costco_us', 'walmart_us', 'traderjoes_us', 'kroger_us', 'wholefoods_us']
@@ -2398,10 +2518,10 @@ window.RationEngine = (() => {
       if (customP != null) {
         reg = roundMoneyVal(isPerUnit ? it.boughtQty * customP : (it.boughtQty / 100) * customP, stCid);
       } else {
-        const stFactor = getStorePriceFactor(st);
+        const catStoreFactor = getStoreCategoryFactor(st, db.cat);
         const cf = getIngredientCountryFactor(it.id, stCid);
         const uBase = (isPerUnit ? it.boughtQty * db.pricePerUnit : (it.boughtQty / 100) * db.pricePer100) * cf;
-        reg = roundMoneyVal(uBase * stFactor, stCid);
+        reg = roundMoneyVal(uBase * catStoreFactor, stCid);
       }
       const disc = (stPromos && stPromos[it.id]) ? stPromos[it.id] : 0;
       const price = disc > 0 ? roundMoneyVal(reg * (1 - disc / 100), stCid) : reg;
@@ -2522,10 +2642,10 @@ window.RationEngine = (() => {
       eatenCost: eatenTotalCost,
       leftoverValue,
       remainingToBuyTotal,
-      avgDayKcal: Math.round(totalKcal / 7),
-      avgDayP: Math.round(totalP / 7),
-      avgDayF: Math.round(totalF / 7),
-      avgDayC: Math.round(totalC / 7),
+      avgDayKcal: Math.round(totalKcal / dayCount),
+      avgDayP: Math.round(totalP / dayCount),
+      avgDayF: Math.round(totalF / dayCount),
+      avgDayC: Math.round(totalC / dayCount),
       daySummaries,
       shoppingList,
       storeComparison,
@@ -2538,8 +2658,25 @@ window.RationEngine = (() => {
 
   // ===== 3. СОВМЕСТНАЯ КОРЗИНА (УЛЬТРА-КОМПАКТНАЯ ССЫЛКА v2 - В 20+ РАЗ КОРОЧЕ!) =====
   const DIET_ORDER = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'];
-  const SLOT_TO_CHAR = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' };
-  const CHAR_TO_SLOT = { b: 'breakfast', l: 'lunch', d: 'dinner', s: 'snack' };
+  const SLOT_TO_CHAR = {
+    breakfast: 'b',
+    second_breakfast: 'f',
+    lunch: 'l',
+    lunch_2: 'm',
+    dinner: 'd',
+    snack: 's',
+    afternoon_snack: 'a',
+    extra_1: '1',
+    extra_2: '2',
+    extra_3: '3',
+    extra_4: '4',
+    extra_5: '5',
+    extra_6: '6',
+    extra_7: '7',
+    extra_8: '8',
+    extra_9: '9',
+  };
+  const CHAR_TO_SLOT = Object.fromEntries(Object.entries(SLOT_TO_CHAR).map(([k, v]) => [v, k]));
 
   function encodeShareState(state) {
     const hasCustomInPlan = (state.customRecipes || []).length > 0 && state.plan?.days?.some(d =>
@@ -2609,7 +2746,16 @@ window.RationEngine = (() => {
           .map(k => b36(ingIdxMap[k]))
           .join('.');
 
-        return `v2.${header}~${daysPart}~${ownedPart}~${fridgePart}`;
+        const familyKeys = p.familyMeals
+          ? Object.entries(p.familyMeals)
+              .filter(([k, v]) => v && SLOT_TO_CHAR[k])
+              .map(([k]) => SLOT_TO_CHAR[k])
+              .join('')
+          : '';
+
+        return familyKeys
+          ? `v2.${header}~${daysPart}~${ownedPart}~${fridgePart}~${familyKeys}`
+          : `v2.${header}~${daysPart}~${ownedPart}~${fridgePart}`;
       } catch (_) {
         // fallback to legacy base64 below
       }
@@ -2663,7 +2809,7 @@ window.RationEngine = (() => {
       }
       if (encoded && encoded.startsWith('v2.')) {
         const body = encoded.slice(3);
-        const [headerStr, daysStr, ownedStr = '', fridgeStr = ''] = body.split('~');
+        const [headerStr, daysStr, ownedStr = '', fridgeStr = '', familyStr = ''] = body.split('~');
         const h = headerStr.split('.').map(x => parseInt(x, 36) || 0);
         const store = window.STORES_DATA[h[0]] || window.STORES_DATA[0];
         const sCountry = store?.country || 'ru';
@@ -2681,7 +2827,15 @@ window.RationEngine = (() => {
         const fridgeIds = fridgeStr ? fridgeStr.split('.').map(x => ingKeys[parseInt(x, 36)]).filter(Boolean) : [];
         const ow = ownedStr ? ownedStr.split('.').map(x => ingKeys[parseInt(x, 36)]).filter(Boolean) : [];
 
-        const profilePartial = { country: sCountry, storeId: store.id, adults, hasKids, kidsCount, weeklyBudget, periodDays, diet, fridgeIds };
+        const familyMeals = {};
+        if (familyStr) {
+          for (const ch of familyStr) {
+            const sk = CHAR_TO_SLOT[ch];
+            if (sk) familyMeals[sk] = true;
+          }
+        }
+
+        const profilePartial = { country: sCountry, storeId: store.id, adults, hasKids, kidsCount, weeklyBudget, periodDays, diet, fridgeIds, ...(Object.keys(familyMeals).length ? { familyMeals } : {}) };
         const dayChunks = (daysStr || '').split('-');
         const days = dayChunks.map((chunk, dIdx) => {
           const [scaleStr, mealsStr = ''] = chunk.split(',');
@@ -2968,6 +3122,7 @@ window.RationEngine = (() => {
     const extras = (dayExtras && dayExtras[dayIndex]) || [];
 
     Object.entries(day.meals).forEach(([mKey, entry]) => {
+      if (!entry || entry.skipped) return;
       const raw = findRecipe(entry.recipeId, customRecipes);
       if (!raw) return;
       const r = resolveRecipe(raw, recipeEdits, null);
@@ -3130,16 +3285,21 @@ window.RationEngine = (() => {
     const boosters = [];
 
     const alSet = new Set(profile.allergies || []);
+    const diet = profile.diet || 'omnivore';
     const allPresets = [
-      { title: 'Банан + арахисовая паста + хлебцы', emoji: '🍌', kcal: 345, p: 11, f: 14, c: 46, items: 'Банан 120 г · Арахисовая паста 25 г · Хлебцы 30 г', allergens: ['peanut', 'gluten'] },
-      { title: 'Творог 5% + мёд + грецкие орехи', emoji: '🥣', kcal: 395, p: 30, f: 21, c: 22, items: 'Творог 5% 150 г · Мёд 20 г · Орехи 25 г', allergens: ['lactose', 'honey', 'nuts'] },
-      { title: 'Протеиновый коктейль с бананом и овсянкой', emoji: '💪', kcal: 420, p: 31, f: 8, c: 56, items: 'Молоко 250 мл · Банан 120 г · Овсянка 40 г · Протеин 25 г', allergens: ['lactose', 'gluten'] },
-      { title: 'Тосты с сыром и авокадо + финики', emoji: '🥑', kcal: 410, p: 14, f: 18, c: 48, items: 'Хлеб 60 г · Сыр 30 г · Авокадо 50 г · Финики 35 г', allergens: ['gluten', 'lactose'] },
-      { title: 'Гречка с куриной грудкой и авокадо', emoji: '🍗', kcal: 390, p: 32, f: 12, c: 38, items: 'Гречка 60 г (сух.) · Куриная грудка 100 г · Авокадо 40 г', allergens: [] },
-      { title: 'Рис с индейкой и оливковым маслом + банан', emoji: '🍚', kcal: 410, p: 28, f: 10, c: 52, items: 'Рис 60 г (сух.) · Индейка 100 г · Банан 100 г', allergens: [] },
+      { title: 'Банан + арахисовая паста + хлебцы', emoji: '🍌', kcal: 345, p: 11, f: 14, c: 46, items: 'Банан 120 г · Арахисовая паста 25 г · Хлебцы 30 г', allergens: ['peanut', 'gluten'], diets: ['omnivore', 'pescatarian', 'vegetarian', 'vegan'] },
+      { title: 'Творог 5% + мёд + грецкие орехи', emoji: '🥣', kcal: 395, p: 30, f: 21, c: 22, items: 'Творог 5% 150 г · Мёд 20 г · Орехи 25 г', allergens: ['lactose', 'honey', 'nuts'], diets: ['omnivore', 'pescatarian', 'vegetarian'] },
+      { title: 'Протеиновый коктейль с бананом и овсянкой', emoji: '💪', kcal: 420, p: 31, f: 8, c: 56, items: 'Молоко 250 мл · Банан 120 г · Овсянка 40 г · Протеин 25 г', allergens: ['lactose', 'gluten'], diets: ['omnivore', 'pescatarian', 'vegetarian'] },
+      { title: 'Тосты с сыром и авокадо + финики', emoji: '🥑', kcal: 410, p: 14, f: 18, c: 48, items: 'Хлеб 60 г · Сыр 30 г · Авокадо 50 г · Финики 35 г', allergens: ['gluten', 'lactose'], diets: ['omnivore', 'pescatarian', 'vegetarian'] },
+      { title: 'Нут с рисом и авокадо', emoji: '🥗', kcal: 395, p: 14, f: 14, c: 54, items: 'Нут 120 г · Рис 55 г (сух.) · Авокадо 45 г', allergens: [], diets: ['omnivore', 'pescatarian', 'vegetarian', 'vegan'] },
+      { title: 'Гречка с куриной грудкой и авокадо', emoji: '🍗', kcal: 390, p: 32, f: 12, c: 38, items: 'Гречка 60 г (сух.) · Куриная грудка 100 г · Авокадо 40 г', allergens: [], diets: ['omnivore'] },
+      { title: 'Рис с индейкой и оливковым маслом + банан', emoji: '🍚', kcal: 410, p: 28, f: 10, c: 52, items: 'Рис 60 г (сух.) · Индейка 100 г · Банан 100 г', allergens: [], diets: ['omnivore'] },
     ];
-    const presets = allPresets.filter(pr => !(pr.allergens || []).some(a => alSet.has(a)));
-    const safePresets = presets.length > 0 ? presets : allPresets.slice(-2);
+    const presets = allPresets.filter(pr =>
+      !(pr.allergens || []).some(a => alSet.has(a)) &&
+      (!pr.diets || pr.diets.includes(diet))
+    );
+    const safePresets = presets.length > 0 ? presets : allPresets.filter(pr => !pr.diets || pr.diets.includes(diet));
 
     targets.members.forEach((m, idx) => {
       const gap = m.kcal - primary.kcal;
@@ -3165,8 +3325,6 @@ window.RationEngine = (() => {
   const CROWD_WORKER_URL = 'https://sytyi-bag-perek.bogdanshuktomov.workers.dev';
   const LIVE_TTL_MS = 2 * 3600 * 1000;
   const CROWD_TTL_MS = 6 * 3600 * 1000;
-  const ROSCHART_GROUP_URL = 'https://roschart.ru/api/catalog?group=d1c7734ab9f0a9c2&limit=1';
-  const ROSCHART_FALLBACK_URL = 'https://roschart.ru/api/dataset/nedel-sred-cen-ezhenedelnye-srednie-potrebitelskie-ceny-na-o';
   const BASE_FX_PER_RUB = { RSD: 1.15, EUR: 0.0097, USD: 0.0105 };
   const STORE_PRICES_DEFAULT_DATE = '2026-12-15';
   const STORE_PRICES_MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -3189,153 +3347,12 @@ window.RationEngine = (() => {
     'pollock', 'chicken_thigh', 'beef_mince', 'mackerel', 'beef', 'pork_loin', 'chicken_liver',
   ]);
 
-  const ROSSTAT_RULES = [
-    ['chicken_breast', 'куры охлажденные и мороженые', 10, 1.48, 'meat'],
-    ['chicken_thigh', 'куры охлажденные и мороженые', 10, 1.27, 'meat'],
-    ['chicken_drumstick', 'куры охлажденные и мороженые', 10, 1.02, 'meat'],
-    ['chicken_liver', 'куры охлажденные и мороженые', 10, 1.12, 'meat'],
-    ['chicken_mince', 'куры охлажденные и мороженые', 10, 1.38, 'meat'],
-    ['beef', 'говядина (кроме бескостного мяса)', 10, 1.05, 'meat'],
-    ['beef_mince', 'говядина (кроме бескостного мяса)', 10, 0.90, 'meat'],
-    ['pork_mince', 'свинина (кроме бескостного мяса)', 10, 1.25, 'meat'],
-    ['pork_loin', 'свинина (кроме бескостного мяса)', 10, 1.18, 'meat'],
-    ['pork_neck', 'свинина (кроме бескостного мяса)', 10, 1.08, 'meat'],
-    ['sausages', 'сосиски, сардельки', 10, 1.00, 'meat'],
-    ['mackerel', 'рыба мороженая неразделанная', 10, 0.96, 'meat'],
-    ['pollock', 'рыба мороженая неразделанная', 10, 0.88, 'meat'],
-    ['cod', 'рыба мороженая неразделанная', 10, 1.38, 'meat'],
-    ['eggs', 'яйца куриные, 10 шт', 10, 1.00, 'dairy'],
-    ['cottage_cheese', 'творог, кг', 10, 1.00, 'dairy'],
-    ['cottage_cheese_05', 'творог, кг', 10, 0.94, 'dairy'],
-    ['cottage_cheese_9', 'творог, кг', 10, 1.10, 'dairy'],
-    ['milk', 'молоко питьевое цельное пастеризованное 2,5-3,2%', 10, 1.00, 'dairy'],
-    ['milk_05', 'молоко питьевое цельное пастеризованное 2,5-3,2%', 10, 0.95, 'dairy'],
-    ['kefir', 'кефир, кг', 10, 1.00, 'dairy'],
-    ['sour_cream', 'сметана, кг', 10, 1.00, 'dairy'],
-    ['sour_cream_10', 'сметана, кг', 10, 0.90, 'dairy'],
-    ['cheese', 'сыры твердые, полутвердые и мягкие', 10, 1.00, 'dairy'],
-    ['cheese_light', 'сыры твердые, полутвердые и мягкие', 10, 1.08, 'dairy'],
-    ['feta', 'сыры твердые, полутвердые и мягкие', 10, 0.84, 'dairy'],
-    ['mozzarella', 'сыры твердые, полутвердые и мягкие', 10, 0.92, 'dairy'],
-    ['butter', 'масло сливочное, кг', 10, 1.00, 'dairy'],
-    ['buckwheat', 'крупа гречневая-ядрица', 10, 1.00, 'grocery'],
-    ['millet', 'пшено, кг', 10, 1.00, 'grocery'],
-    ['rice', 'рис шлифованный', 10, 1.00, 'grocery'],
-    ['pasta', 'макаронные изделия из пшеничной муки', 10, 1.25, 'grocery'],
-    ['flour', 'мука пшеничная, кг', 10, 1.00, 'grocery'],
-    ['bread', 'хлеб и булочные изделия из пшеничной муки', 10, 1.45, 'grocery'],
-    ['rye_bread', 'хлеб из ржаной муки', 10, 1.45, 'grocery'],
-    ['potato', 'картофель, кг', 10, 1.00, 'produce'],
-    ['carrot', 'морковь, кг', 10, 1.00, 'produce'],
-    ['onion', 'лук репчатый, кг', 10, 1.00, 'produce'],
-    ['cabbage', 'капуста белокочанная свежая', 10, 1.00, 'produce'],
-    ['beet', 'свёкла столовая, кг', 10, 1.00, 'produce'],
-    ['tomato', 'помидоры свежие, кг', 10, 1.00, 'produce'],
-    ['cucumber', 'огурцы свежие, кг', 10, 1.00, 'produce'],
-    ['banana', 'бананы, кг', 10, 1.00, 'produce'],
-    ['apple', 'яблоки, кг', 10, 1.00, 'produce'],
-    ['sunflower_oil', 'масло подсолнечное, л', 10, 1.00, 'oil'],
-    ['olive_oil', 'масло подсолнечное, л', 10, 2.60, 'oil'],
-  ];
-
-  const CAT_TO_ROSSTAT_GROUP = {
-    'Мясо и рыба': 'meat',
-    'Молочка и яйца': 'dairy',
-    'Бакалея и крупы': 'grocery',
-    'Хлеб и выпечка': 'grocery',
-    'Овощи и фрукты': 'produce',
-    'Масла и соусы': 'oil',
-  };
-
-  function parseRoschartPayload(rawJson) {
-    const ds = rawJson && rawJson.dataset;
-    if (!ds || !Array.isArray(ds.series)) return null;
-    const periods = Array.isArray(ds.periods) ? ds.periods : [];
-    const periodLabel = periods.length ? String(periods[periods.length - 1]) : '';
-    const latestByLabel = {};
-    for (const s of ds.series) {
-      const lbl = String(s.label || '').trim().toLowerCase();
-      if (!lbl || !Array.isArray(s.values)) continue;
-      for (let i = s.values.length - 1; i >= 0; i--) {
-        if (s.values[i] != null && Number(s.values[i]) > 0) {
-          latestByLabel[lbl] = Number(s.values[i]);
-          break;
-        }
-      }
-    }
-    const overrides = {};
-    const catRatios = {};
-    const labels = Object.keys(latestByLabel);
-    for (const [ingId, needle, div, cutMult, group] of ROSSTAT_RULES) {
-      const db = window.INGREDIENTS_DB[ingId];
-      if (!db) continue;
-      const baseRef = db._origPricePerUnit != null ? db._origPricePerUnit
-        : (db._origPricePer100 != null ? db._origPricePer100
-          : (db.pricePerUnit != null ? db.pricePerUnit : db.pricePer100));
-      const matchedLbl = labels.find(l => l.includes(needle));
-      if (!matchedLbl) continue;
-      const est = Number(((latestByLabel[matchedLbl] / div) * cutMult).toFixed(1));
-      if (est >= baseRef * 0.45 && est <= baseRef * 2.2) {
-        overrides[ingId] = est;
-        if (!catRatios[group]) catRatios[group] = [];
-        catRatios[group].push(est / baseRef);
-      }
-    }
-    const categoryIndex = {};
-    for (const [grp, arr] of Object.entries(catRatios)) {
-      const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
-      categoryIndex[grp] = Number(Math.max(0.75, Math.min(1.45, avg)).toFixed(3));
-    }
-    if (Object.keys(overrides).length < 10) return null;
-    return {
-      source: 'Росстат (еженедельный мониторинг)',
-      periodLabel,
-      updatedAt: Date.now(),
-      directCount: Object.keys(overrides).length,
-      categoryIndex,
-      overrides,
-    };
-  }
-
   function restoreBaseIngredientPrices() {
     for (const db of Object.values(window.INGREDIENTS_DB || {})) {
       if (!db) continue;
       if (db._origPricePerUnit != null) db.pricePerUnit = db._origPricePerUnit;
       if (db._origPricePer100 != null) db.pricePer100 = db._origPricePer100;
     }
-  }
-
-  function applyLivePricePayload(payload) {
-    if (!payload) return;
-    // Не заменяем базовые цены и цены из store-prices-ru.json данными Росстата:
-    // только сравниваем JSON РФ с Росстатом и сохраняем метаданные.
-    restoreBaseIngredientPrices();
-    const overrides = payload.overrides || {};
-    const ruStores = storePricesByCountry.ru || {};
-    const storeIds = Object.keys(ruStores);
-    let comparedCount = 0;
-    let diffSumPct = 0;
-
-    for (const [id, rosPrice] of Object.entries(overrides)) {
-      const rp = Number(rosPrice);
-      if (!(rp > 0)) continue;
-      const storeVals = storeIds.map(sid => Number(ruStores[sid]?.[id])).filter(v => v > 0);
-      if (storeVals.length > 0) {
-        const avgStore = storeVals.reduce((a, b) => a + b, 0) / storeVals.length;
-        diffSumPct += ((avgStore - rp) / rp) * 100;
-        comparedCount++;
-      }
-    }
-
-    livePriceMeta = {
-      ...livePriceMeta,
-      updatedAt: payload.updatedAt || Date.now(),
-      periodLabel: payload.periodLabel || '',
-      directCount: comparedCount,
-      updatedCount: comparedCount,
-      rosstatDiffPct: comparedCount > 0 ? Math.round(diffSumPct / comparedCount) : null,
-      source: payload.source || 'Росстат (сравнение с РФ JSON)',
-    };
   }
 
   function applyFxPayload(fxPayload) {
@@ -3388,8 +3405,12 @@ window.RationEngine = (() => {
         if (!ingId || !db) continue;
         const isKgOr10 = Boolean(db.soldByWeight) || STORE_JSON_KG_PRICED_IDS.has(ingId) || !db.packQty;
         let divisor;
-        if (country === 'us') {
+        if (ingId === 'spices' || ingId === 'sesame') {
+          divisor = 1;
+        } else if (country === 'us') {
           if (ingId === 'eggs') divisor = 12;
+          else if (ingId === 'lemon') divisor = 1.2;
+          else if (ingId === 'flour') divisor = 22.68;
           else if (isKgOr10 && !['milk', 'milk_05', 'kefir', 'plant_milk'].includes(ingId)) divisor = 4.536;
           else if (['milk', 'milk_05', 'kefir', 'plant_milk'].includes(ingId)) divisor = 9.46;
           else divisor = db.packQty / 100;
@@ -3712,7 +3733,7 @@ window.RationEngine = (() => {
     [/авокадо|avocado/i, 'avocado'],
     [/банан|banana/i, 'banana'],
     [/яблок|apple/i, 'apple'],
-    [/томат|помидор|соус|soße|tomato/i, 'tomatoes'],
+    [/томат|помидор|соус|soße|tomato/i, 'tomato'],
     [/огур|cucumber/i, 'cucumber'],
     [/картоф|potato/i, 'potato'],
     [/орех|миндал|кешью|фундук|nut/i, 'nuts'],

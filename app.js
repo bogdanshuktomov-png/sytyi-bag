@@ -291,6 +291,7 @@
       tgEnabled: false,
       pushEnabled: false,
       pushId: '',
+      pushSecret: '',
       morningEnabled: true,
       morningTime: '08:00',
       defrostEnabled: true,
@@ -872,6 +873,14 @@
   }
 
   function buildCloudPayload() {
+    const rawDayLogs = state.dayLogs || {};
+    const rawDayExtras = state.dayExtras || {};
+    const dayLogKeys = Object.keys(rawDayLogs).sort().slice(-14);
+    const trimmedDayLogs = {};
+    for (const k of dayLogKeys) trimmedDayLogs[k] = rawDayLogs[k];
+    const dayExtraKeys = Object.keys(rawDayExtras).sort().slice(-14);
+    const trimmedDayExtras = {};
+    for (const k of dayExtraKeys) trimmedDayExtras[k] = rawDayExtras[k];
     return {
       updatedAt: state._updatedAt || Date.now(),
       view: state.view,
@@ -885,12 +894,14 @@
       customRecipes: state.customRecipes || [],
       ownedIngredients: state.ownedIngredients || {},
       recipeEdits: state.recipeEdits || {},
-      dayLogs: state.dayLogs || {},
-      dayExtras: state.dayExtras || {},
-      customFoods: state.customFoods || [],
+      dayLogs: trimmedDayLogs,
+      dayExtras: trimmedDayExtras,
+      customFoods: (state.customFoods || []).slice(0, 60),
       recentFoods: (state.recentFoods || []).slice(0, 40),
     };
   }
+
+  let _lastCloudChunkCount = 0;
 
   function scheduleCloudSync() {
     if (!canUseTgCloud() || state.isSharedView) return;
@@ -904,9 +915,31 @@
         }
         if (chunks.length > 25) return; // защита от переполнения
         const meta = JSON.stringify({ n: chunks.length, ts: state._updatedAt || Date.now() });
-        tg.CloudStorage.setItem(`${TG_CLOUD_PREFIX}meta`, meta, () => {});
+        let remaining = chunks.length;
+        let failed = false;
+        const onChunkDone = (err) => {
+          if (err) {
+            failed = true;
+            return;
+          }
+          remaining -= 1;
+          if (remaining === 0 && !failed) {
+            // Записываем meta только ПОСЛЕ успешного сохранения всех чанков (атомарный коммит)
+            tg.CloudStorage.setItem(`${TG_CLOUD_PREFIX}meta`, meta, () => {});
+            if (_lastCloudChunkCount > chunks.length) {
+              const staleKeys = [];
+              for (let k = chunks.length; k < _lastCloudChunkCount; k++) {
+                staleKeys.push(`${TG_CLOUD_PREFIX}c_${k}`);
+              }
+              if (staleKeys.length && tg.CloudStorage.removeItems) {
+                tg.CloudStorage.removeItems(staleKeys, () => {});
+              }
+            }
+            _lastCloudChunkCount = chunks.length;
+          }
+        };
         chunks.forEach((chunk, idx) => {
-          tg.CloudStorage.setItem(`${TG_CLOUD_PREFIX}c_${idx}`, chunk, () => {});
+          tg.CloudStorage.setItem(`${TG_CLOUD_PREFIX}c_${idx}`, chunk, onChunkDone);
         });
       } catch (_) {}
     }, 1200);
@@ -1096,10 +1129,16 @@
     if (!state.reminders.pushId) {
       state.reminders.pushId = 'sb_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     }
+    if (!state.reminders.pushSecret) {
+      const arr = new Uint8Array(16);
+      if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(arr);
+      state.reminders.pushSecret = Array.from(arr, b => b.toString(16).padStart(2, '0')).join('') || Math.random().toString(36).slice(2);
+    }
     return {
       tgEnabled: Boolean(state.reminders.tgEnabled),
       pushEnabled: Boolean(state.reminders.pushEnabled),
       pushId: String(state.reminders.pushId || ''),
+      pushSecret: String(state.reminders.pushSecret || ''),
       morningEnabled: state.reminders.morningEnabled !== false,
       morningTime: state.reminders.morningTime || '08:00',
       defrostEnabled: state.reminders.defrostEnabled !== false,
@@ -1180,6 +1219,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           pushId: cfg.pushId,
+          pushSecret: cfg.pushSecret,
           subscription: sub || null,
           pushEnabled: cfg.pushEnabled,
           tzOffset: new Date().getTimezoneOffset(),
@@ -10021,7 +10061,7 @@
     const cookedInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
     const basePortion = Number(entry.portionFactor) || 1;
     const displayPortions = Math.max(1, Number((basePortion + (Number(entry.extraGuests) || 0)).toFixed(1)));
-    const lightenInfo = window.RationEngine.getLightenRecipeEdits(r, state.profile.dislikes);
+    const lightenInfo = window.RationEngine.getLightenRecipeEdits(r, state.profile.dislikes, state.profile.allergies);
     const lightenKcalLabel = lightenInfo.totalDKcal < 0 ? `${Math.round(lightenInfo.totalDKcal * scale)} ккал` : 'меньше жира';
 
     document.getElementById('modal-body').innerHTML = `

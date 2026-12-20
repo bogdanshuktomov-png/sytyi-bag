@@ -1,8 +1,13 @@
 ﻿// Лёгкий офлайн-кэш «Сытый Бэг» - HTML/JS/CSS/JSON всегда свежие (network-first), фото мгновенно из кэша
-const CACHE_NAME = 'sytyi-bag-cache-v224';
+const CACHE_NAME = 'sytyi-bag-cache-v221';
+const CORE_PRECACHE = ['./', './index.html', './styles.css', './engine.js', './app.js', './manifest.json'];
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(CORE_PRECACHE).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
@@ -23,6 +28,7 @@ self.addEventListener('fetch', event => {
 
   // Для HTML, JS и CSS - network-first (чтобы все обновления приходили с 1-го раза, но при офлайне работало из кэша)
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.json') || url.pathname.endsWith('/')) {
+    const isHtmlNav = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
     event.respondWith(
       fetch(req)
         .then(resp => {
@@ -32,7 +38,9 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(() => caches.match(req).then(cached => cached || new Response('Offline', { status: 503, statusText: 'Offline' })))
+        .catch(() => caches.match(req, { ignoreSearch: isHtmlNav })
+          .then(cached => cached || (isHtmlNav ? caches.match('./index.html', { ignoreSearch: true }) : null))
+          .then(cached => cached || new Response('Offline', { status: 503, statusText: 'Offline' })))
     );
     return;
   }
