@@ -3803,6 +3803,89 @@ window.RationEngine = (() => {
     };
   }
 
+  function findRecipesByFridge(ownedIds = {}, profile = {}, { mealFilter = 'all', customRecipes = [], limit = 24 } = {}) {
+    const rawIds = [
+      ...(profile?.fridgeIds || []),
+      ...Object.keys(ownedIds || {}).filter(k => ownedIds[k]),
+      ...Object.keys(profile?.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
+    ];
+    const fridgeSet = expandFridgeIds(rawIds);
+    const store = getStore(profile?.storeId);
+    const storeCid = store?.country || profile?.country || 'ru';
+    const storeFactor = getStorePriceFactor(store);
+    const promos = getStorePromos(store?.id);
+    const selectedAppliances = getSelectedAppliancesSet(profile);
+    const customStops = (profile?.customStops || []).map(s => String(s || '').trim().toLowerCase()).filter(Boolean);
+    const userPrices = (profile?.priceOverrides && profile.priceOverrides[storeCid]) || null;
+
+    const allRecipes = [...(window.RECIPES_DB || []), ...(customRecipes || [])];
+    const results = [];
+
+    for (const r of allRecipes) {
+      if (!r || !Array.isArray(r.ingredients) || r.ingredients.length === 0) continue;
+      if (mealFilter && mealFilter !== 'all' && r.meal !== mealFilter) continue;
+      if (profile?.diet && Array.isArray(r.diets) && !r.diets.includes(profile.diet)) continue;
+      if (hasAllergenConflict(r, profile?.allergies)) continue;
+      if (hasCustomStopConflict(r, customStops)) continue;
+      if (!hasRequiredAppliances(r, selectedAppliances)) continue;
+
+      let matchCount = 0;
+      const missingIds = [];
+      const missingNames = [];
+      let missingCost = 0;
+      for (const ing of r.ingredients) {
+        if (!ing || !ing.id || !ing.qty || ing.qty <= 0) continue;
+        if (fridgeSet.has(ing.id)) {
+          matchCount++;
+        } else {
+          missingIds.push(ing.id);
+          const db = window.INGREDIENTS_DB[ing.id];
+          if (db) {
+            missingNames.push(db.name);
+            const crowdP = getCrowdPrice(storeCid, store?.id, ing.id);
+            const jsonP = getStoreJsonPrice(storeCid, store?.id, ing.id);
+            const customP = (userPrices && userPrices[ing.id] != null && Number(userPrices[ing.id]) > 0)
+              ? Number(userPrices[ing.id])
+              : (crowdP != null && crowdP > 0 ? crowdP : (jsonP != null && jsonP > 0 ? jsonP : null));
+            const isPerUnit = db.pricePerUnit != null;
+            if (customP != null) {
+              missingCost += isPerUnit ? ing.qty * customP : (ing.qty / 100) * customP;
+            } else {
+              const { price } = getIngredientUnitPrice(ing.id, storeFactor, promos, null, storeCid);
+              missingCost += isPerUnit ? ing.qty * price : (ing.qty / 100) * price;
+            }
+          } else if (ing.customName) {
+            missingNames.push(ing.customName);
+          }
+        }
+      }
+      const totalCount = matchCount + missingIds.length;
+      if (totalCount === 0) continue;
+      const matchPct = Math.round((matchCount / totalCount) * 100);
+      results.push({
+        recipe: r,
+        matchCount,
+        totalCount,
+        matchPct,
+        missingIds,
+        missingNames,
+        missingCost: roundMoneyVal(missingCost, storeCid),
+      });
+    }
+
+    results.sort((a, b) =>
+      (b.matchPct - a.matchPct) ||
+      (a.missingIds.length - b.missingIds.length) ||
+      (a.missingCost - b.missingCost) ||
+      ((a.recipe.time || 30) - (b.recipe.time || 30))
+    );
+    return {
+      items: results.slice(0, limit),
+      fridgeCount: fridgeSet.size,
+      totalCandidates: results.length,
+    };
+  }
+
   function formatRub(val) {
     return formatMoney(val, activeCountry);
   }
@@ -3840,6 +3923,7 @@ window.RationEngine = (() => {
     countMatchingRecipes,
     filterRecipes,
     getCandidatePool,
+    findRecipesByFridge,
     generateWeekPlan,
     swapMeal,
     addMealSlotToDay,

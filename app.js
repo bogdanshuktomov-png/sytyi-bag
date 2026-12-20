@@ -3437,7 +3437,10 @@
       const html = `
         <div class="menu-day-header-row">
           <h2 class="day-heading">${day.dayName}</h2>
-          <button id="btn-open-craving" class="btn-accent btn-craving" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            <button id="btn-open-fridge-finder" class="btn-secondary" style="min-height:36px; padding:7px 11px; font-size:12.5px; font-weight:800;">🧊 Из дома</button>
+            <button id="btn-open-craving" class="btn-accent btn-craving" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
+          </div>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;" class="tabular">
           <span>План${mCtx.hasMembers ? ` (${escapeHtml(mCtx.member.name)})` : ''}:</span>
@@ -5041,6 +5044,17 @@
         </div>
       </div>
 
+      ${(isTelegramEnv && typeof tg?.addToHomeScreen === 'function') ? `
+      <div class="panel" style="margin-top:12px;">
+        <div style="font-weight:800; font-size:15px; color:var(--ink); margin-bottom:4px;">📲 Ярлык на экран телефона</div>
+        <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">
+          Добавь «Сытый Бэг» на главный экран, чтобы открывать меню и список покупок в 1 тап.
+        </div>
+        <button type="button" id="btn-tg-add-homescreen" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800;">
+          Добавить на экран «Домой»
+        </button>
+      </div>` : ''}
+
       <div class="settings-v2-danger-card">
         <div style="font-weight:800; font-size:14.5px; color:var(--ink); margin-bottom:3px;">Начать с чистого листа</div>
         <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">
@@ -5165,6 +5179,15 @@
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
+    document.getElementById('btn-open-fridge-finder')?.addEventListener('click', openFridgeRecipesModal);
+    document.getElementById('btn-tg-add-homescreen')?.addEventListener('click', () => {
+      try {
+        tg?.addToHomeScreen?.();
+        haptic('light');
+      } catch (_) {
+        showToast('Не удалось добавить ярлык на этом устройстве');
+      }
+    });
     document.getElementById('btn-menu-add-meal')?.addEventListener('click', () => {
       openAddMealSlotModal(state.activeDay || 0);
     });
@@ -6487,6 +6510,118 @@
     };
 
     renderCravingBody();
+    openRecipeModalShell();
+  }
+
+  // ===== Модалка «Что приготовить из холодильника» (обратный поиск по ownedIngredients + fridgeIds) =====
+  function openFridgeRecipesModal() {
+    let mealFilter = 'all';
+    const dayIdx = Math.max(0, Math.min((state.plan?.days?.length || 1) - 1, Number(state.activeDay) || 0));
+    const dayObj = state.plan?.days?.[dayIdx];
+
+    const renderBody = () => {
+      const res = window.RationEngine.findRecipesByFridge(state.ownedIngredients || {}, state.profile, {
+        mealFilter,
+        customRecipes: state.customRecipes || [],
+        limit: 20,
+      });
+
+      const titleEl = document.getElementById('modal-title');
+      const subEl = document.getElementById('modal-subtitle');
+      const emojiEl = document.getElementById('modal-emoji');
+      if (titleEl) titleEl.textContent = 'Что приготовить из дома';
+      if (subEl) subEl.textContent = res.fridgeCount > 0
+        ? `Учитываем ${res.fridgeCount} прод. дома · сортировка по % совпадения`
+        : 'Отметь продукты дома в «Корзине», чтобы видеть % совпадения';
+      if (emojiEl) emojiEl.textContent = '🧊';
+
+      const filters = [
+        ['all', 'Все'],
+        ['breakfast', 'Завтрак'],
+        ['lunch', 'Обед'],
+        ['dinner', 'Ужин'],
+        ['snack', 'Перекус'],
+      ];
+
+      const listHtml = res.items.length > 0
+        ? res.items.map(it => {
+          const r = it.recipe;
+          const badgeColor = it.matchPct >= 75 ? '#065F46' : (it.matchPct >= 40 ? '#92400E' : '#4B5563');
+          const badgeBg = it.matchPct >= 75 ? '#D1FAE5' : (it.matchPct >= 40 ? '#FEF3C7' : '#F3F4F6');
+          const missingText = it.missingNames.length === 0
+            ? '✅ Всё есть дома!'
+            : `Не хватает (${it.missingNames.length}): ${escapeHtml(it.missingNames.slice(0, 3).join(', '))}${it.missingNames.length > 3 ? '…' : ''}${it.missingCost > 0 ? ` · ≈ ${window.RationEngine.formatRub(it.missingCost)}` : ''}`;
+          return `
+            <div style="display:flex; gap:10px; align-items:center; padding:10px; border:1px solid var(--border); border-radius:12px; background:var(--card-bg); margin-bottom:8px;">
+              <img src="${window.Visuals.getRecipePhoto(r)}" alt="${escapeHtml(r.name)}" loading="lazy" style="width:58px; height:58px; object-fit:cover; border-radius:10px; flex-shrink:0;" />
+              <div style="flex:1; min-width:0;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
+                  <span style="font-size:11px; font-weight:800; padding:2px 7px; border-radius:999px; background:${badgeBg}; color:${badgeColor};">${it.matchPct}%</span>
+                  <span style="font-size:11.5px; color:var(--ink-muted); font-weight:700;">${r.time || 20} мин · ${r.kcal} ккал</span>
+                </div>
+                <div style="font-weight:800; font-size:13.5px; color:var(--ink); line-height:1.25;">${escapeHtml(r.name)}</div>
+                <div style="font-size:11.5px; color:var(--ink-muted); margin-top:2px; line-height:1.3;">${missingText}</div>
+                <div style="display:flex; gap:6px; margin-top:6px;">
+                  <button type="button" class="btn-primary" data-ff-apply="${escapeHtml(r.id)}" data-ff-meal="${escapeHtml(r.meal || 'dinner')}" style="min-height:30px; padding:4px 10px; font-size:12px;">В ${dayObj?.dayShort || 'меню'}</button>
+                  <button type="button" class="btn-secondary" data-ff-open="${escapeHtml(r.id)}" style="min-height:30px; padding:4px 10px; font-size:12px;">Рецепт</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')
+        : '<div style="padding:18px; text-align:center; color:var(--ink-muted); font-size:13.5px;">Подходящих блюд не найдено — попробуй сменить фильтр приёма пищи.</div>';
+
+      document.getElementById('modal-body').innerHTML = `
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          ${filters.map(([k, lbl]) => `
+            <button type="button" data-ff-filter="${k}" style="padding:6px 11px; border-radius:999px; border:1px solid ${mealFilter === k ? 'var(--green-600)' : 'var(--border)'}; background:${mealFilter === k ? 'var(--green-600)' : 'var(--card-bg)'}; color:${mealFilter === k ? '#fff' : 'var(--ink)'}; font-weight:700; font-size:12.5px; cursor:pointer;">${lbl}</button>
+          `).join('')}
+        </div>
+        ${res.fridgeCount === 0 ? `<div style="background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; border-radius:10px; padding:9px 12px; font-size:12.5px; margin-bottom:10px;">💡 Отмечай продукты в разделе <strong>«Корзина» → «Уже есть дома»</strong> — здесь сразу появятся блюда с максимальным совпадением.</div>` : ''}
+        <div>${listHtml}</div>
+      `;
+
+      document.querySelectorAll('[data-ff-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          mealFilter = btn.dataset.ffFilter || 'all';
+          renderBody();
+        });
+      });
+
+      document.querySelectorAll('[data-ff-open]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.ffOpen;
+          openRecipeModal(rid, dayIdx, 'dinner', -1);
+        });
+      });
+
+      document.querySelectorAll('[data-ff-apply]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.ffApply;
+          const mHint = btn.dataset.ffMeal || 'dinner';
+          if (!state.plan?.days?.[dayIdx]) return;
+          const targetMeal = state.plan.days[dayIdx].meals[mHint] ? mHint : (Object.keys(state.plan.days[dayIdx].meals)[0] || 'lunch');
+          const prev = state.plan.days[dayIdx].meals[targetMeal] || {};
+          state.plan.days[dayIdx].meals[targetMeal] = {
+            ...prev,
+            recipeId: rid,
+            skipped: false,
+            isBatchRepeat: false,
+            isBatchCookDay: false,
+            isSoupPotRepeat: false,
+            isSoupPotCookDay: false,
+            soupPotDays: 1,
+          };
+          const rec = window.RationEngine.findRecipe(rid, state.customRecipes || []);
+          closeRecipeModal();
+          haptic('medium');
+          render();
+          showToast(`🧊 Поставили «${rec?.name || 'блюдо'}» в ${state.plan.days[dayIdx].dayShort}!`);
+        });
+      });
+    };
+
+    renderBody();
     openRecipeModalShell();
   }
 
@@ -10063,6 +10198,11 @@
     const displayPortions = Math.max(1, Number((basePortion + (Number(entry.extraGuests) || 0)).toFixed(1)));
     const lightenInfo = window.RationEngine.getLightenRecipeEdits(r, state.profile.dislikes, state.profile.allergies);
     const lightenKcalLabel = lightenInfo.totalDKcal < 0 ? `${Math.round(lightenInfo.totalDKcal * scale)} ккал` : 'меньше жира';
+    const fridgeIdSet = new Set([
+      ...(state.profile.fridgeIds || []),
+      ...Object.keys(state.ownedIngredients || {}).filter(k => state.ownedIngredients[k]),
+    ]);
+    const matchedFridgeIngIds = [...new Set((r.ingredients || []).map(i => i.id).filter(id => fridgeIdSet.has(id)))];
 
     document.getElementById('modal-body').innerHTML = `
       <div class="recipe-per100-banner tabular">
@@ -10096,6 +10236,7 @@
             : `ИНГРЕДИЕНТЫ (${displayPortions > 1 ? `на кастрюлю · ${displayPortions} порц.` : 'на 1 порцию'})`}
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${matchedFridgeIngIds.length > 0 ? `<button type="button" id="btn-deduct-fridge" class="ing-swap-trigger" style="background:#EFF6FF; border-color:#BFDBFE; color:#1D4ED8;">🧊 Списать (${matchedFridgeIngIds.length})</button>` : ''}
           ${lightenInfo.changes.length > 0 ? `<button type="button" id="btn-lighten-recipe" class="ing-swap-trigger" style="background:#EFF9F3; border-color:#C5E8D5; color:#0F6E43;">🌿 Облегчить (${lightenKcalLabel})</button>` : ''}
           ${r.isEdited ? `<button type="button" id="btn-reset-recipe-edits" class="link-btn" style="font-size:12px; display:inline-flex; align-items:center; gap:4px;">${window.Visuals.icon('undo', 12)} Сбросить замены</button>` : ''}
         </div>
@@ -10194,6 +10335,21 @@
       entry.extraGuests = Math.min(8, (Number(entry.extraGuests) || 0) + 1);
       render();
       openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+    });
+
+    document.getElementById('btn-deduct-fridge')?.addEventListener('click', () => {
+      if (!matchedFridgeIngIds.length) return;
+      const removeSet = new Set(matchedFridgeIngIds);
+      if (state.ownedIngredients) {
+        for (const id of removeSet) delete state.ownedIngredients[id];
+      }
+      if (Array.isArray(state.profile.fridgeIds)) {
+        state.profile.fridgeIds = state.profile.fridgeIds.filter(id => !removeSet.has(id));
+      }
+      haptic('light');
+      render();
+      openRecipeModal(recipeId, dayIdx, mealKey, expandedSwapIdx);
+      showToast(`🧊 Списали ${matchedFridgeIngIds.length} прод. из холодильника`);
     });
 
     document.getElementById('btn-lighten-recipe')?.addEventListener('click', () => {
