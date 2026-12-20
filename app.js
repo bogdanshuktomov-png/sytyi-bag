@@ -639,8 +639,18 @@
     if (activeCookTimer) renderTimerBar();
   }
 
+  let liveCartPollTimer = null;
+
+  function stopLiveCartPolling() {
+    if (liveCartPollTimer) {
+      clearInterval(liveCartPollTimer);
+      liveCartPollTimer = null;
+    }
+  }
+
   function closeRecipeModal(viaSwipe = false) {
     stopCookModeResources();
+    stopLiveCartPolling();
     if (typeof activeBarcodeStop === 'function') {
       try { activeBarcodeStop(); } catch (_) {}
       activeBarcodeStop = null;
@@ -4206,11 +4216,14 @@
     const homeSelected = new Set(state.profile.fridgeIds || []);
 
     return `
-      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:12px;">
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:8px;">
         <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('checklist')} Список</button>
         <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('link')} Ссылка</button>
         <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
       </div>
+      <button type="button" id="btn-open-live-cart" class="btn-secondary" style="width:100%; min-height:40px; padding:8px 12px; font-size:13px; font-weight:800; justify-content:center; gap:6px; margin-bottom:12px; border-color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--border)'}; color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--ink)'};">
+        👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Живая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать живую корзину для семьи'}
+      </button>
 
       <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left;">
         <img class="cart-home-fridge-img" src="tab_fridge.png" alt="" decoding="async" />
@@ -6092,6 +6105,15 @@
       copyText(webUrl, 'Ссылка на корзину скопирована');
     });
 
+    document.getElementById('btn-open-live-cart')?.addEventListener('click', () => {
+      haptic('medium');
+      if (state.liveCart?.roomId) {
+        openLiveCartModal(state.liveCart.roomId);
+      } else {
+        createOrSyncLiveCart();
+      }
+    });
+
     document.getElementById('btn-copy-tg')?.addEventListener('click', () => {
       haptic('light');
       copyText(buildTelegramExportText(), 'Список скопирован');
@@ -6741,6 +6763,240 @@
 
     renderBody();
     openRecipeModalShell();
+  }
+
+  // ===== ЖИВАЯ СЕМЕЙНАЯ КОРЗИНА (CLOUDFLARE D1, POLLING 5 СЕК) =====
+  function extractIncomingCartRoomId() {
+    try {
+      const sp = new URLSearchParams(location.search || '');
+      const qCart = sp.get('cart') || '';
+      if (/^[a-zA-Z0-9_-]{6,24}$/.test(qCart)) return qCart;
+      const hash = location.hash || '';
+      const m = hash.match(/cart=([a-zA-Z0-9_-]{6,24})/);
+      if (m) return m[1];
+    } catch (_) {}
+    return '';
+  }
+
+  async function createOrSyncLiveCart() {
+    if (!state.plan) {
+      showToast('Сначала собери план меню, чтобы создать корзину.');
+      return;
+    }
+    const summary = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+      usePromos: state.usePromos,
+      customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
+    });
+    const store = window.RationEngine.getStore(state.profile.storeId);
+    const cMeta = window.RationEngine.getCountryMeta(store?.country || state.profile.country || 'ru');
+    const items = (summary.shoppingList || []).map(it => ({
+      id: it.id,
+      name: it.name,
+      cat: it.cat || 'Прочее',
+      qtyLabel: it.packsCount && it.packLabel ? `${it.packsCount} × ${it.packLabel}` : window.RationEngine.formatQty(it.boughtQty || it.qty, it.unit),
+      price: Number(it.price) || 0,
+      checked: Boolean(it.owned),
+      addedBy: '',
+    }));
+
+    showToast('⏳ Создаём живую корзину…');
+    try {
+      const r = await fetch(`${WORKER_BASE_URL}/v1/cart/room`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomId: state.liveCart?.roomId || '',
+          storeName: store?.name || '',
+          country: store?.country || 'ru',
+          currency: cMeta.currency || '₽',
+          items,
+        }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.ok || !data.roomId) {
+        showToast('⚠️ Не удалось создать живую корзину.');
+        return;
+      }
+      state.liveCart = { roomId: data.roomId, updatedAt: data.updatedAt || Date.now() };
+      saveState();
+      openLiveCartModal(data.roomId, data);
+      showToast('👨‍👩‍👧‍👦 Живая корзина создана!');
+    } catch (_) {
+      showToast('⚠️ Нет связи с сервером.');
+    }
+  }
+
+  function openLiveCartModal(roomId, initialData = null) {
+    stopLiveCartPolling();
+    let roomData = initialData || { roomId, storeName: '', currency: '₽', updatedAt: 0, items: [] };
+    let loading = !initialData;
+    const shareUrl = `${location.origin}${location.pathname}?cart=${encodeURIComponent(roomId)}`;
+    const userLabel = tg?.initDataUnsafe?.user?.first_name || '';
+
+    const renderBody = () => {
+      const titleEl = document.getElementById('modal-title');
+      const subEl = document.getElementById('modal-subtitle');
+      const emojiEl = document.getElementById('modal-emoji');
+      if (titleEl) titleEl.textContent = 'Живая корзина семьи';
+      if (subEl) subEl.textContent = `Комната ${roomId}${roomData.storeName ? ` · ${roomData.storeName}` : ''} · 🟢 синхр. 5 сек`;
+      if (emojiEl) emojiEl.textContent = '🛒';
+
+      const items = Array.isArray(roomData.items) ? roomData.items : [];
+      const doneCount = items.filter(i => i.checked).length;
+      const openItems = items.filter(i => !i.checked);
+      const doneItems = items.filter(i => i.checked);
+
+      const renderRow = (it) => `
+        <div style="display:flex; align-items:center; gap:9px; padding:9px 10px; border:1px solid var(--border); border-radius:11px; background:${it.checked ? 'var(--bg-soft, #F4F5F3)' : 'var(--card-bg)'}; margin-bottom:6px; opacity:${it.checked ? '0.68' : '1'};">
+          <button type="button" data-lc-toggle="${escapeHtml(it.id)}" style="width:24px; height:24px; border-radius:7px; border:2px solid ${it.checked ? '#168A56' : 'var(--border)'}; background:${it.checked ? '#168A56' : 'transparent'}; color:#fff; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;">${it.checked ? '✓' : ''}</button>
+          <div data-lc-toggle="${escapeHtml(it.id)}" style="flex:1; min-width:0; cursor:pointer;">
+            <div style="font-weight:700; font-size:13.5px; color:var(--ink); ${it.checked ? 'text-decoration:line-through;' : ''}">${escapeHtml(it.name)}</div>
+            <div style="font-size:11.5px; color:var(--ink-muted);">${escapeHtml(it.qtyLabel || it.cat || '')}${it.addedBy ? ` · + ${escapeHtml(it.addedBy)}` : ''}</div>
+          </div>
+          <button type="button" data-lc-del="${escapeHtml(it.id)}" aria-label="Удалить" style="background:none; border:none; color:var(--ink-muted); font-size:15px; padding:4px 6px; cursor:pointer;">✕</button>
+        </div>
+      `;
+
+      document.getElementById('modal-body').innerHTML = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+          <button type="button" id="btn-lc-copy" class="btn-secondary" style="min-height:36px; font-size:12.5px; font-weight:800; justify-content:center;">📋 Скопировать ссылку</button>
+          <button type="button" id="btn-lc-tg" class="btn-primary" style="min-height:36px; font-size:12.5px; font-weight:800; justify-content:center;">📤 Отправить в TG</button>
+        </div>
+        <form id="lc-add-form" style="display:flex; gap:6px; margin-bottom:12px;">
+          <input id="lc-add-input" type="text" class="text-input" placeholder="Забыл купить: молоко, бананы…" style="flex:1; min-height:38px;" />
+          <button type="submit" class="btn-primary" style="min-height:38px; padding:0 12px; font-size:13px; white-space:nowrap;">+ Добавить</button>
+        </form>
+        <div style="font-size:12px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; display:flex; justify-content:space-between;">
+          <span>К ПОКУПКЕ: ${openItems.length}</span>
+          <span>КУПЛЕНО: ${doneCount} / ${items.length}</span>
+        </div>
+        ${loading ? '<div style="text-align:center; padding:18px; color:var(--ink-muted);">Загружаем список…</div>' : ''}
+        ${!loading && items.length === 0 ? '<div style="text-align:center; padding:18px; color:var(--ink-muted); font-size:13px;">Список пуст — добавь первый продукт выше.</div>' : ''}
+        <div>${openItems.map(renderRow).join('')}</div>
+        ${doneItems.length > 0 ? `<div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin:10px 0 6px;">УЖЕ В ТЕЛЕЖКЕ (${doneItems.length})</div><div>${doneItems.map(renderRow).join('')}</div>` : ''}
+        <div style="display:flex; justify-content:space-between; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+          ${state.plan ? '<button type="button" id="btn-lc-resync" class="btn-secondary" style="font-size:12px; min-height:34px;">🔄 Обновить из меню</button>' : '<span></span>'}
+          <button type="button" id="btn-lc-leave" class="link-btn" style="font-size:12px; color:#DC2626;">Выйти из комнаты</button>
+        </div>
+      `;
+
+      document.getElementById('btn-lc-copy')?.addEventListener('click', () => {
+        copyText(shareUrl, 'Ссылка на живую корзину скопирована!');
+      });
+      document.getElementById('btn-lc-tg')?.addEventListener('click', () => {
+        const tgShare = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent('Совместный список покупок в «Сытом Бэге» — отмечай галочки вживую:')}`;
+        if (isTelegramEnv && tg?.openTelegramLink) tg.openTelegramLink(tgShare);
+        else window.open(tgShare, '_blank', 'noopener');
+      });
+      document.getElementById('btn-lc-resync')?.addEventListener('click', () => {
+        createOrSyncLiveCart();
+      });
+      document.getElementById('btn-lc-leave')?.addEventListener('click', () => {
+        stopLiveCartPolling();
+        state.liveCart = null;
+        saveState();
+        closeRecipeModal();
+        render();
+        showToast('Ты вышел из комнаты живой корзины.');
+      });
+
+      document.getElementById('lc-add-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('lc-add-input');
+        const name = String(inp?.value || '').trim();
+        if (!name) return;
+        inp.value = '';
+        try {
+          const r = await fetch(`${WORKER_BASE_URL}/v1/cart/${encodeURIComponent(roomId)}/add`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, addedBy: userLabel }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && data.ok) {
+            roomData.items = [{ id: data.itemId, name, cat: 'Добавлено семьёй', qtyLabel: '', checked: false, addedBy: userLabel }, ...(roomData.items || [])];
+            roomData.updatedAt = data.updatedAt || Date.now();
+            haptic('light');
+            renderBody();
+          }
+        } catch (_) {
+          showToast('Не удалось добавить продукт');
+        }
+      });
+
+      document.querySelectorAll('[data-lc-toggle]').forEach(el => {
+        el.addEventListener('click', async () => {
+          const itemId = el.dataset.lcToggle;
+          const target = (roomData.items || []).find(i => i.id === itemId);
+          if (!target) return;
+          const nextChecked = !target.checked;
+          target.checked = nextChecked;
+          haptic('light');
+          renderBody();
+          try {
+            const r = await fetch(`${WORKER_BASE_URL}/v1/cart/${encodeURIComponent(roomId)}/toggle`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ itemId, checked: nextChecked }),
+            });
+            const data = await r.json().catch(() => ({}));
+            if (data?.updatedAt) roomData.updatedAt = data.updatedAt;
+          } catch (_) {}
+        });
+      });
+
+      document.querySelectorAll('[data-lc-del]').forEach(el => {
+        el.addEventListener('click', async () => {
+          const itemId = el.dataset.lcDel;
+          roomData.items = (roomData.items || []).filter(i => i.id !== itemId);
+          renderBody();
+          try {
+            const r = await fetch(`${WORKER_BASE_URL}/v1/cart/${encodeURIComponent(roomId)}/delete`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ itemId }),
+            });
+            const data = await r.json().catch(() => ({}));
+            if (data?.updatedAt) roomData.updatedAt = data.updatedAt;
+          } catch (_) {}
+        });
+      });
+    };
+
+    const fetchRoom = async (isPoll = false) => {
+      try {
+        const since = isPoll && roomData.updatedAt ? `?since=${roomData.updatedAt}` : '';
+        const r = await fetch(`${WORKER_BASE_URL}/v1/cart/${encodeURIComponent(roomId)}${since}`);
+        if (!r.ok) {
+          if (!isPoll) {
+            loading = false;
+            renderBody();
+            showToast('Комната не найдена или истёк срок хранения (14 дн.).');
+          }
+          return;
+        }
+        const data = await r.json().catch(() => ({}));
+        if (data.ok && !data.unchanged) {
+          roomData = data;
+          loading = false;
+          renderBody();
+        } else if (loading) {
+          loading = false;
+          renderBody();
+        }
+      } catch (_) {
+        if (loading) {
+          loading = false;
+          renderBody();
+        }
+      }
+    };
+
+    renderBody();
+    openRecipeModalShell();
+    if (!initialData) fetchRoom(false);
+    liveCartPollTimer = setInterval(() => fetchRoom(true), 5000);
   }
 
   // ===== История частых и недавних продуктов (для 1-тап добора и рецептов) =====
@@ -10970,6 +11226,11 @@
     });
   }
   pingUniqueUser();
+  const _incomingCartId = extractIncomingCartRoomId();
+  if (_incomingCartId) {
+    state.liveCart = { roomId: _incomingCartId, updatedAt: 0 };
+    setTimeout(() => openLiveCartModal(_incomingCartId), 120);
+  }
 
   // Фоновое обновление цен РФ, курсов RS/ME/US и краудсорс-медиан
   if (window.RationEngine?.syncLivePrices) {
