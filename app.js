@@ -1650,6 +1650,135 @@
     return (pool.length ? pool : window.RECIPES_DB.filter(r => r.diets.includes(p.diet) && r.meal !== 'snack')).slice(0, 18);
   }
 
+  let _lastDiaryRingSnap = null;
+  let _diaryRingNumRaf = 0;
+
+  function animateDiaryRing(root, isFreshTabEnter) {
+    if (_diaryRingNumRaf) {
+      cancelAnimationFrame(_diaryRingNumRaf);
+      _diaryRingNumRaf = 0;
+    }
+    const ringSvg = root.querySelector('.diary-ring-svg');
+    if (!ringSvg) {
+      _lastDiaryRingSnap = null;
+      return;
+    }
+
+    const ringWrap = ringSvg.closest('.diary-ring-wrap');
+    const arcs = Array.from(ringSvg.querySelectorAll('.diary-ring-arc'));
+    const ctx = ringSvg.dataset.ringCtx || '';
+    const targetKcal = Math.max(0, Number(ringSvg.dataset.ringKcal) || 0);
+    const targetPct = Math.max(0, Number(ringSvg.dataset.ringPct) || 0);
+
+    const nextSnap = {
+      ctx,
+      kcal: targetKcal,
+      pct: targetPct,
+      offsets: {},
+      empties: {},
+    };
+    arcs.forEach(el => {
+      const key = el.dataset.ringKey;
+      nextSnap.offsets[key] = Number(el.dataset.ringTarget) || 0;
+      nextSnap.empties[key] = el.dataset.ringEmpty === '1';
+    });
+
+    const prevSnap = _lastDiaryRingSnap;
+    _lastDiaryRingSnap = nextSnap;
+
+    const prefersReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (prefersReduced) return;
+
+    const isFresh = isFreshTabEnter || !prevSnap || prevSnap.ctx !== ctx;
+
+    let hasChange = isFresh && (targetKcal > 0 || arcs.some(el => el.dataset.ringEmpty !== '1'));
+    if (!isFresh && prevSnap) {
+      hasChange = prevSnap.kcal !== targetKcal || prevSnap.pct !== targetPct || arcs.some(el => {
+        const key = el.dataset.ringKey;
+        return Math.abs((prevSnap.offsets[key] ?? 0) - nextSnap.offsets[key]) > 0.15
+          || Boolean(prevSnap.empties[key]) !== nextSnap.empties[key];
+      });
+    }
+    if (!hasChange) return;
+
+    // 1. Freeze arcs at their starting offsets (0 for fresh entrance/day switch, previous values for live update)
+    arcs.forEach(el => {
+      const key = el.dataset.ringKey;
+      const fullLen = Number(el.dataset.ringFull) || 0;
+      const startOffset = isFresh ? fullLen : (prevSnap?.offsets?.[key] ?? fullLen);
+      const startEmpty = isFresh ? true : Boolean(prevSnap?.empties?.[key]);
+      const endEmpty = nextSnap.empties[key];
+
+      el.classList.remove('is-draining');
+      el.style.transition = 'none';
+      el.style.strokeDashoffset = startOffset.toFixed(2);
+      el.style.opacity = startEmpty ? '0' : '1';
+      if (!startEmpty && endEmpty) {
+        el.classList.add('is-draining');
+      }
+    });
+
+    ringSvg.classList.remove('is-entering', 'is-updating');
+    if (ringWrap) ringWrap.classList.remove('is-entering', 'is-complete-pulse');
+
+    // Force layout + SVG style flush so WebKit/Blink commits the starting state before transitioning
+    void ringSvg.getBoundingClientRect();
+    if (arcs[0]) void window.getComputedStyle(arcs[0]).strokeDashoffset;
+
+    // 2. Release inline transition lock and kick off smooth staggered fill on next frame
+    requestAnimationFrame(() => {
+      ringSvg.classList.add(isFresh ? 'is-entering' : 'is-updating');
+      if (ringWrap && isFresh) ringWrap.classList.add('is-entering');
+      if (ringWrap && !isFresh && targetKcal > (prevSnap?.kcal || 0) && targetPct >= 95 && (prevSnap?.pct || 0) < 95) {
+        ringWrap.classList.add('is-complete-pulse');
+      }
+
+      arcs.forEach(el => {
+        const key = el.dataset.ringKey;
+        el.style.transition = '';
+        el.style.strokeDashoffset = nextSnap.offsets[key].toFixed(2);
+        el.style.opacity = nextSnap.empties[key] ? '0' : '1';
+      });
+    });
+
+    // 3. Synchronized smooth count-up / count-down for center kcal & percentage
+    const kcalEl = ringWrap ? ringWrap.querySelector('.diary-ring-kcal') : null;
+    const pctEl = ringWrap ? ringWrap.querySelector('.diary-ring-pct') : null;
+    const fromKcal = isFresh ? 0 : (prevSnap?.kcal ?? 0);
+    const fromPct = isFresh ? 0 : (prevSnap?.pct ?? 0);
+    if ((kcalEl || pctEl) && (fromKcal !== targetKcal || fromPct !== targetPct)) {
+      const duration = isFresh ? 780 : 560;
+      const startTime = performance.now() + (isFresh ? 40 : 0);
+      if (kcalEl) kcalEl.textContent = String(fromKcal);
+      if (pctEl) pctEl.textContent = `${fromPct}%`;
+
+      const tick = (now) => {
+        if (!ringSvg.isConnected) {
+          _diaryRingNumRaf = 0;
+          return;
+        }
+        const elapsed = now - startTime;
+        if (elapsed <= 0) {
+          _diaryRingNumRaf = requestAnimationFrame(tick);
+          return;
+        }
+        const t = Math.min(1, elapsed / duration);
+        // Cubic ease-out matching the SVG arc curve
+        const eased = 1 - Math.pow(1 - t, 3);
+        const curKcal = Math.round(fromKcal + (targetKcal - fromKcal) * eased);
+        const curPct = Math.round(fromPct + (targetPct - fromPct) * eased);
+        if (kcalEl) kcalEl.textContent = String(curKcal);
+        if (pctEl) pctEl.textContent = `${curPct}%`;
+        if (t < 1) {
+          _diaryRingNumRaf = requestAnimationFrame(tick);
+        } else {
+          _diaryRingNumRaf = 0;
+        }
+      };
+      _diaryRingNumRaf = requestAnimationFrame(tick);
+    }
+  }
+
   function render() {
     saveState();
     syncTgBackButton();
@@ -1659,7 +1788,6 @@
       const prevWinY = sameTabRender ? window.scrollY : null;
       const prevDayPillsScroll = root.querySelector('.day-pills')?.scrollLeft;
       const prevBarWidths = Array.from(root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill')).map(el => el.style.width || '0%');
-      const prevRingDash = Array.from(root.querySelectorAll('.diary-ring-svg .diary-ring-arc')).map(el => el.getAttribute('stroke-dasharray'));
       root.innerHTML = renderDashboard();
       if (typeof prevDayPillsScroll === 'number') {
         const nextDayPills = root.querySelector('.day-pills');
@@ -1670,11 +1798,10 @@
       }
       state._animateCards = false;
       bindDashboardEvents();
+      animateDiaryRing(root, !sameTabRender);
       const newBars = root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill');
-      const newRings = root.querySelectorAll('.diary-ring-svg .diary-ring-arc');
-      if (newBars.length || newRings.length) {
+      if (newBars.length) {
         const targetWidths = Array.from(newBars).map(el => el.style.width);
-        const targetDash = Array.from(newRings).map(el => el.getAttribute('stroke-dasharray'));
         let needsAnim = false;
         newBars.forEach((el, i) => {
           const prev = prevBarWidths[i];
@@ -1683,26 +1810,17 @@
             needsAnim = true;
           }
         });
-        newRings.forEach((el, i) => {
-          const prev = prevRingDash[i];
-          const target = targetDash[i];
-          if (target && prev !== target) {
-            const circPart = target.split(' ')[1] || '200';
-            el.setAttribute('stroke-dasharray', prev || `0 ${circPart}`);
-            needsAnim = true;
-          }
-        });
         if (needsAnim) {
           void root.offsetWidth;
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               newBars.forEach((el, i) => { el.style.width = targetWidths[i]; });
-              newRings.forEach((el, i) => { el.setAttribute('stroke-dasharray', targetDash[i]); });
             });
           });
         }
       }
     } else {
+      _lastDiaryRingSnap = null;
       root.innerHTML = renderWizard();
       bindWizardEvents();
     }
@@ -3558,28 +3676,53 @@
 
           const rIn = 37;
           const circIn = 2 * Math.PI * rIn;
+          const kcalRatio = Math.min(1, Math.max(0, fact.eaten.kcal / Math.max(1, targets.kcal)));
           const kcalPctRaw = Math.round((fact.eaten.kcal / Math.max(1, targets.kcal)) * 100);
-          const kcalFill = circIn * Math.min(1, Math.max(0, fact.eaten.kcal / Math.max(1, targets.kcal)));
+          const kcalOffset = circIn * (1 - kcalRatio);
+          const kcalEmpty = kcalRatio <= 0.002;
           const isOverKcal = fact.eaten.kcal > targets.kcal * 1.08;
 
           const macros = [
-            { key: 'p', label: 'Белки', color: '#059669', eaten: fact.eaten.p, target: targets.p, rem: fact.remaining.p, angle: -90 + gapDeg / 2 },
-            { key: 'f', label: 'Жиры', color: '#D97706', eaten: fact.eaten.f, target: targets.f, rem: fact.remaining.f, angle: 30 + gapDeg / 2 },
-            { key: 'c', label: 'Углеводы', color: '#0284C7', eaten: fact.eaten.c, target: targets.c, rem: fact.remaining.c, angle: 150 + gapDeg / 2 },
+            { key: 'p', label: 'Белки', color: '#059669', grad: 'url(#diary-grad-p)', eaten: fact.eaten.p, target: targets.p, rem: fact.remaining.p, angle: -90 + gapDeg / 2 },
+            { key: 'f', label: 'Жиры', color: '#D97706', grad: 'url(#diary-grad-f)', eaten: fact.eaten.f, target: targets.f, rem: fact.remaining.f, angle: 30 + gapDeg / 2 },
+            { key: 'c', label: 'Углеводы', color: '#0284C7', grad: 'url(#diary-grad-c)', eaten: fact.eaten.c, target: targets.c, rem: fact.remaining.c, angle: 150 + gapDeg / 2 },
           ];
 
           return `
             <div class="diary-kbju-grid">
               <div class="diary-ring-wrap">
-                <svg class="diary-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-label="Круговая диаграмма КБЖУ">
-                  <circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="var(--surface-soft)" stroke-width="4" />
-                  ${kcalFill > 0 ? `<circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="${isOverKcal ? 'var(--accent)' : 'var(--brand)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${kcalFill.toFixed(2)} ${circIn.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" class="diary-ring-arc" />` : ''}
+                <svg class="diary-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-label="Круговая диаграмма КБЖУ" data-ring-ctx="${dayIdx}_${mIdx}" data-ring-kcal="${fact.eaten.kcal}" data-ring-pct="${kcalPctRaw}">
+                  <defs>
+                    <linearGradient id="diary-grad-kcal" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#22C55E" />
+                      <stop offset="100%" stop-color="#168A56" />
+                    </linearGradient>
+                    <linearGradient id="diary-grad-kcal-over" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#FB923C" />
+                      <stop offset="100%" stop-color="#EA580C" />
+                    </linearGradient>
+                    <linearGradient id="diary-grad-p" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#10B981" />
+                      <stop offset="100%" stop-color="#059669" />
+                    </linearGradient>
+                    <linearGradient id="diary-grad-f" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#F59E0B" />
+                      <stop offset="100%" stop-color="#D97706" />
+                    </linearGradient>
+                    <linearGradient id="diary-grad-c" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#38BDF8" />
+                      <stop offset="100%" stop-color="#0284C7" />
+                    </linearGradient>
+                  </defs>
+                  <circle class="diary-ring-track" cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="var(--surface-soft)" stroke-width="4" />
+                  <circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="${isOverKcal ? 'url(#diary-grad-kcal-over)' : 'url(#diary-grad-kcal)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${circIn.toFixed(2)} ${(circIn + 12).toFixed(2)}" stroke-dashoffset="${kcalOffset.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" class="diary-ring-arc" data-ring-key="kcal" data-ring-full="${circIn.toFixed(2)}" data-ring-target="${kcalOffset.toFixed(2)}" data-ring-empty="${kcalEmpty ? '1' : '0'}" style="opacity:${kcalEmpty ? 0 : 1}" />
                   ${macros.map(m => {
                     const ratio = Math.min(1, Math.max(0, m.eaten / Math.max(1, m.target)));
-                    const fillLen = segLen * ratio;
+                    const segOffset = segLen * (1 - ratio);
+                    const isEmpty = ratio <= 0.002;
                     return `
-                      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-opacity="0.16" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" />
-                      ${fillLen > 0.5 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${fillLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" class="diary-ring-arc" />` : ''}
+                      <circle class="diary-ring-track" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-opacity="0.16" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${(circ + 12).toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" />
+                      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.grad}" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(2)} ${(circ + 12).toFixed(2)}" stroke-dashoffset="${segOffset.toFixed(2)}" transform="rotate(${m.angle.toFixed(2)} ${cx} ${cy})" class="diary-ring-arc" data-ring-key="${m.key}" data-ring-full="${segLen.toFixed(2)}" data-ring-target="${segOffset.toFixed(2)}" data-ring-empty="${isEmpty ? '1' : '0'}" style="opacity:${isEmpty ? 0 : 1}" />
                     `;
                   }).join('')}
                 </svg>

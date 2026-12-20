@@ -7383,10 +7383,127 @@ html.theme-dark .rem-preview-pre {
   display: block;
   width: 128px;
   height: 128px;
+  overflow: visible;
 }
 
 .diary-ring-arc {
-  transition: stroke-dasharray 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    stroke-dashoffset 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease-out,
+    stroke 260ms ease;
+  will-change: stroke-dashoffset, opacity;
+}
+
+.diary-ring-arc[data-ring-key="p"] {
+  filter: drop-shadow(0 0 3px rgba(16, 185, 129, 0.28));
+}
+
+.diary-ring-arc[data-ring-key="f"] {
+  filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.28));
+}
+
+.diary-ring-arc[data-ring-key="c"] {
+  filter: drop-shadow(0 0 3px rgba(14, 165, 233, 0.28));
+}
+
+html.theme-dark .diary-ring-arc[data-ring-key="p"] {
+  filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.42));
+}
+
+html.theme-dark .diary-ring-arc[data-ring-key="f"] {
+  filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.42));
+}
+
+html.theme-dark .diary-ring-arc[data-ring-key="c"] {
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.42));
+}
+
+/* Staggered silky fill on tab entrance / day switch */
+.diary-ring-svg.is-entering .diary-ring-arc {
+  transition-duration: 860ms, 180ms, 260ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-out, ease;
+}
+
+.diary-ring-svg.is-entering .diary-ring-arc[data-ring-key="kcal"] {
+  transition-delay: 40ms, 40ms, 0ms;
+}
+
+.diary-ring-svg.is-entering .diary-ring-arc[data-ring-key="p"] {
+  transition-delay: 110ms, 110ms, 0ms;
+}
+
+.diary-ring-svg.is-entering .diary-ring-arc[data-ring-key="f"] {
+  transition-delay: 195ms, 195ms, 0ms;
+}
+
+.diary-ring-svg.is-entering .diary-ring-arc[data-ring-key="c"] {
+  transition-delay: 280ms, 280ms, 0ms;
+}
+
+/* Responsive micro-stagger when toggling meals on the same day */
+.diary-ring-svg.is-updating .diary-ring-arc {
+  transition-duration: 600ms, 160ms, 260ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-out, ease;
+}
+
+.diary-ring-svg.is-updating .diary-ring-arc[data-ring-key="kcal"] {
+  transition-delay: 0ms, 0ms, 0ms;
+}
+
+.diary-ring-svg.is-updating .diary-ring-arc[data-ring-key="p"] {
+  transition-delay: 35ms, 35ms, 0ms;
+}
+
+.diary-ring-svg.is-updating .diary-ring-arc[data-ring-key="f"] {
+  transition-delay: 70ms, 70ms, 0ms;
+}
+
+.diary-ring-svg.is-updating .diary-ring-arc[data-ring-key="c"] {
+  transition-delay: 105ms, 105ms, 0ms;
+}
+
+/* Retract arc fully before fading out its rounded cap */
+.diary-ring-svg .diary-ring-arc.is-draining {
+  transition-duration: 520ms, 180ms, 260ms;
+  transition-delay: 0ms, 340ms, 0ms;
+}
+
+@keyframes diaryRingCenterIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes diaryRingPulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+
+.diary-ring-wrap.is-entering .diary-ring-center {
+  animation: diaryRingCenterIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.diary-ring-wrap.is-complete-pulse {
+  animation: diaryRingPulse 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diary-ring-arc,
+  .diary-ring-svg.is-entering .diary-ring-arc,
+  .diary-ring-svg.is-updating .diary-ring-arc,
+  .diary-ring-svg .diary-ring-arc.is-draining {
+    transition: none !important;
+  }
+  .diary-ring-wrap.is-entering .diary-ring-center,
+  .diary-ring-wrap.is-complete-pulse {
+    animation: none !important;
+  }
 }
 
 .diary-ring-center {
@@ -8468,12 +8585,7 @@ html.theme-dark .skeleton-shimmer {
   }
 }
 
-/* Smooth KBJU ring & macro bar animations */
-.diary-ring-svg circle,
-.diary-ring-arc {
-  transition: stroke-dasharray 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
-}
-
+/* Smooth macro bar animations (KBJU ring arcs are styled in .diary-ring-arc above) */
 .diary-bar-fill,
 .macro-bar-fill,
 .store-progress-fill {
