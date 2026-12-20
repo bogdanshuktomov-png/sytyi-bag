@@ -9544,7 +9544,7 @@ html.theme-dark .cook-active-timer-bar {
   gap: 5px;
   margin-top: 0;
   padding: 6px 11px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: 1px solid rgba(22, 138, 86, 0.30);
   background: var(--brand-soft);
   color: var(--brand-hover);
