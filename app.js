@@ -4494,8 +4494,110 @@
     });
     const qualPill = (ok, text) => `<span class="macro-diff-pill ${ok ? 'ok' : 'warn'}">${text}</span>`;
 
+    // Динамика веса (SVG sparkline + мягкое определение плато)
+    const wHistSorted = [...(Array.isArray(state.weightHistory) ? state.weightHistory : [])]
+      .filter(x => x && Number(x.kg) > 0 && x.date)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .slice(-14);
+    const wDelta = wHistSorted.length >= 2
+      ? Number((Number(wHistSorted[wHistSorted.length - 1].kg) - Number(wHistSorted[0].kg)).toFixed(1))
+      : 0;
+    const wSpanDays = wHistSorted.length >= 2
+      ? Math.max(0, Math.round((new Date(wHistSorted[wHistSorted.length - 1].date) - new Date(wHistSorted[0].date)) / 86400000))
+      : 0;
+    const isPlateau = state.profile.goal === 'lose' && wSpanDays >= 13 && Math.abs(wDelta) <= 0.3 && (plan.targets.kcal || 0) >= 1350;
+
+    let weightSvg = '';
+    if (wHistSorted.length >= 2) {
+      const vals = wHistSorted.map(x => Number(x.kg));
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const pad = Math.max(0.4, (maxV - minV) * 0.18);
+      const lo = minV - pad;
+      const hi = maxV + pad;
+      const W = 280;
+      const H = 64;
+      const pts = vals.map((v, i) => {
+        const x = vals.length === 1 ? W / 2 : (i / (vals.length - 1)) * (W - 16) + 8;
+        const y = H - 8 - ((v - lo) / Math.max(0.1, hi - lo)) * (H - 16);
+        return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+      });
+      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
+      const areaPath = `${linePath} L${pts[pts.length - 1][0]},${H - 4} L${pts[0][0]},${H - 4} Z`;
+      weightSvg = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:68px; display:block; margin:8px 0 4px;" aria-label="График веса">
+          <path d="${areaPath}" fill="rgba(22,138,86,0.12)"></path>
+          <path d="${linePath}" fill="none" stroke="#168A56" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 3.8 : 2.5}" fill="${i === pts.length - 1 ? '#168A56' : '#fff'}" stroke="#168A56" stroke-width="1.8"></circle>`).join('')}
+        </svg>
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--ink-muted);" class="tabular">
+          <span>${escapeHtml(String(wHistSorted[0].date).slice(5))} · ${Number(wHistSorted[0].kg).toFixed(1)} кг</span>
+          <span>${escapeHtml(String(wHistSorted[wHistSorted.length - 1].date).slice(5))} · ${Number(wHistSorted[wHistSorted.length - 1].kg).toFixed(1)} кг</span>
+        </div>
+      `;
+    }
+
+    // Факт КБЖУ за дни текущего плана (из дневника)
+    const dailyFacts = plan.days.map((d, idx) => {
+      const f = window.RationEngine.calcDayFact(d, idx, plan.targets, {
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+        dayLogs: state.dayLogs,
+        dayExtras: state.dayExtras,
+      });
+      return { short: d.dayShort || `Д${idx + 1}`, kcal: f.eatenKcal, target: plan.targets.kcal || 2000 };
+    });
+    const trackedDays = dailyFacts.filter(x => x.kcal > 0).length;
+
+    const weightTrendCardHtml = `
+      <div class="panel" style="margin-bottom:0;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+          <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">📉 Динамика веса и тренд КБЖУ</h3>
+          <button type="button" id="btn-analytics-log-weight" class="btn-secondary" style="min-height:32px; padding:4px 10px; font-size:12px; font-weight:800;">⚖️ Записать вес</button>
+        </div>
+        ${wHistSorted.length >= 2 ? `
+          <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;" class="tabular">
+            <strong style="font-size:20px; color:var(--ink);">${Number(wHistSorted[wHistSorted.length - 1].kg).toFixed(1)} кг</strong>
+            <span class="macro-diff-pill ${wDelta <= 0 && state.profile.goal === 'lose' ? 'ok' : (wDelta >= 0 && state.profile.goal === 'gain' ? 'ok' : 'warn')}">
+              ${wDelta > 0 ? `+${wDelta}` : wDelta} кг за ${wSpanDays} дн.
+            </span>
+          </div>
+          ${weightSvg}
+        ` : `
+          <div style="font-size:12.5px; color:var(--ink-muted); margin:6px 0 8px;">
+            ${wHistSorted.length === 1
+              ? `Последний замер: <strong>${Number(wHistSorted[0].kg).toFixed(1)} кг</strong>. Добавь ещё один замер позже, чтобы увидеть график тренда.`
+              : 'Записывай вес раз в 3–7 дней — здесь появится график тренда и подсказки по коррекции калорий.'}
+          </div>
+        `}
+        ${isPlateau ? `
+          <div style="margin-top:8px; background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; border-radius:10px; padding:8px 10px; font-size:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span>💡 Вес держится ~2 нед. При соблюдении нормы можно мягко снизить цель на −100 ккал.</span>
+            <button type="button" id="btn-plateau-minus100" class="btn-secondary" style="min-height:28px; padding:3px 9px; font-size:11.5px; font-weight:800; background:#fff; border-color:#F59E0B; color:#92400E;">−100 ккал</button>
+          </div>
+        ` : ''}
+        ${trackedDays > 0 ? `
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+            <div style="font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">Факт калорий из дневника (${trackedDays} из ${dailyFacts.length} дн.):</div>
+            <div style="display:grid; grid-template-columns:repeat(${Math.min(7, dailyFacts.length)}, 1fr); gap:4px; align-items:end; height:52px;">
+              ${dailyFacts.slice(0, 7).map(df => {
+                const h = df.kcal > 0 ? Math.max(8, Math.min(40, Math.round((df.kcal / Math.max(1, df.target)) * 32))) : 4;
+                const ok = df.kcal > 0 && Math.abs(df.kcal - df.target) / Math.max(1, df.target) <= 0.12;
+                const col = df.kcal === 0 ? 'var(--border)' : (ok ? '#168A56' : '#E67E22');
+                return `<div style="display:flex; flex-direction:column; align-items:center; gap:2px;" title="${df.short}: ${df.kcal} / ${df.target} ккал">
+                  <div style="width:100%; max-width:22px; height:${h}px; border-radius:4px; background:${col};"></div>
+                  <span style="font-size:10px; color:var(--ink-muted); font-weight:700;">${escapeHtml(df.short)}</span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
     return `
       <div class="meals-grid">
+        ${weightTrendCardHtml}
         <div class="panel" style="margin-bottom:0;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
             <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">${uiIcon('target')} <span class="day-heading is-sm">Попадание в норму КБЖУ</span></h3>
@@ -5180,6 +5282,22 @@
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
     document.getElementById('btn-open-fridge-finder')?.addEventListener('click', openFridgeRecipesModal);
+    document.getElementById('btn-analytics-log-weight')?.addEventListener('click', openWeightModal);
+    document.getElementById('btn-plateau-minus100')?.addEventListener('click', () => {
+      const t = state.plan?.targets || window.RationEngine.calcDailyTargets(state.profile);
+      const nextKcal = Math.max(1200, Math.round((t.kcal || 2000) - 100));
+      const ratio = nextKcal / Math.max(1, t.kcal || 2000);
+      state.profile.macroMode = 'custom';
+      state.profile.customP = Math.max(40, Math.round((t.p || 120) * ratio));
+      state.profile.customF = Math.max(25, Math.round((t.f || 60) * ratio));
+      state.profile.customC = Math.max(30, Math.round((t.c || 180) * ratio));
+      if (state.plan) {
+        state.plan.targets = window.RationEngine.calcDailyTargets(state.profile);
+      }
+      haptic('medium');
+      render();
+      showToast(`🎯 Обновили цель: ~${nextKcal} ккал/день`);
+    });
     document.getElementById('btn-tg-add-homescreen')?.addEventListener('click', () => {
       try {
         tg?.addToHomeScreen?.();
