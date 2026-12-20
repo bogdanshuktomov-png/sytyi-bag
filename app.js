@@ -5780,14 +5780,14 @@
           clearTimeout(_dayFlipGhostTimer);
           _dayFlipGhostTimer = 0;
         }
-        const enterX = dir === 'right' ? '76%' : '-76%';
-        const exitX = dir === 'right' ? '-26%' : '26%';
+        const slideDist = (viewport.offsetWidth || window.innerWidth || 360) + 14;
+        const enterX = dir === 'right' ? `${slideDist}px` : `${-slideDist}px`;
+        const exitX = dir === 'right' ? `${-slideDist}px` : `${slideDist}px`;
 
         incomingEl.style.position = 'relative';
         incomingEl.style.zIndex = '2';
-        incomingEl.style.willChange = 'transform, opacity';
-        incomingEl.style.transform = `translate3d(${enterX}, 0, 0) scale(0.985)`;
-        incomingEl.style.opacity = '0.22';
+        incomingEl.style.willChange = 'transform';
+        incomingEl.style.transform = `translate3d(${enterX}, 0, 0)`;
 
         if (ghostEl) {
           viewport.insertBefore(ghostEl, viewport.firstChild);
@@ -5806,7 +5806,6 @@
           try { inAnim?.cancel(); } catch (_) {}
           try { outAnim?.cancel(); } catch (_) {}
           incomingEl.style.removeProperty('transform');
-          incomingEl.style.removeProperty('opacity');
           incomingEl.style.removeProperty('will-change');
           incomingEl.style.removeProperty('z-index');
           if (ghostEl && ghostEl.parentNode) ghostEl.remove();
@@ -5818,21 +5817,21 @@
           }
         };
 
-        // Start on next frame after DOM layout & sync image decode settle
+        // Start on next frame after DOM layout & sync image decode settle — pure GPU transform (120Hz)
         requestAnimationFrame(() => {
           const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
           if (ghostEl) {
             outAnim = ghostEl.animate([
-              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-              { transform: `translate3d(${exitX}, 0, 0) scale(0.95)`, opacity: 0 },
-            ], { duration: 330, easing: ease, fill: 'forwards' });
+              { transform: 'translate3d(0, 0, 0)' },
+              { transform: `translate3d(${exitX}, 0, 0)` },
+            ], { duration: 320, easing: ease, fill: 'forwards' });
           }
           inAnim = incomingEl.animate([
-            { transform: `translate3d(${enterX}, 0, 0) scale(0.985)`, opacity: 0.22 },
-            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-          ], { duration: 360, easing: ease, fill: 'forwards' });
+            { transform: `translate3d(${enterX}, 0, 0)` },
+            { transform: 'translate3d(0, 0, 0)' },
+          ], { duration: 320, easing: ease, fill: 'forwards' });
           inAnim.onfinish = cleanup;
-          _dayFlipGhostTimer = setTimeout(cleanup, 420);
+          _dayFlipGhostTimer = setTimeout(cleanup, 380);
         });
       } else {
         if (typeof window._pendingMenuPeeksInjector === 'function') {
@@ -5916,7 +5915,11 @@
       const applyTransform = () => {
         rafId = 0;
         swipeArea.style.transform = `translate3d(${pendingShift.toFixed(1)}px, 0, 0)`;
-        swipeArea.style.opacity = pendingFade.toFixed(3);
+        if (pendingFade < 0.999) {
+          swipeArea.style.opacity = pendingFade.toFixed(3);
+        } else if (swipeArea.style.opacity) {
+          swipeArea.style.removeProperty('opacity');
+        }
         if (dayPillsEl && pillsMaxScroll > 0) {
           const width = swipeArea.offsetWidth || window.innerWidth || 360;
           const progress = Math.max(-1, Math.min(1, pendingShift / width));
@@ -5946,6 +5949,11 @@
       swipeArea.addEventListener('touchstart', e => {
         if (isSwipingOut || e.touches.length !== 1) return;
         if (e.target.closest?.('input, select, textarea, .day-pills')) return;
+        if (typeof window._pendingMenuPeeksInjector === 'function') {
+          const fn = window._pendingMenuPeeksInjector;
+          window._pendingMenuPeeksInjector = null;
+          fn();
+        }
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (dayPillsEl) {
           if (dayPillsEl._smoothScrollRaf) {
@@ -6039,7 +6047,11 @@
           const waitMs = hasCarouselPeeks ? 275 : 140;
           if (dayPillsEl && pillsMaxScroll > 0) {
             const targetPillScroll = nextDay > state.activeDay ? nextPillScroll : prevPillScroll;
-            smoothScrollLeft(dayPillsEl, targetPillScroll, 480);
+            if (typeof dayPillsEl.scrollTo === 'function') {
+              try { dayPillsEl.scrollTo({ left: targetPillScroll, behavior: 'smooth' }); } catch (_) { smoothScrollLeft(dayPillsEl, targetPillScroll, 320); }
+            } else {
+              smoothScrollLeft(dayPillsEl, targetPillScroll, 320);
+            }
           }
           let finalized = false;
           const finishSwipe = () => {

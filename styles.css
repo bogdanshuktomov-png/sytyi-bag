@@ -4375,7 +4375,9 @@ html.theme-dark .taste-leg-pill.exclude {
   pointer-events: none;
   z-index: 0;
   opacity: 0;
-  will-change: transform, width, height;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 html.theme-dark .tab-active-pill {
@@ -4435,6 +4437,7 @@ html.theme-dark .tab-active-pill {
 .diary-carousel-viewport {
   overflow-x: clip;
   position: relative;
+  contain: layout style;
 }
 
 .menu-carousel-viewport {
@@ -4456,6 +4459,8 @@ html.theme-dark .tab-active-pill {
 
 .menu-carousel-active {
   position: relative;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .menu-carousel-peek {
@@ -4486,7 +4491,9 @@ html.theme-dark .tab-active-pill {
   user-select: none;
   -webkit-user-select: none;
   z-index: 1;
-  will-change: transform, opacity;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .day-flip-ghost.is-out-left {
