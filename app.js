@@ -3509,9 +3509,9 @@
       const html = `
         <div class="menu-day-header-row">
           <h2 class="day-heading">${day.dayName}</h2>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-            <button id="btn-open-fridge-finder" class="btn-secondary" style="min-height:36px; padding:7px 11px; font-size:12.5px; font-weight:800;">🧊 Из дома</button>
-            <button id="btn-open-craving" class="btn-accent btn-craving" style="min-height:36px; padding:7px 14px; font-size:13.5px;">${uiIcon('magic_wand')} Хочу блюдо</button>
+          <div class="menu-day-header-actions">
+            <button id="btn-open-fridge-finder" class="btn-secondary btn-fridge-finder">🧊 Из дома</button>
+            <button id="btn-open-craving" class="btn-accent btn-craving">${uiIcon('magic_wand')} Хочу блюдо</button>
           </div>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); font-weight:700; margin-bottom:10px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;" class="tabular">
