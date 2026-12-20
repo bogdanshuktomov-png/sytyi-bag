@@ -1882,10 +1882,16 @@
     if (state.step > totalSteps) state.step = totalSteps;
     if (state.step < 1) state.step = 1;
     const meta = STEP_META[state.step - 1];
+    const stepSlideDir = state._wizardSlideDir || null;
+    state._wizardSlideDir = null;
+    const stepSlideCls = stepSlideDir === 'forward'
+      ? 'slide-forward'
+      : (stepSlideDir === 'back' ? 'slide-back' : '');
     const segs = Array.from({ length: totalSteps }, (_, i) => {
       const idx = i + 1;
       const cls = idx < state.step ? 'done' : idx === state.step ? 'active' : '';
-      return `<div class="progress-seg ${cls}"></div>`;
+      const justAct = (idx === state.step && stepSlideDir === 'forward') ? ' is-just-active' : '';
+      return `<div class="progress-seg ${cls}${justAct}"></div>`;
     }).join('');
 
     const isLast = state.step === totalSteps;
@@ -1909,11 +1915,15 @@
           <span class="tabular">Шаг ${state.step} из ${totalSteps}</span>
         </div>
 
-        <h1 class="step-title">${meta.title}</h1>
-        <p class="step-subtitle">${meta.sub}</p>
+        <div class="wizard-step-viewport">
+          <div class="wizard-step-stage ${stepSlideCls}">
+            <h1 class="step-title">${meta.title}</h1>
+            <p class="step-subtitle">${meta.sub}</p>
 
-        <div class="step-content">
-          ${renderStepBody(state.step)}
+            <div class="step-content">
+              ${renderStepBody(state.step)}
+            </div>
+          </div>
         </div>
 
         <div class="footer-actions">
@@ -2644,9 +2654,59 @@
     return '';
   }
 
+  let _wizardGhostTimer = 0;
+  function switchWizardStep(nextStep) {
+    if (nextStep === state.step) return;
+    const dir = nextStep > state.step ? 'forward' : 'back';
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    let ghostEl = null;
+
+    if (!reduceMotion) {
+      const currentStage = document.querySelector('.wizard-step-stage');
+      if (currentStage) {
+        ghostEl = currentStage.cloneNode(true);
+        ghostEl.removeAttribute('id');
+        ghostEl.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+        ghostEl.classList.remove('slide-forward', 'slide-back', 'wizard-step-stage');
+        ghostEl.classList.add('wizard-step-ghost', dir === 'forward' ? 'is-out-left' : 'is-out-right');
+        ghostEl.setAttribute('aria-hidden', 'true');
+        ghostEl.setAttribute('inert', '');
+      }
+    }
+
+    state._wizardSlideDir = dir;
+    state.step = nextStep;
+    render();
+    window.scrollTo(0, 0);
+
+    if (ghostEl) {
+      const viewport = document.querySelector('.wizard-step-viewport');
+      if (viewport) {
+        viewport.querySelectorAll('.wizard-step-ghost').forEach(g => g.remove());
+        if (_wizardGhostTimer) {
+          clearTimeout(_wizardGhostTimer);
+          _wizardGhostTimer = 0;
+        }
+        viewport.insertBefore(ghostEl, viewport.firstChild);
+        const removeGhost = () => {
+          if (_wizardGhostTimer) {
+            clearTimeout(_wizardGhostTimer);
+            _wizardGhostTimer = 0;
+          }
+          if (ghostEl && ghostEl.parentNode) ghostEl.remove();
+        };
+        ghostEl.addEventListener('animationend', removeGhost, { once: true });
+        _wizardGhostTimer = setTimeout(removeGhost, 400);
+      }
+    }
+  }
+
   function bindWizardEvents() {
     document.getElementById('btn-back')?.addEventListener('click', () => {
-      if (state.step > 1) { state.step--; render(); window.scrollTo(0, 0); }
+      if (state.step > 1) {
+        haptic('light');
+        switchWizardStep(state.step - 1);
+      }
     });
     document.getElementById('btn-jump-plan')?.addEventListener('click', () => {
       if (state.plan) { state.view = 'dashboard'; render(); window.scrollTo(0, 0); }
@@ -2654,9 +2714,7 @@
     document.getElementById('btn-next')?.addEventListener('click', () => {
       haptic('light');
       if (state.step < STEP_META.length) {
-        state.step++;
-        render();
-        window.scrollTo(0, 0);
+        switchWizardStep(state.step + 1);
       } else {
         state.weekNumber = 1;
         state.profile.carryoverStock = {};
@@ -3366,7 +3424,8 @@
         ` : ''}
 
         ${!isStoreFocus ? `
-          <div class="tab-bar tab-bar-6">
+          <div class="tab-bar tab-bar-6 has-sliding-pill">
+            <span class="tab-active-pill" aria-hidden="true"></span>
             <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><img class="tab-icon-img" src="tab_menu.png" alt="" decoding="async" /><span>Меню</span></button>
             <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><img class="tab-icon-img" src="tab_diary.png" alt="" decoding="async" /><span>Дневник</span></button>
             <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap"><img class="tab-icon-img" src="tab_shopping.png" alt="" decoding="async" />${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
@@ -3435,9 +3494,12 @@
     const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
     const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
 
-    const swipeDirCls = state.daySlideDir === 'left'
-      ? 'slide-from-left'
-      : (state.daySlideDir === 'right' ? 'slide-from-right' : '');
+    const useWebAnim = Boolean(state._useWebAnimDayFlip);
+    const swipeDirCls = useWebAnim
+      ? ''
+      : (state.daySlideDir === 'left'
+          ? 'slide-from-left'
+          : (state.daySlideDir === 'right' ? 'slide-from-right' : ''));
 
     const renderDaySlideHtml = (targetIdx, isPeek = false) => {
       const day = plan.days[targetIdx] || plan.days[0];
@@ -3525,7 +3587,7 @@
           return `
             <div class="meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
               <div class="meal-photo-wrap" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
-                <img src="${photo}" alt="${r.name}" loading="eager" decoding="async" />
+                <img src="${photo}" alt="${r.name}" loading="eager" decoding="${isPeek ? 'async' : 'sync'}" />
                 <div class="meal-photo-badges">
                   <span class="meal-type-glass">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
                   <span class="meal-time-glass tabular">${entry.isSoupPotRepeat ? '5 мин · разогреть' : `${r.time} мин`}</span>
@@ -3602,13 +3664,38 @@
         </div>
       ` : ''}
 
-      <div class="menu-carousel-viewport">
-        <div id="menu-swipe-area" class="menu-swipe-area menu-carousel-track ${swipeDirCls}">
-          ${dayIdx > 0 ? `<div class="menu-carousel-peek is-prev" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx - 1, true)}</div>` : ''}
-          <div class="menu-carousel-active">${renderDaySlideHtml(dayIdx, false)}</div>
-          ${dayIdx < plan.days.length - 1 ? `<div class="menu-carousel-peek is-next" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx + 1, true)}</div>` : ''}
-        </div>
-      </div>
+      ${(() => {
+        window._pendingMenuPeeksInjector = useWebAnim ? () => {
+          const track = document.getElementById('menu-swipe-area');
+          if (!track || state.activeTab !== 'menu' || state.activeDay !== dayIdx) return;
+          if (track.querySelector('.menu-carousel-peek')) return;
+          if (dayIdx > 0) {
+            const prevEl = document.createElement('div');
+            prevEl.className = 'menu-carousel-peek is-prev';
+            prevEl.setAttribute('aria-hidden', 'true');
+            prevEl.setAttribute('inert', '');
+            prevEl.innerHTML = renderDaySlideHtml(dayIdx - 1, true);
+            track.insertBefore(prevEl, track.firstChild);
+          }
+          if (dayIdx < plan.days.length - 1) {
+            const nextEl = document.createElement('div');
+            nextEl.className = 'menu-carousel-peek is-next';
+            nextEl.setAttribute('aria-hidden', 'true');
+            nextEl.setAttribute('inert', '');
+            nextEl.innerHTML = renderDaySlideHtml(dayIdx + 1, true);
+            track.appendChild(nextEl);
+          }
+        } : null;
+        return `
+          <div class="menu-carousel-viewport">
+            <div id="menu-swipe-area" class="menu-swipe-area menu-carousel-track ${swipeDirCls}">
+              ${!useWebAnim && dayIdx > 0 ? `<div class="menu-carousel-peek is-prev" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx - 1, true)}</div>` : ''}
+              <div class="menu-carousel-active">${renderDaySlideHtml(dayIdx, false)}</div>
+              ${!useWebAnim && dayIdx < plan.days.length - 1 ? `<div class="menu-carousel-peek is-next" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx + 1, true)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      })()}
 
       <div style="margin-top:10px;">
         <button type="button" id="btn-menu-add-meal" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; border-style:dashed;">
@@ -3691,10 +3778,13 @@
     const remLabel = (rem, unit = 'г') => rem > 0 ? `ещё ${rem} ${unit}` : (rem === 0 ? 'в точку' : `+${Math.abs(rem)} ${unit}`);
     const deficitName = fact.topDeficit === 'p' ? 'белка' : (fact.topDeficit === 'f' ? 'жиров' : 'углеводов');
 
-    const diarySlideCls = state.daySlideDir === 'right' ? 'slide-from-right' : (state.daySlideDir === 'left' ? 'slide-from-left' : '');
+    const diarySlideCls = state._useWebAnimDayFlip
+      ? ''
+      : (state.daySlideDir === 'right' ? 'slide-from-right' : (state.daySlideDir === 'left' ? 'slide-from-left' : ''));
 
     return `
       ${renderDayPills(plan, summary, dayIdx, relMult)}
+      <div class="diary-carousel-viewport">
       <div id="diary-swipe-area" class="menu-swipe-area ${diarySlideCls}">
 
       ${hasMembers ? `
@@ -4045,6 +4135,7 @@
             </div>
           </div>
         ` : ''}
+      </div>
       </div>
       </div>
     `;
@@ -5577,11 +5668,48 @@
       }, 450);
     }
 
+    const syncTabActivePill = () => {
+      const tabBar = document.querySelector('.tab-bar-6.has-sliding-pill');
+      const pill = tabBar?.querySelector('.tab-active-pill');
+      const activeBtn = tabBar?.querySelector('.tab-btn.active');
+      const prevTabId = state._prevTabId || null;
+      state._prevTabId = null;
+      if (!tabBar || !pill || !activeBtn) return;
+
+      const placePill = (btn) => {
+        pill.style.width = `${btn.offsetWidth}px`;
+        pill.style.height = `${btn.offsetHeight}px`;
+        pill.style.transform = `translate3d(${btn.offsetLeft}px, ${btn.offsetTop}px, 0)`;
+        pill.style.opacity = '1';
+      };
+
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      const prevBtn = (prevTabId && prevTabId !== state.activeTab)
+        ? tabBar.querySelector(`[data-tab="${prevTabId}"]`)
+        : null;
+
+      if (prevBtn && !reduceMotion) {
+        pill.style.transition = 'none';
+        placePill(prevBtn);
+        void pill.offsetWidth;
+        pill.style.transition = 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s ease, opacity 0.18s ease';
+        placePill(activeBtn);
+      } else {
+        pill.style.transition = 'none';
+        placePill(activeBtn);
+      }
+    };
+
+    syncTabActivePill();
+
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.daySlideDir = null;
         if (btn.dataset.tab === 'fridge' && state.activeTab !== 'fridge') {
           state.fridgeSearch = '';
+        }
+        if (btn.dataset.tab !== state.activeTab) {
+          state._prevTabId = state.activeTab;
         }
         state.activeTab = btn.dataset.tab;
         state._animateCards = true;
@@ -5613,17 +5741,122 @@
       });
     });
 
+    let _dayFlipGhostTimer = 0;
+    const switchDayWithFlip = (nextDay) => {
+      if (nextDay === state.activeDay) return;
+      const dir = nextDay > state.activeDay ? 'right' : 'left';
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      let ghostEl = null;
+
+      if (!reduceMotion) {
+        const currentActive = document.querySelector('#menu-swipe-area .menu-carousel-active')
+          || document.getElementById('diary-swipe-area');
+        if (currentActive) {
+          ghostEl = currentActive.cloneNode(true);
+          ghostEl.removeAttribute('id');
+          ghostEl.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+          ghostEl.classList.remove('slide-from-right', 'slide-from-left', 'menu-carousel-active');
+          ghostEl.classList.add('day-flip-ghost');
+          ghostEl.setAttribute('aria-hidden', 'true');
+          ghostEl.setAttribute('inert', '');
+        }
+      }
+
+      state.daySlideDir = dir;
+      state._useWebAnimDayFlip = !reduceMotion;
+      state.activeDay = nextDay;
+      try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+      render();
+      state._useWebAnimDayFlip = false;
+
+      const viewport = document.querySelector('.menu-carousel-viewport')
+        || document.querySelector('.diary-carousel-viewport');
+      const incomingEl = document.querySelector('#menu-swipe-area .menu-carousel-active')
+        || document.getElementById('diary-swipe-area');
+
+      if (!reduceMotion && viewport && incomingEl && typeof incomingEl.animate === 'function') {
+        viewport.querySelectorAll('.day-flip-ghost').forEach(g => g.remove());
+        if (_dayFlipGhostTimer) {
+          clearTimeout(_dayFlipGhostTimer);
+          _dayFlipGhostTimer = 0;
+        }
+        const enterX = dir === 'right' ? '76%' : '-76%';
+        const exitX = dir === 'right' ? '-26%' : '26%';
+
+        incomingEl.style.position = 'relative';
+        incomingEl.style.zIndex = '2';
+        incomingEl.style.willChange = 'transform, opacity';
+        incomingEl.style.transform = `translate3d(${enterX}, 0, 0) scale(0.985)`;
+        incomingEl.style.opacity = '0.22';
+
+        if (ghostEl) {
+          viewport.insertBefore(ghostEl, viewport.firstChild);
+        }
+
+        let cleaned = false;
+        let inAnim = null;
+        let outAnim = null;
+        const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          if (_dayFlipGhostTimer) {
+            clearTimeout(_dayFlipGhostTimer);
+            _dayFlipGhostTimer = 0;
+          }
+          try { inAnim?.cancel(); } catch (_) {}
+          try { outAnim?.cancel(); } catch (_) {}
+          incomingEl.style.removeProperty('transform');
+          incomingEl.style.removeProperty('opacity');
+          incomingEl.style.removeProperty('will-change');
+          incomingEl.style.removeProperty('z-index');
+          if (ghostEl && ghostEl.parentNode) ghostEl.remove();
+          state.daySlideDir = null;
+          if (typeof window._pendingMenuPeeksInjector === 'function') {
+            const fn = window._pendingMenuPeeksInjector;
+            window._pendingMenuPeeksInjector = null;
+            fn();
+          }
+        };
+
+        // Start on next frame after DOM layout & sync image decode settle
+        requestAnimationFrame(() => {
+          const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+          if (ghostEl) {
+            outAnim = ghostEl.animate([
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+              { transform: `translate3d(${exitX}, 0, 0) scale(0.95)`, opacity: 0 },
+            ], { duration: 330, easing: ease, fill: 'forwards' });
+          }
+          inAnim = incomingEl.animate([
+            { transform: `translate3d(${enterX}, 0, 0) scale(0.985)`, opacity: 0.22 },
+            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          ], { duration: 360, easing: ease, fill: 'forwards' });
+          inAnim.onfinish = cleanup;
+          _dayFlipGhostTimer = setTimeout(cleanup, 420);
+        });
+      } else {
+        if (typeof window._pendingMenuPeeksInjector === 'function') {
+          const fn = window._pendingMenuPeeksInjector;
+          window._pendingMenuPeeksInjector = null;
+          fn();
+        }
+      }
+
+      const activePill = document.querySelector('.day-pill.active');
+      if (activePill && !reduceMotion) {
+        activePill.classList.add('is-just-selected');
+        activePill.addEventListener('animationend', () => activePill.classList.remove('is-just-selected'), { once: true });
+      }
+
+      requestAnimationFrame(() => {
+        scrollDayPillCenter(true, 320);
+      });
+    };
+
     document.querySelectorAll('[data-day]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextDay = Number(btn.dataset.day);
-        if (nextDay === state.activeDay) return;
-        state.daySlideDir = nextDay > state.activeDay ? 'right' : 'left';
-        state.activeDay = nextDay;
-        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-        render();
-        requestAnimationFrame(() => {
-          scrollDayPillCenter(true);
-        });
+        switchDayWithFlip(nextDay);
       });
     });
 
@@ -5797,13 +6030,13 @@
             ? (dx < 0 ? -(width + gap) : (width + gap))
             : (dx < 0 ? -Math.round(width * 0.38) : Math.round(width * 0.38));
           swipeArea.style.transition = hasCarouselPeeks
-            ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'transform 0.14s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.13s ease-out';
+            ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'transform 0.16s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.14s ease-out';
           swipeArea.style.transform = `translate3d(${exitX}px, 0, 0)`;
           if (!hasCarouselPeeks) swipeArea.style.opacity = '0.28';
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
           const dir = nextDay > state.activeDay ? 'right' : 'left';
-          const waitMs = hasCarouselPeeks ? 215 : 125;
+          const waitMs = hasCarouselPeeks ? 275 : 140;
           if (dayPillsEl && pillsMaxScroll > 0) {
             const targetPillScroll = nextDay > state.activeDay ? nextPillScroll : prevPillScroll;
             smoothScrollLeft(dayPillsEl, targetPillScroll, 480);
@@ -5816,15 +6049,20 @@
             state.daySlideDir = hasCarouselPeeks ? null : dir;
             state.activeDay = nextDay;
             render();
+            const activePill = document.querySelector('.day-pill.active');
+            if (activePill && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+              activePill.classList.add('is-just-selected');
+              activePill.addEventListener('animationend', () => activePill.classList.remove('is-just-selected'), { once: true });
+            }
             requestAnimationFrame(() => {
-              scrollDayPillCenter(true, 260);
+              scrollDayPillCenter(true, 320);
             });
           };
           if (hasCarouselPeeks) {
             swipeArea.addEventListener('transitionend', (ev) => {
               if (ev.target === swipeArea && ev.propertyName === 'transform') finishSwipe();
             }, { once: true });
-            setTimeout(finishSwipe, 270);
+            setTimeout(finishSwipe, 320);
           } else {
             setTimeout(finishSwipe, waitMs);
           }
@@ -11071,10 +11309,17 @@
     const pill = document.querySelector('.day-pill.active');
     const container = pill?.closest('.day-pills');
     if (!pill || !container) return;
-    const targetLeft = pill.offsetLeft - (container.clientWidth - pill.offsetWidth) / 2;
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    const targetLeft = Math.max(0, Math.min(maxLeft, pill.offsetLeft - (container.clientWidth - pill.offsetWidth) / 2));
     if (!smooth) {
-      container.scrollLeft = Math.max(0, targetLeft);
+      container.scrollLeft = targetLeft;
       return;
+    }
+    if (typeof container.scrollTo === 'function') {
+      try {
+        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        return;
+      } catch (_) {}
     }
     smoothScrollLeft(container, targetLeft, duration);
   }
@@ -11146,15 +11391,25 @@
       if (e.touches.length !== 1) return;
       const t = e.touches[0];
 
-      // Bottom sheet swipe-down to dismiss on mobile
+      // Bottom sheet swipe-down to dismiss on mobile (handlebar/header always draggable + body when at top)
       const sheet = e.target.closest?.('.modal-sheet');
       if (sheet && window.innerWidth < 600) {
         const backdrop = sheet.closest('.modal-backdrop');
         if (backdrop?.classList.contains('is-closing')) return;
+        const sheetRect = sheet.getBoundingClientRect();
+        const inHandleZone = (t.clientY - sheetRect.top) <= 52 || Boolean(e.target.closest?.('.modal-header, .recipe-modal-hero'));
         const scrollEl = e.target.closest('.modal-body, .recipe-modal-body, [data-modal-scroll]') || sheet.querySelector('.modal-body, .recipe-modal-body');
-        const atTop = !scrollEl || scrollEl.scrollTop <= 2;
+        const atTop = inHandleZone || !scrollEl || scrollEl.scrollTop <= 2;
         if (atTop) {
-          sheetTouch = { sheet, backdrop, startY: t.clientY, startX: t.clientX, dy: 0, active: false };
+          sheetTouch = {
+            sheet,
+            backdrop,
+            startY: t.clientY,
+            startX: t.clientX,
+            startTime: performance.now(),
+            dy: 0,
+            active: false,
+          };
         }
       }
     }, { passive: true });
@@ -11165,7 +11420,7 @@
       const dy = t.clientY - sheetTouch.startY;
       const dx = Math.abs(t.clientX - sheetTouch.startX);
       if (!sheetTouch.active) {
-        if (dy > 12 && dy > dx * 1.3) {
+        if (dy > 10 && dy > dx * 1.25) {
           sheetTouch.active = true;
           sheetTouch.sheet.style.transition = 'none';
           if (sheetTouch.backdrop) sheetTouch.backdrop.style.transition = 'none';
@@ -11174,34 +11429,52 @@
           return;
         }
       }
-      if (sheetTouch.active && dy > 0) {
-        sheetTouch.dy = dy;
-        sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, 360)}px, 0)`;
-        if (sheetTouch.backdrop) {
-          sheetTouch.backdrop.style.opacity = String(Math.max(0.35, 1 - dy / 420));
+      if (sheetTouch.active) {
+        if (dy > 0) {
+          sheetTouch.dy = dy;
+          const sheetH = sheetTouch.sheet.offsetHeight || 420;
+          sheetTouch.sheet.style.transform = `translate3d(0, ${Math.min(dy, sheetH)}px, 0)`;
+          if (sheetTouch.backdrop) {
+            const fade = 1 - Math.min(1, dy / (sheetH * 0.85)) * 0.65;
+            sheetTouch.backdrop.style.opacity = fade.toFixed(3);
+          }
+        } else {
+          // Subtle rubber-band if dragged slightly above rest position
+          sheetTouch.dy = 0;
+          sheetTouch.sheet.style.transform = `translate3d(0, ${Math.max(-14, dy * 0.14).toFixed(1)}px, 0)`;
         }
       }
     }, { passive: true });
 
     const finishTouches = () => {
       if (!sheetTouch) return;
-      const { sheet, backdrop, dy, active } = sheetTouch;
+      const { sheet, backdrop, dy, active, startTime } = sheetTouch;
       sheetTouch = null;
       if (active) {
-        if (dy > 90) {
-          sheet.style.transition = 'transform 0.21s cubic-bezier(0.22, 1, 0.36, 1)';
+        const elapsed = Math.max(16, performance.now() - startTime);
+        const velocity = dy / elapsed; // px/ms
+        const sheetH = sheet.offsetHeight || 420;
+        const shouldDismiss = dy > Math.min(110, sheetH * 0.24) || (dy > 40 && velocity > 0.45);
+        if (shouldDismiss) {
+          sheet.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
           sheet.style.transform = 'translate3d(0, 100%, 0)';
           if (backdrop) {
-            backdrop.style.transition = 'opacity 0.2s ease-out';
+            backdrop.style.transition = 'opacity 0.22s ease-out';
             backdrop.style.opacity = '0';
           }
           triggerHaptic('light');
-          closeRecipeModal(true);
+          if (backdrop?.id === 'recipe-modal') {
+            closeRecipeModal(true);
+          } else if (backdrop) {
+            const closeBtn = backdrop.querySelector('[data-close-modal], .modal-close, .icon-btn');
+            if (closeBtn) closeBtn.click();
+            else backdrop.classList.add('hidden');
+          }
         } else {
-          sheet.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+          sheet.style.transition = 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)';
           sheet.style.transform = 'translate3d(0, 0, 0)';
           if (backdrop) {
-            backdrop.style.transition = 'opacity 0.2s ease-out';
+            backdrop.style.transition = 'opacity 0.24s ease-out';
             backdrop.style.opacity = '';
           }
           setTimeout(() => {
@@ -11210,7 +11483,7 @@
               sheet.style.transform = '';
               if (backdrop) backdrop.style.transition = '';
             }
-          }, 250);
+          }, 310);
         }
       }
     };

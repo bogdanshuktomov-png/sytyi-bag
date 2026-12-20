@@ -432,20 +432,41 @@ html.theme-dark .wizard-brand-banner::after {
 }
 
 .progress-seg {
-  height: 4px;
-  border-radius: 0;
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
   background: #DCE6E1;
-  transition-property: background-color;
-  transition-duration: 200ms;
-  transition-timing-function: ease-out;
+  overflow: hidden;
 }
 
-.progress-seg.done {
+.progress-seg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--brand);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
 }
 
-.progress-seg.active {
+.progress-seg.done::after {
+  background: var(--brand);
+  transform: scaleX(1);
+}
+
+.progress-seg.active::after {
   background: var(--accent);
+  transform: scaleX(1);
+}
+
+.progress-seg.is-just-active::after {
+  animation: progressSegFill 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes progressSegFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 .step-meta {
@@ -4333,6 +4354,36 @@ html.theme-dark .taste-leg-pill.exclude {
   box-shadow: var(--shadow-sm);
 }
 
+.tab-bar-6 .tab-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.tab-bar-6.has-sliding-pill .tab-btn.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tab-active-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-sm, 12px);
+  background: var(--brand-soft);
+  border: 1px solid rgba(22, 138, 86, 0.22);
+  box-shadow: 0 2px 8px rgba(22, 138, 86, 0.12);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  will-change: transform, width, height;
+}
+
+html.theme-dark .tab-active-pill {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
 .tab-icon-wrap {
   position: relative;
   display: inline-flex;
@@ -4380,9 +4431,13 @@ html.theme-dark .taste-leg-pill.exclude {
   backface-visibility: hidden;
 }
 
-.menu-carousel-viewport {
+.menu-carousel-viewport,
+.diary-carousel-viewport {
   overflow-x: clip;
   position: relative;
+}
+
+.menu-carousel-viewport {
   margin-top: 14px;
 }
 
@@ -4421,34 +4476,93 @@ html.theme-dark .taste-leg-pill.exclude {
   left: calc(100% + 14px);
 }
 
+.day-flip-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+.day-flip-ghost.is-out-left {
+  animation: dayFlipOutLeft 0.34s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.day-flip-ghost.is-out-right {
+  animation: dayFlipOutRight 0.34s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
 .menu-swipe-area.slide-from-right {
-  animation: slideDayFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  position: relative;
+  z-index: 2;
+  will-change: transform, opacity;
+  animation: slideDayFromRight 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .menu-swipe-area.slide-from-left {
-  animation: slideDayFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  position: relative;
+  z-index: 2;
+  will-change: transform, opacity;
+  animation: slideDayFromLeft 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes slideDayFromRight {
   from {
-    opacity: 0.35;
-    transform: translate3d(14%, 0, 0);
+    opacity: 0.12;
+    transform: translate3d(72%, 0, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes slideDayFromLeft {
   from {
-    opacity: 0.35;
-    transform: translate3d(-14%, 0, 0);
+    opacity: 0.12;
+    transform: translate3d(-72%, 0, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
+}
+
+@keyframes dayFlipOutLeft {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-28%, 0, 0) scale(0.95);
+  }
+}
+
+@keyframes dayFlipOutRight {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(28%, 0, 0) scale(0.95);
+  }
+}
+
+.day-pill.is-just-selected {
+  animation: dayPillSelectPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes dayPillSelectPop {
+  0% { transform: scale(0.93); }
+  55% { transform: scale(1.045); }
+  100% { transform: scale(1); }
 }
 
 /* ===== Плавные микровзаимодействия и анимации (60fps GPU) ===== */
@@ -4465,6 +4579,52 @@ html.theme-dark .taste-leg-pill.exclude {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+
+.wizard-step-viewport {
+  position: relative;
+  overflow-x: clip;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.wizard-step-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  will-change: transform, opacity;
+}
+
+.wizard-step-stage.slide-forward {
+  animation: slideDayFromRight 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.wizard-step-stage.slide-back {
+  animation: slideDayFromLeft 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.wizard-step-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+.wizard-step-ghost.is-out-left {
+  animation: dayFlipOutLeft 0.32s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.wizard-step-ghost.is-out-right {
+  animation: dayFlipOutRight 0.32s cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
 .step-content {
@@ -8849,6 +9009,14 @@ details > summary:active {
   .store-sub-drawer,
   .menu-swipe-area.slide-from-right,
   .menu-swipe-area.slide-from-left,
+  .day-flip-ghost.is-out-left,
+  .day-flip-ghost.is-out-right,
+  .day-pill.is-just-selected,
+  .wizard-step-stage.slide-forward,
+  .wizard-step-stage.slide-back,
+  .wizard-step-ghost.is-out-left,
+  .wizard-step-ghost.is-out-right,
+  .progress-seg.is-just-active::after,
   details[open] > *:not(summary) {
     animation: none !important;
   }
