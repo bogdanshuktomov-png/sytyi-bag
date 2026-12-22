@@ -1,14 +1,14 @@
 {
-  "source": "open.er-api.com",
-  "updatedAt": 1797515871446,
+  "source": "ЦБ РФ (cbr-xml-daily.ru)",
+  "updatedAt": 1797910452969,
   "ratesPerRub": {
-    "RSD": 1.319305,
-    "EUR": 0.011179,
-    "USD": 0.011971
+    "USD": 0.012018,
+    "EUR": 0.011227,
+    "RSD": 1.324774
   },
   "scaleMultipliers": {
-    "rs": 1.1472,
-    "me": 1.1525,
-    "us": 1.1401
+    "rs": 1.152,
+    "me": 1.1574,
+    "us": 1.1446
   }
 }

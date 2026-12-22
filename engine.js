@@ -3382,12 +3382,19 @@ window.RationEngine = (() => {
     return (item && Number(item.price) > 0) ? Number(item.price) : null;
   }
 
+  const STORE_PRICE_NAME_ALIASES = {
+    rs: { 'Lidl Srbija': 'Lidl', 'Svetofor': 'Svetofor (Mere)' },
+    me: { 'Idea CG': 'Idea', 'Laković / HDL': 'HDL Laković', 'Mega Market': 'Mega Promet' },
+    us: { 'Aldi': 'ALDI', 'Kroger': 'Kroger / Food 4 Less', 'Whole Foods Market': 'Whole Foods' },
+  };
+
   function applyStorePricesPayload(country, rawJson) {
     if (!country || !rawJson || typeof rawJson !== 'object') return 0;
     const storeByName = {};
     for (const s of (window.STORES_DATA || [])) {
       if (s && s.country === country && s.name) storeByName[s.name] = s.id;
     }
+    const countryAliases = STORE_PRICE_NAME_ALIASES[country] || {};
     const ingByName = {};
     for (const [id, db] of Object.entries(window.INGREDIENTS_DB || {})) {
       if (db && db.name) ingByName[db.name] = id;
@@ -3395,7 +3402,7 @@ window.RationEngine = (() => {
     const next = {};
     let count = 0;
     for (const [storeName, items] of Object.entries(rawJson)) {
-      const storeId = storeByName[storeName];
+      const storeId = storeByName[storeName] || storeByName[countryAliases[storeName]];
       if (!storeId || !items || typeof items !== 'object') continue;
       const storeMap = {};
       for (const [ingName, rawPrice] of Object.entries(items)) {
