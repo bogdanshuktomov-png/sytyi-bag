@@ -4751,7 +4751,7 @@
         db: window.INGREDIENTS_DB[id],
         freshness: window.RationEngine.getFridgeItemFreshness(id, freshnessMap),
       }))
-      .filter(item => item.freshness.isPerishable || item.freshness.isManual)
+      .filter(item => item.freshness.isPerishable || item.freshness.freezable || item.freshness.isManual)
       .sort((a, b) => (a.freshness.rank - b.freshness.rank) || a.db.name.localeCompare(b.db.name, 'ru'));
 
     return `
@@ -4802,7 +4802,8 @@
             <div class="leftover-table tabular" style="margin-top:8px;">
               ${leftovers.slice(0, 14).map(item => {
                 const fr = item.freshness || window.RationEngine.getFridgeItemFreshness(item.id, freshnessMap);
-                const showFr = fr && (fr.isPerishable || fr.isManual);
+                const showFr = fr && (fr.isPerishable || fr.freezable || fr.isManual);
+                const pillText = fr && fr.level === 'frozen' ? '❄️ Морозилка' : (fr ? fr.daysLabel : '');
                 return `
                   <div class="leftover-row">
                     <div style="min-width:0;">
@@ -4811,7 +4812,7 @@
                         <span>${item.cat}</span>
                         ${showFr ? `
                           <button type="button" class="freshness-pill is-${fr.level}" data-freshness-id="${item.id}" aria-label="Срок свежести: ${fr.shortLabel}, ${fr.daysLabel}">
-                            <span class="freshness-dot is-${fr.level}"></span>${fr.daysLabel}
+                            ${fr.level === 'frozen' ? '' : `<span class="freshness-dot is-${fr.level}"></span>`}${pillText}
                           </button>
                         ` : ''}
                       </div>
@@ -4862,7 +4863,7 @@
             if (!db) return '';
             const isSel = selected.has(id);
             const fr = isSel ? window.RationEngine.getFridgeItemFreshness(id, freshnessMap) : null;
-            const showDot = isSel && fr && (fr.isPerishable || fr.isManual);
+            const showDot = isSel && fr && (fr.isPerishable || fr.freezable || fr.isManual);
             return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}${showDot ? ` <span class="freshness-dot is-${fr.level}" aria-hidden="true"></span>` : ''}</button>`;
           }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:8px 0;">Ничего не найдено — выбери категорию выше.</div>'}
         </div>
@@ -4871,8 +4872,8 @@
           <div class="fridge-freshness-box">
             <div class="fridge-freshness-head">
               <div>
-                <div class="fridge-freshness-title">Свежесть скоропортящихся</div>
-                <div class="fridge-freshness-sub">Нажми на срок — срочные блюда встанут на ближайшие 1–3 дня</div>
+                <div class="fridge-freshness-title">Свежесть и морозилка</div>
+                <div class="fridge-freshness-sub">Нажми на срок — срочные встанут на 1–3 дня, а мясо можно убрать в ❄️ морозилку</div>
               </div>
               <span class="fridge-freshness-count tabular">${selectedPerishables.length}</span>
             </div>
@@ -4881,7 +4882,7 @@
                 <div class="fridge-freshness-row">
                   <span class="fridge-freshness-name">${db.name}</span>
                   <button type="button" class="freshness-pill is-${fr.level}" data-freshness-id="${id}" aria-label="${db.name}: ${fr.shortLabel}, ${fr.daysLabel}">
-                    <span class="freshness-dot is-${fr.level}"></span>${fr.shortLabel} · ${fr.daysLabel}
+                    ${fr.level === 'frozen' ? '❄️ Морозилка' : `<span class="freshness-dot is-${fr.level}"></span>${fr.shortLabel} · ${fr.daysLabel}`}
                   </button>
                 </div>
               `).join('')}
@@ -6713,8 +6714,17 @@
         recipeEdits: state.recipeEdits,
       });
       const nextStock = {};
+      if (!state.profile.fridgeFreshness || typeof state.profile.fridgeFreshness !== 'object') {
+        state.profile.fridgeFreshness = {};
+      }
       summary.nextWeekLeftovers.forEach(item => {
-        if (item.qty > 0) nextStock[item.id] = item.qty;
+        if (item.qty > 0) {
+          nextStock[item.id] = item.qty;
+          const shelf = window.RationEngine.getIngredientShelfInfo(item.id);
+          if (shelf.isMeatFish && !state.profile.fridgeFreshness[item.id]) {
+            state.profile.fridgeFreshness[item.id] = 'frozen';
+          }
+        }
       });
       state.profile.carryoverStock = nextStock;
       state.weekNumber = (state.weekNumber || 1) + 1;
@@ -6745,7 +6755,7 @@
           state.profile.fridgeFreshness = {};
         }
         const cur = window.RationEngine.getFridgeItemFreshness(fid, state.profile.fridgeFreshness);
-        const nextLevel = window.RationEngine.cycleFridgeFreshnessLevel(cur.level);
+        const nextLevel = window.RationEngine.cycleFridgeFreshnessLevel(cur.level, fid);
         state.profile.fridgeFreshness[fid] = nextLevel;
         saveState();
         render();

@@ -9427,6 +9427,11 @@ html.theme-dark .fridge-freshness-hint {
   box-shadow: 0 0 0 2px rgba(22, 138, 86, 0.16);
 }
 
+.freshness-dot.is-frozen {
+  background: #0284C7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
+}
+
 html.theme-dark .freshness-dot.is-urgent {
   background: #F87171;
   box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.22);
@@ -9440,6 +9445,11 @@ html.theme-dark .freshness-dot.is-soon {
 html.theme-dark .freshness-dot.is-fresh {
   background: #34D399;
   box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.22);
+}
+
+html.theme-dark .freshness-dot.is-frozen {
+  background: #38BDF8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.24);
 }
 
 .freshness-pill {
@@ -9480,6 +9490,12 @@ html.theme-dark .freshness-dot.is-fresh {
   color: #168A56;
 }
 
+.freshness-pill.is-frozen {
+  background: rgba(2, 132, 199, 0.10);
+  border-color: rgba(2, 132, 199, 0.24);
+  color: #0369A1;
+}
+
 html.theme-dark .freshness-pill.is-urgent {
   background: rgba(248, 113, 113, 0.16);
   border-color: rgba(248, 113, 113, 0.34);
@@ -9496,6 +9512,12 @@ html.theme-dark .freshness-pill.is-fresh {
   background: rgba(52, 211, 153, 0.15);
   border-color: rgba(52, 211, 153, 0.30);
   color: #6EE7B7;
+}
+
+html.theme-dark .freshness-pill.is-frozen {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #7DD3FC;
 }
 
 .fridge-freshness-box {

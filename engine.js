@@ -175,19 +175,41 @@ window.RationEngine = (() => {
     pear: 4, kiwi: 4, ham: 4, sausages: 4,
   };
 
+  const FREEZABLE_MEAT_FISH_IDS = new Set([
+    'chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver',
+    'turkey_fillet', 'beef', 'beef_mince', 'chicken_mince',
+    'pork_loin', 'pork_neck', 'pork_mince',
+    'salmon', 'pollock', 'shrimp', 'mackerel', 'cod', 'herring',
+  ]);
+
+  const DEFAULT_FROZEN_IDS = new Set(['pollock', 'shrimp', 'mackerel']);
+
+  const FREEZABLE_IDS = new Set([
+    ...FREEZABLE_MEAT_FISH_IDS,
+    'bread', 'rye_bread', 'lavash', 'tortilla',
+  ]);
+
   const FRESHNESS_META = {
-    urgent: { level: 'urgent', daysLabel: '1–2 дн.', shortLabel: 'Срочно', rank: 0 },
+    urgent: { level: 'urgent', daysLabel: '1–2 дн.', shortLabel: 'Охлажд.', rank: 0 },
     soon: { level: 'soon', daysLabel: '3–4 дн.', shortLabel: 'Скоро', rank: 1 },
     fresh: { level: 'fresh', daysLabel: '5+ дн.', shortLabel: 'Свежее', rank: 2 },
+    frozen: { level: 'frozen', daysLabel: 'Морозилка', shortLabel: '❄️ Морозилка', rank: 3 },
   };
 
   function getIngredientShelfInfo(ingId) {
+    const freezable = FREEZABLE_IDS.has(ingId);
+    const isMeatFish = FREEZABLE_MEAT_FISH_IDS.has(ingId);
+    if (DEFAULT_FROZEN_IDS.has(ingId)) {
+      return { perishable: false, freezable: true, isMeatFish: true, defaultDays: 30, defaultLevel: 'frozen' };
+    }
     const days = PERISHABLE_SHELF_DAYS[ingId];
     if (!days) {
-      return { perishable: false, defaultDays: 14, defaultLevel: 'fresh' };
+      return { perishable: false, freezable, isMeatFish, defaultDays: 14, defaultLevel: 'fresh' };
     }
     return {
       perishable: true,
+      freezable,
+      isMeatFish,
       defaultDays: days,
       defaultLevel: days <= 2 ? 'urgent' : 'soon',
     };
@@ -196,17 +218,35 @@ window.RationEngine = (() => {
   function getFridgeItemFreshness(ingId, freshnessMap = null) {
     const shelf = getIngredientShelfInfo(ingId);
     const manual = freshnessMap && typeof freshnessMap === 'object' ? freshnessMap[ingId] : null;
-    const validManual = manual === 'urgent' || manual === 'soon' || manual === 'fresh' ? manual : null;
+    const validManual = (manual === 'urgent' || manual === 'soon' || manual === 'fresh' || (manual === 'frozen' && shelf.freezable))
+      ? manual
+      : null;
     const level = validManual || shelf.defaultLevel;
+    const baseMeta = FRESHNESS_META[level];
+    const shortLabel = (level === 'urgent' && !shelf.isMeatFish) ? 'Срочно' : baseMeta.shortLabel;
     return {
-      ...FRESHNESS_META[level],
+      ...baseMeta,
+      shortLabel,
       isPerishable: shelf.perishable,
+      freezable: shelf.freezable,
+      isMeatFish: shelf.isMeatFish,
       isManual: Boolean(validManual),
       defaultDays: shelf.defaultDays,
     };
   }
 
-  function cycleFridgeFreshnessLevel(currentLevel) {
+  function cycleFridgeFreshnessLevel(currentLevel, ingId = null) {
+    const shelf = ingId ? getIngredientShelfInfo(ingId) : null;
+    if (shelf && shelf.freezable) {
+      if (shelf.defaultDays <= 2) {
+        if (currentLevel === 'urgent') return 'frozen';
+        if (currentLevel === 'frozen') return 'soon';
+        return 'urgent';
+      }
+      if (currentLevel === 'soon') return 'frozen';
+      if (currentLevel === 'frozen') return 'urgent';
+      return 'soon';
+    }
     if (currentLevel === 'urgent') return 'soon';
     if (currentLevel === 'soon') return 'fresh';
     return 'urgent';
@@ -220,15 +260,19 @@ window.RationEngine = (() => {
     ]);
     const urgentIds = [];
     const soonIds = [];
+    const frozenIds = [];
     for (const id of allIds) {
       const info = getFridgeItemFreshness(id, map);
       if (info.level === 'urgent') urgentIds.push(id);
       else if (info.level === 'soon') soonIds.push(id);
+      else if (info.level === 'frozen') frozenIds.push(id);
     }
     const urgentSet = expandFridgeIds(urgentIds);
     const soonSet = expandFridgeIds(soonIds);
-    urgentSet.forEach(id => soonSet.delete(id));
-    return { urgentSet, soonSet };
+    const frozenSet = expandFridgeIds(frozenIds);
+    urgentSet.forEach(id => { soonSet.delete(id); frozenSet.delete(id); });
+    soonSet.forEach(id => frozenSet.delete(id));
+    return { urgentSet, soonSet, frozenSet };
   }
 
   function roundMoneyVal(val, countryId = 'ru') {
@@ -1467,7 +1511,7 @@ window.RationEngine = (() => {
             if (m === 'dinner') {
               baseScore += getDinnerSatietyBonus(r, profile);
             }
-            if (freshnessSets.urgentSet.size > 0 || freshnessSets.soonSet.size > 0) {
+            if (freshnessSets.urgentSet.size > 0 || freshnessSets.soonSet.size > 0 || freshnessSets.frozenSet.size > 0) {
               let pBonus = 0;
               const seenIng = new Set();
               for (const ing of (r.ingredients || [])) {
@@ -1483,6 +1527,10 @@ window.RationEngine = (() => {
                   if (d <= 1) pBonus += usedN === 0 ? 28 : (usedN === 1 ? 12 : 4);
                   else if (d <= 3) pBonus += usedN === 0 ? 22 : (usedN === 1 ? 8 : 2);
                   else pBonus -= 5;
+                } else if (freshnessSets.frozenSet.has(ing.id)) {
+                  // Замороженное мясо/рыбу не торопим в 1-й день (нужно успеть разморозить)
+                  if (d === 0) pBonus -= 18;
+                  else if (d >= 1 && usedN === 0) pBonus += 6;
                 }
               }
               baseScore += Math.max(-25, Math.min(125, pBonus));
@@ -3049,6 +3097,13 @@ window.RationEngine = (() => {
         const db = window.INGREDIENTS_DB[ing.id];
         if (!db) return;
 
+        const inFridge = fridgeSet.has(ing.id) || Number(carryObj[ing.id]) > 0;
+        // Если мясо/рыба уже дома и отмечены как охлаждённые (не в морозилке) — разморозка не нужна
+        if (isMeatFish && inFridge) {
+          const fr = getFridgeItemFreshness(ing.id, profile.fridgeFreshness);
+          if (fr.level !== 'frozen') return;
+        }
+
         if (!byId[ing.id]) {
           byId[ing.id] = {
             id: ing.id,
@@ -3056,7 +3111,8 @@ window.RationEngine = (() => {
             qty: 0,
             unit: db.unit || 'г',
             isPlant,
-            inFridge: fridgeSet.has(ing.id) || Number(carryObj[ing.id]) > 0,
+            inFridge,
+            isFrozen: isMeatFish && inFridge,
             isBought: Boolean(ownedObj[ing.id]),
             dishes: [],
           };
