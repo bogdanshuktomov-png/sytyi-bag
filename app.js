@@ -165,6 +165,7 @@
 
   const DIARY_DOW_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
   const DIARY_DOW_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+  const DIARY_MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
   const formatYmd = (d) => {
     const dd = String(d.getDate()).padStart(2, '0');
@@ -204,6 +205,8 @@
     return {
       ymd: formatYmd(d),
       dateStr: `${dd}.${mm}`,
+      dayNum: d.getDate(),
+      monthShort: DIARY_MONTH_SHORT[d.getMonth()],
       dayShort: DIARY_DOW_SHORT[dow],
       dayName: DIARY_DOW_FULL[dow],
       isToday,
@@ -227,7 +230,7 @@
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const ymd = `${d.getFullYear()}-${mm}-${dd}`;
     const isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    return { dateStr: `${dd}.${mm}`, ymd, isToday, dateObj: d };
+    return { dateStr: `${dd}.${mm}`, dayNum: d.getDate(), monthShort: DIARY_MONTH_SHORT[d.getMonth()], ymd, isToday, dateObj: d };
   };
 
   function findPlanDayIndexByYmd(plan, ymd) {
@@ -412,25 +415,20 @@
 
     let metaHtml;
     if (hasPlan) {
-      metaHtml = `<strong>${Math.round(summary.daySummaries[planIdx].dKcal * relMult)}</strong><span>ккал</span>`;
+      metaHtml = `<strong>${Math.round(summary.daySummaries[planIdx].dKcal * relMult)}</strong> ккал`;
     } else if (loggedExtrasKcal > 0) {
-      metaHtml = `<strong>${loggedExtrasKcal}</strong><span>ккал</span>`;
+      metaHtml = `<strong>${loggedExtrasKcal}</strong> ккал`;
     } else {
-      metaHtml = `<strong class="day-pill-empty-dash">—</strong><span>пусто</span>`;
+      metaHtml = `<strong class="day-pill-empty-dash">—</strong> пусто`;
     }
 
     return `
-      <button class="day-pill ${ymd === activeYmd ? 'active' : ''} ${meta.isToday ? 'is-today' : ''} ${hasPlan ? 'has-plan' : 'is-unplanned'} ${loggedExtrasKcal > 0 ? 'has-logged' : ''}" data-diary-ymd="${ymd}" aria-label="${meta.dayName}, ${meta.dateStr}${hasPlan ? '' : ', меню не рассчитывалось'}" title="${hasPlan ? (isShopDay ? 'День закупки на следующий цикл' : meta.dayName) : 'Меню не рассчитывалось — можно добавлять свою еду'}">
-        <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
-        ${isShopDay ? `<span class="day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
-        <div class="day-pill-name">${meta.dayShort}</div>
-        <div class="day-pill-body">
-          <div class="day-pill-meta tabular">${metaHtml}</div>
-          <div class="day-pill-date-row tabular">
-            <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
-            <span class="day-pill-date">${meta.dateStr}</span>
-          </div>
-        </div>
+      <button class="day-pill day-card ${ymd === activeYmd ? 'active is-active' : ''} ${meta.isToday ? 'is-today' : ''} ${hasPlan ? 'has-plan' : 'is-unplanned'} ${loggedExtrasKcal > 0 ? 'has-logged' : ''}" data-diary-ymd="${ymd}" aria-label="${meta.dayName}, ${meta.dateStr}${hasPlan ? '' : ', меню не рассчитывалось'}" title="${hasPlan ? (isShopDay ? 'День закупки на следующий цикл' : meta.dayName) : 'Меню не рассчитывалось — можно добавлять свою еду'}">
+        ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
+        <span class="day-dow">${meta.dayShort}</span>
+        <span class="day-num tabular">${meta.dayNum}</span>
+        <span class="day-date">${meta.isToday ? 'сегодня' : meta.monthShort}</span>
+        <span class="day-kcal tabular">${metaHtml}</span>
       </button>
     `;
   };
@@ -444,7 +442,7 @@
       pills.push(renderSingleDiaryDatePill(ymd, plan, summary, activeYmd, relMult, mIdx));
     }
     return `
-      <div class="day-pills is-diary-strip" data-diary-strip="1">
+      <div class="day-pills day-strip is-diary-strip" data-diary-strip="1">
         ${pills.join('')}
       </div>
     `;
@@ -454,22 +452,17 @@
     const periodDays = Math.max(1, Math.min(60, Math.round(Number(summary?.periodDays || state.profile.periodDays) || 7)));
     const shopDayIdx = periodDays <= plan.days.length ? (periodDays - 1) : -1;
     return `
-      <div class="day-pills">
+      <div class="day-pills day-strip">
         ${plan.days.map((d, idx) => {
           const info = getDayDateInfo(idx, plan);
           const isShopDay = idx === shopDayIdx;
           return `
-            <button class="day-pill ${idx === dayIdx ? 'active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}${isShopDay ? ', день закупки на следующий цикл' : ''}" title="${isShopDay ? 'День закупки на следующий цикл' : ''}">
-              <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
-              ${isShopDay ? `<span class="day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
-              <div class="day-pill-name">${d.dayShort}</div>
-              <div class="day-pill-body">
-                <div class="day-pill-meta tabular"><strong>${Math.round(summary.daySummaries[idx].dKcal * relMult)}</strong><span>ккал</span></div>
-                <div class="day-pill-date-row tabular">
-                  <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
-                  <span class="day-pill-date">${info.dateStr}</span>
-                </div>
-              </div>
+            <button class="day-pill day-card ${idx === dayIdx ? 'active is-active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}${isShopDay ? ', день закупки на следующий цикл' : ''}" title="${isShopDay ? 'День закупки на следующий цикл' : ''}">
+              ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
+              <span class="day-dow">${d.dayShort}</span>
+              <span class="day-num tabular">${info.dayNum}</span>
+              <span class="day-date">${info.isToday ? 'сегодня' : info.monthShort}</span>
+              <span class="day-kcal tabular"><strong>${Math.round(summary.daySummaries[idx].dKcal * relMult)}</strong> ккал</span>
             </button>
           `;
         }).join('')}
