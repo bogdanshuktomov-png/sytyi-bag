@@ -4347,6 +4347,13 @@ html.theme-dark .taste-leg-pill.exclude {
   transform: scale(0.92);
 }
 
+.vote-btn .ui-icon-sm {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+}
+
 .vote-btn.active-like {
   background: #FEE2E2;
   border-color: #EF4444;

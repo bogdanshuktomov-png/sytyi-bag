@@ -3826,8 +3826,8 @@
                   <div class="meal-title-row">
                     <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0">${r.name}</h3>
                     <div class="meal-vote-btns">
-                      <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'like' ? 'active-like' : ''}" data-vote-recipe="${r.id}" data-vote-dir="like" title="Любимое блюдо (показывать чаще)">❤️</button>
-                      <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'dislike' ? 'active-dislike' : ''}" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
+                      <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'like' ? 'active-like' : ''}" data-vote-recipe="${r.id}" data-vote-dir="like" title="Любимое блюдо (показывать чаще)">${uiIcon('heart')}</button>
+                      <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'dislike' ? 'active-dislike' : ''}" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">${uiIcon('thumb_down')}</button>
                     </div>
                   </div>
                   <div class="meal-meta-sub tabular">
