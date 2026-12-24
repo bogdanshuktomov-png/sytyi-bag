@@ -3826,11 +3826,6 @@
                   <div class="meal-title-row">
                     <h3 class="meal-name" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0">${r.name}</h3>
                     <div class="meal-vote-btns">
-                      ${(() => {
-                        const lockKey = `${day.dayIndex}_${mealKey}`;
-                        const isLocked = Boolean(state.lockedMeals?.[lockKey]);
-                        return `<button type="button" class="vote-btn ${isLocked ? 'active-lock' : ''}" data-lock-meal="${lockKey}" title="${isLocked ? 'Открепить блюдо (сможет меняться при обновлении)' : 'Закрепить блюдо (не менять при обновлении меню)'}">${isLocked ? '🔒' : '🔓'}</button>`;
-                      })()}
                       <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'like' ? 'active-like' : ''}" data-vote-recipe="${r.id}" data-vote-dir="like" title="Любимое блюдо (показывать чаще)">❤️</button>
                       <button type="button" class="vote-btn ${state.profile.swipes?.[r.id] === 'dislike' ? 'active-dislike' : ''}" data-vote-recipe="${r.id}" data-vote-dir="dislike" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" title="Не предлагать и заменить">👎</button>
                     </div>
@@ -5646,35 +5641,14 @@
     });
 
     document.getElementById('btn-regen-week')?.addEventListener('click', () => {
-      const savedLocked = {};
-      if (state.lockedMeals && state.plan?.days) {
-        Object.keys(state.lockedMeals).forEach(lk => {
-          if (!state.lockedMeals[lk]) return;
-          const idx = lk.indexOf('_');
-          if (idx < 0) return;
-          const dIdx = Number(lk.slice(0, idx));
-          const mKey = lk.slice(idx + 1);
-          const prevEntry = state.plan.days[dIdx]?.meals?.[mKey];
-          if (prevEntry && !prevEntry.skipped) savedLocked[lk] = { dIdx, mKey, entry: JSON.parse(JSON.stringify(prevEntry)) };
-        });
-      }
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
-      let restoredCount = 0;
-      Object.values(savedLocked).forEach(({ dIdx, mKey, entry }) => {
-        if (state.plan?.days?.[dIdx]?.meals) {
-          state.plan.days[dIdx].meals[mKey] = entry;
-          restoredCount++;
-        }
-      });
       resetOwnedFromFridge();
       state.activeDay = 0;
       state.activeDiaryDate = getTodayYmd();
       state.activeTab = 'menu';
       render();
       requestAnimationFrame(() => scrollDayPillCenter(false));
-      showToast(restoredCount > 0
-        ? `Меню обновлено (сохранили ${restoredCount} закреплённых блюд 🔒)`
-        : `Обновили блюда в меню на цикл ${state.weekNumber}`);
+      showToast(`Обновили блюда в меню на цикл ${state.weekNumber}`);
     });
 
     document.getElementById('soup-pot-toggle')?.addEventListener('change', e => {
@@ -6667,24 +6641,6 @@
 
     document.querySelectorAll('[data-open-recipe]').forEach(el => {
       el.addEventListener('click', () => openRecipeModal(el.dataset.openRecipe, Number(el.dataset.dayIdx), el.dataset.mealKey));
-    });
-
-    // Закрепление любимого блюда (🔒 не меняется при «Обновить блюда в меню»)
-    document.querySelectorAll('[data-lock-meal]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const lk = btn.dataset.lockMeal;
-        if (!state.lockedMeals) state.lockedMeals = {};
-        if (state.lockedMeals[lk]) {
-          delete state.lockedMeals[lk];
-          showToast('Блюдо откреплено — может меняться при обновлении.');
-        } else {
-          state.lockedMeals[lk] = true;
-          showToast('🔒 Блюдо закреплено — не сбросится при обновлении меню.');
-        }
-        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-        render();
-      });
     });
 
     // Быстрый добор Б/Ж/У из Дневника (сортировка по нужному макросу + авторасчёт граммов)
