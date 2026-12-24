@@ -476,6 +476,7 @@
     activeTab: 'menu',
     activeDay: 0,
     activeDiaryDate: '',
+    defrostDismissedDate: '',
     weekNumber: 1,
     usePromos: false,
     reminderHour: 8,
@@ -1201,6 +1202,7 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
             render();
             requestAnimationFrame(() => scrollDayPillCenter(false));
+            setTimeout(() => maybeShowDailyDefrostNotice(), 320);
             if (state.plan) showToast('☁️ План синхронизирован из Telegram');
           } catch (_) {}
         });
@@ -3764,35 +3766,6 @@
           ${macroPills(daySum.dKcal * relMult, daySum.dP * relMult, daySum.dF * relMult, daySum.dC * relMult)}
           <span>· ≈ ${window.RationEngine.formatRub(daySum.dCost)}</span>
         </div>
-        ${(() => {
-          const remCfg = getRemindersConfig();
-          const nextIdx = (targetIdx + 1) % plan.days.length;
-          const nextDay = plan.days[nextIdx];
-          const defrostList = window.RationEngine.analyzeDayDefrost(
-            nextDay,
-            state.profile,
-            state.ownedIngredients,
-            state.customRecipes,
-            state.recipeEdits,
-            remCfg.includeFrozenVeg
-          );
-          if (!defrostList.length) return '';
-          return `
-            <div class="defrost-banner">
-              <div class="defrost-banner-head">
-                <span class="defrost-banner-title" style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('freeze')} Достать на завтра (${nextDay.dayShort})</span>
-                <button type="button" class="defrost-banner-link" data-goto-reminders="1" style="display:inline-flex; align-items:center; gap:4px;">Напомнить ${uiIcon('clock')}</button>
-              </div>
-              <div class="defrost-chips">
-                ${defrostList.map(item => `
-                  <span class="defrost-chip ${item.inFridge ? 'is-home' : ''}">
-                    <strong>${escapeHtml(item.name)}</strong> ${window.RationEngine.formatQty(item.qty, item.unit)}${item.inFridge ? ' · дома' : (item.isBought ? ' · куплено' : '')}
-                  </span>
-                `).join('')}
-              </div>
-            </div>
-          `;
-        })()}
 
         <div class="meals-grid">
         ${Object.entries(day.meals).map(([mealKey, entry]) => {
@@ -3880,7 +3853,6 @@
                 <div class="meal-footer">
                   <div class="meal-price tabular">≈ ${window.RationEngine.formatRub(mealCost)}</div>
                   <div class="meal-footer-actions">
-                    <button type="button" class="eaten-toggle-btn meal-quick-eaten ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}" title="${log.eaten ? 'Отметить как не съеденное' : 'Отметить съеденным'}">${log.eaten ? '✓ Съедено' : '○ Съел'}</button>
                     <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${uiIcon('chef_hat')} Рецепт</button>
                     ${(entry.isExtraMeal || String(mealKey).startsWith('extra_'))
                       ? `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px; color:#DC2626; border-color:rgba(220,38,38,0.3); gap:5px;" data-remove-extra-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('x', 13)} Убрать</button>`
@@ -12162,11 +12134,88 @@
     document.addEventListener('touchcancel', finishTouches, { passive: true });
   }
 
+  function maybeShowDailyDefrostNotice() {
+    if (window.__sytyiDefrostNoticeChecked) return;
+    if (state.view !== 'dashboard' || state.isSharedView || !state.plan?.days?.length) return;
+    if (state.activeTab !== 'menu') return;
+    const todayYmd = getTodayYmd();
+    if (state.defrostDismissedDate === todayYmd) {
+      window.__sytyiDefrostNoticeChecked = true;
+      return;
+    }
+    const tomorrowYmd = addDaysYmd(todayYmd, 1);
+    const tomorrowIdx = findPlanDayIndexByYmd(state.plan, tomorrowYmd);
+    if (tomorrowIdx < 0 || !state.plan.days[tomorrowIdx]) {
+      window.__sytyiDefrostNoticeChecked = true;
+      return;
+    }
+    const remCfg = getRemindersConfig();
+    const tomorrowDay = state.plan.days[tomorrowIdx];
+    const defrostList = window.RationEngine.analyzeDayDefrost(
+      tomorrowDay,
+      state.profile,
+      state.ownedIngredients,
+      state.customRecipes,
+      state.recipeEdits,
+      remCfg.includeFrozenVeg
+    );
+    window.__sytyiDefrostNoticeChecked = true;
+    if (!defrostList.length) return;
+
+    document.getElementById('defrost-daily-notice')?.remove();
+    const tomorrowMeta = getDateMeta(tomorrowYmd);
+    const wrap = document.createElement('div');
+    wrap.id = 'defrost-daily-notice';
+    wrap.className = 'defrost-notice-popup';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', 'Напоминание о разморозке на завтра');
+    wrap.innerHTML = `
+      <div class="defrost-notice-head">
+        <span class="defrost-notice-title">${uiIcon('freeze')} Достать на завтра (${escapeHtml(tomorrowDay.dayShort)}, ${tomorrowMeta.dateStr})</span>
+      </div>
+      <div class="defrost-chips" style="margin-top:8px;">
+        ${defrostList.map(item => `
+          <span class="defrost-chip ${item.inFridge ? 'is-home' : ''}">
+            <strong>${escapeHtml(item.name)}</strong> ${window.RationEngine.formatQty(item.qty, item.unit)}${item.inFridge ? ' · дома' : (item.isBought ? ' · куплено' : '')}
+          </span>
+        `).join('')}
+      </div>
+      <div class="defrost-notice-actions">
+        <button type="button" id="btn-defrost-notice-close" class="btn-secondary">Закрыть</button>
+        <button type="button" id="btn-defrost-notice-remind" class="btn-primary">${uiIcon('clock')} Напомнить</button>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add('is-visible'));
+
+    const dismissForToday = () => {
+      state.defrostDismissedDate = todayYmd;
+      saveState();
+      wrap.classList.remove('is-visible');
+      setTimeout(() => wrap.remove(), 220);
+    };
+
+    wrap.querySelector('#btn-defrost-notice-close')?.addEventListener('click', () => {
+      haptic('light');
+      dismissForToday();
+    });
+    wrap.querySelector('#btn-defrost-notice-remind')?.addEventListener('click', () => {
+      haptic('light');
+      dismissForToday();
+      state.activeTab = 'analytics';
+      render();
+      setTimeout(() => {
+        document.getElementById('reminders-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    });
+  }
+
   initModernGestures();
   if (state.view === 'dashboard') {
     requestAnimationFrame(() => {
       scrollDayPillCenter(false);
     });
+    setTimeout(() => maybeShowDailyDefrostNotice(), 320);
   }
   pingUniqueUser();
   const _incomingCartId = extractIncomingCartRoomId();
