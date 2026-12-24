@@ -4099,7 +4099,7 @@
           return `
             <div class="diary-kbju-grid">
               <div class="diary-ring-wrap">
-                <svg class="diary-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-label="Круговая диаграмма КБЖУ" data-ring-ctx="${dayIdx}_${mIdx}" data-ring-kcal="${fact.eaten.kcal}" data-ring-pct="${kcalPctRaw}">
+                <svg class="diary-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-label="Круговая диаграмма КБЖУ" data-ring-ctx="${activeYmd}_${mIdx}" data-ring-kcal="${fact.eaten.kcal}" data-ring-pct="${kcalPctRaw}">
                   <defs>
                     <linearGradient id="diary-grad-kcal" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stop-color="#22C55E" />
@@ -4172,7 +4172,7 @@
               return `
                 <div class="diary-boost-row">
                   ${boostDefs.map(b => `
-                    <button type="button" class="diary-boost-chip is-${b.key}" data-open-extra-boost="${day.dayIndex}" data-boost-macro="${b.key}" data-boost-target="${b.rem}">
+                    <button type="button" class="diary-boost-chip is-${b.key}" data-open-extra-boost="${activeYmd}" data-boost-macro="${b.key}" data-boost-target="${b.rem}">
                       ${uiIcon('bolt')} Чем добрать ${b.rem} г ${b.label}?
                     </button>
                   `).join('')}
@@ -4184,7 +4184,7 @@
       </div>
 
       ${(() => {
-        const wCups = Math.max(0, Number(state.waterLogs?.[day.dayIndex]) || 0);
+        const wCups = Math.max(0, Number(state.waterLogs?.[activeYmd]) || 0);
         const wGoal = 8;
         const wHist = Array.isArray(state.weightHistory) ? state.weightHistory : [];
         const latestW = wHist.length > 0 ? Number(wHist[wHist.length - 1].kg) : (Number(state.profile.weight) || 0);
@@ -4198,8 +4198,8 @@
                 <div class="tabular" style="font-size:15px; font-weight:800; color:${wCups >= wGoal ? 'var(--brand)' : 'var(--ink)'};">${wCups} / ${wGoal} <span style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">ст.</span></div>
               </div>
               <div style="display:flex; gap:4px;">
-                <button type="button" class="ing-step-btn" data-water-step="-1" data-day-idx="${day.dayIndex}" aria-label="Меньше воды">−</button>
-                <button type="button" class="ing-step-btn" data-water-step="1" data-day-idx="${day.dayIndex}" aria-label="Стакан воды">+</button>
+                <button type="button" class="ing-step-btn" data-water-step="-1" data-diary-ymd="${activeYmd}" aria-label="Меньше воды">−</button>
+                <button type="button" class="ing-step-btn" data-water-step="1" data-diary-ymd="${activeYmd}" aria-label="Стакан воды">+</button>
               </div>
             </div>
             <button type="button" id="btn-log-weight" class="panel" style="margin:0; padding:10px 12px; text-align:left; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:6px;">
@@ -4217,117 +4217,124 @@
       })()}
 
       <div class="panel" style="margin-top:14px; margin-bottom:0;">
-        <div class="diary-section-head">
-          <div style="font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ОТМЕТЬ СЪЕДЕННОЕ</div>
-          <span class="diary-eaten-counter tabular">${fact.mealsEaten} / ${fact.mealsTotal}</span>
-        </div>
-        <div class="diary-meals-list">
-          ${Object.entries(day.meals).map(([mealKey, entry]) => {
-            const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
-            if (!rawR) return '';
-            const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
-            const photo = window.Visuals.getRecipePhoto(r);
-            const scale = (entry.calScale || 1) * relMult;
-            const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
-            const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
-            const mult = log.eaten ? (Number(log.mult) || 1) : 1;
-            const eatenGrams = log.eaten
-              ? (Number(log.grams) > 0 ? Math.round(Number(log.grams)) : Math.max(10, Math.round((cInfo.portionCookedG * mult) / 5) * 5))
-              : cInfo.portionCookedG;
-            const kcal = (log.eaten && Number(log.grams) > 0)
-              ? Math.round(cInfo.per100.kcal * eatenGrams / 100)
-              : Math.round(r.kcal * scale * mult);
-            const p = (log.eaten && Number(log.grams) > 0)
-              ? Math.round(cInfo.per100.p * eatenGrams / 100)
-              : Math.round(r.p * scale * mult);
-            const f = (log.eaten && Number(log.grams) > 0)
-              ? Math.round(cInfo.per100.f * eatenGrams / 100)
-              : Math.round(r.f * scale * mult);
-            const c = (log.eaten && Number(log.grams) > 0)
-              ? Math.round(cInfo.per100.c * eatenGrams / 100)
-              : Math.round(r.c * scale * mult);
+        ${day ? `
+          <div class="diary-section-head">
+            <div style="font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ОТМЕТЬ СЪЕДЕННОЕ</div>
+            <span class="diary-eaten-counter tabular">${fact.mealsEaten} / ${fact.mealsTotal}</span>
+          </div>
+          <div class="diary-meals-list">
+            ${Object.entries(day.meals).map(([mealKey, entry]) => {
+              const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+              if (!rawR) return '';
+              const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
+              const photo = window.Visuals.getRecipePhoto(r);
+              const scale = (entry.calScale || 1) * relMult;
+              const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
+              const log = dayLogs[mealKey] || { eaten: false, mult: 1 };
+              const mult = log.eaten ? (Number(log.mult) || 1) : 1;
+              const eatenGrams = log.eaten
+                ? (Number(log.grams) > 0 ? Math.round(Number(log.grams)) : Math.max(10, Math.round((cInfo.portionCookedG * mult) / 5) * 5))
+                : cInfo.portionCookedG;
+              const kcal = (log.eaten && Number(log.grams) > 0)
+                ? Math.round(cInfo.per100.kcal * eatenGrams / 100)
+                : Math.round(r.kcal * scale * mult);
+              const p = (log.eaten && Number(log.grams) > 0)
+                ? Math.round(cInfo.per100.p * eatenGrams / 100)
+                : Math.round(r.p * scale * mult);
+              const f = (log.eaten && Number(log.grams) > 0)
+                ? Math.round(cInfo.per100.f * eatenGrams / 100)
+                : Math.round(r.f * scale * mult);
+              const c = (log.eaten && Number(log.grams) > 0)
+                ? Math.round(cInfo.per100.c * eatenGrams / 100)
+                : Math.round(r.c * scale * mult);
 
-            const mealExtras = dayExtras.filter(ex => ex.mealKey === mealKey);
-            const isNowMeal = getDayDateInfo(day.dayIndex, plan).isToday && !log.eaten && mealKey === getCurrentMealSlotByTime();
+              const mealExtras = dayExtras.filter(ex => ex.mealKey === mealKey);
+              const isNowMeal = dateMeta.isToday && !log.eaten && mealKey === getCurrentMealSlotByTime();
 
-            return `
-              <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
-                <div class="diary-meal-top">
-                  <div class="diary-meal-thumb" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
-                    <img src="${photo}" alt="${escapeHtml(r.name)}" loading="eager" decoding="async" />
-                    ${log.eaten ? '<span class="diary-meal-thumb-check" aria-hidden="true">✓</span>' : ''}
-                  </div>
-                  <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
-                    <div class="diary-meal-meta">
-                      <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
-                      <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
+              return `
+                <div class="diary-meal-card ${log.eaten ? 'is-eaten' : ''} ${isNowMeal ? 'is-now-meal' : ''}">
+                  <div class="diary-meal-top">
+                    <div class="diary-meal-thumb" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" role="button" tabindex="0" aria-label="Открыть рецепт ${escapeHtml(r.name)}">
+                      <img src="${photo}" alt="${escapeHtml(r.name)}" loading="eager" decoding="async" />
+                      ${log.eaten ? '<span class="diary-meal-thumb-check" aria-hidden="true">✓</span>' : ''}
                     </div>
-                    <div class="diary-meal-name">${escapeHtml(r.name)}</div>
-                    <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
+                    <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
+                      <div class="diary-meal-meta">
+                        <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
+                        <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
+                      </div>
+                      <div class="diary-meal-name">${escapeHtml(r.name)}</div>
+                      <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
+                      <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-diary-ymd="${activeYmd}" data-default-grams="${cInfo.portionCookedG}">
+                        ${log.eaten ? '✓ Съел' : '○ Съел'}
+                      </button>
+                      <button type="button" class="suggest-chip" style="margin:0; padding:4px 9px; font-size:11.5px; font-weight:700;" data-add-extra-to-meal="${mealKey}" data-diary-ymd="${activeYmd}">+ Добавить еду</button>
+                    </div>
                   </div>
-                  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
-                    <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-default-grams="${cInfo.portionCookedG}">
-                      ${log.eaten ? '✓ Съел' : '○ Съел'}
-                    </button>
-                    <button type="button" class="suggest-chip" style="margin:0; padding:4px 9px; font-size:11.5px; font-weight:700;" data-add-extra-to-meal="${mealKey}" data-day-idx="${day.dayIndex}">+ Добавить еду</button>
-                  </div>
+                  ${renderMealExtrasBlock(mealExtras, mealKey)}
+                  ${log.eaten ? `
+                    <div class="diary-meal-controls-bar tabular">
+                      <div class="diary-per100-line">на 100 г: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} · Ж ${cInfo.per100.f} · У ${cInfo.per100.c}</div>
+                      <div class="diary-meal-adjust">
+                        <div class="diary-grams-input-wrap">
+                          <input type="number" class="diary-grams-inp" min="10" max="2000" step="10" value="${eatenGrams}" data-eaten-grams="${mealKey}" data-diary-ymd="${activeYmd}" aria-label="Граммы готового блюда" />
+                          <span>г</span>
+                        </div>
+                        <div class="portion-mult-pills">
+                          ${[0.5, 1, 1.5].map(m => {
+                            const targetG = Math.max(10, Math.round((cInfo.portionCookedG * m) / 5) * 5);
+                            const isAct = Math.abs(eatenGrams - targetG) <= 5;
+                            return `<button type="button" class="mult-pill ${isAct ? 'active' : ''}" data-eaten-mult="${m}" data-target-grams="${targetG}" data-meal-key="${mealKey}" data-diary-ymd="${activeYmd}">${m === 0.5 ? '½' : `${m}×`}</button>`;
+                          }).join('')}
+                        </div>
+                      </div>
+                    </div>
+                  ` : ''}
                 </div>
-                ${mealExtras.length > 0 ? (() => {
-                  const exSum = mealExtras.reduce((a, ex) => ({
-                    kcal: a.kcal + (Number(ex.kcal) || 0),
-                    p: a.p + (Number(ex.p) || 0),
-                    f: a.f + (Number(ex.f) || 0),
-                    c: a.c + (Number(ex.c) || 0),
-                  }), { kcal: 0, p: 0, f: 0, c: 0 });
-                  const exKey = `${dayIdx}:${mealKey}`;
-                  const exOpen = Boolean(state.openDiaryExtras?.[exKey]);
-                  return `
-                    <details data-diary-extras-key="${exKey}" ${exOpen ? 'open' : ''} style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
-                      <summary class="tabular" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:var(--brand); list-style:none;">
-                        <span>🍽️ Добавлено (${mealExtras.length}) · ${Math.round(exSum.kcal)} ккал</span>
-                        <span style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">Б ${Math.round(exSum.p)} / Ж ${Math.round(exSum.f)} / У ${Math.round(exSum.c)} ▾</span>
-                      </summary>
-                      <div class="extras-list tabular" style="margin-top:8px;">
-                        ${mealExtras.map(ex => `
-                          <div class="extra-row" style="padding:6px 8px;">
-                            <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
-                              <span style="margin-right:5px;">${ex.emoji || '🍽️'}</span>
-                              <strong>${escapeHtml(ex.name)}</strong>
-                              <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
-                              <div class="extra-macros" style="margin-top:3px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
-                            </div>
-                            <div class="extra-row-actions">
-                              <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить">${window.Visuals.icon('edit', 13)}</button>
-                              <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
-                            </div>
-                          </div>
-                        `).join('')}
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="diary-section-head">
+            <div style="font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ${escapeHtml(dateMeta.dayShort)}, ${dateMeta.dateStr}</div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              ${!dateMeta.isToday ? `<button type="button" class="diary-today-jump-btn" data-diary-ymd="${getTodayYmd()}">Сегодня</button>` : ''}
+              <span class="diary-unplanned-badge">Меню не рассчитывалось</span>
+            </div>
+          </div>
+          <div class="diary-empty-hint">На этот день рацион не рассчитывался — можешь свободно добавлять свои блюда и перекусы.</div>
+          <div class="diary-meals-list">
+            ${['breakfast', 'lunch', 'dinner'].map(mealKey => {
+              const mealExtras = dayExtras.filter(ex => ex.mealKey === mealKey);
+              const slotSum = mealExtras.reduce((a, ex) => ({
+                kcal: a.kcal + (Number(ex.kcal) || 0),
+                p: a.p + (Number(ex.p) || 0),
+                f: a.f + (Number(ex.f) || 0),
+                c: a.c + (Number(ex.c) || 0),
+              }), { kcal: 0, p: 0, f: 0, c: 0 });
+              const isNowMeal = dateMeta.isToday && mealExtras.length === 0 && mealKey === getCurrentMealSlotByTime();
+              return `
+                <div class="diary-meal-card diary-meal-card-empty ${isNowMeal ? 'is-now-meal' : ''}">
+                  <div class="diary-meal-top" style="align-items:center;">
+                    <div class="diary-meal-info" style="min-width:0;">
+                      <div class="diary-meal-meta">
+                        <span class="diary-meal-type">${escapeHtml(window.RationEngine.getMealLabel(mealKey))}</span>
                       </div>
-                    </details>
-                  `;
-                })() : ''}
-                ${log.eaten ? `
-                  <div class="diary-meal-controls-bar tabular">
-                    <div class="diary-per100-line">на 100 г: ${cInfo.per100.kcal} ккал · Б ${cInfo.per100.p} · Ж ${cInfo.per100.f} · У ${cInfo.per100.c}</div>
-                    <div class="diary-meal-adjust">
-                      <div class="diary-grams-input-wrap">
-                        <input type="number" class="diary-grams-inp" min="10" max="2000" step="10" value="${eatenGrams}" data-eaten-grams="${mealKey}" data-day-idx="${day.dayIndex}" aria-label="Граммы готового блюда" />
-                        <span>г</span>
-                      </div>
-                      <div class="portion-mult-pills">
-                        ${[0.5, 1, 1.5].map(m => {
-                          const targetG = Math.max(10, Math.round((cInfo.portionCookedG * m) / 5) * 5);
-                          const isAct = Math.abs(eatenGrams - targetG) <= 5;
-                          return `<button type="button" class="mult-pill ${isAct ? 'active' : ''}" data-eaten-mult="${m}" data-target-grams="${targetG}" data-meal-key="${mealKey}" data-day-idx="${day.dayIndex}">${m === 0.5 ? '½' : `${m}×`}</button>`;
-                        }).join('')}
-                      </div>
+                      ${mealExtras.length > 0
+                        ? `<div class="diary-meal-macros tabular" style="margin-top:4px;">${macroPills(slotSum.kcal, slotSum.p, slotSum.f, slotSum.c)}</div>`
+                        : `<div class="diary-empty-slot-sub">Пусто — добавь своё блюдо</div>`
+                      }
                     </div>
+                    <button type="button" class="suggest-chip" style="margin:0; padding:6px 11px; font-size:12px; font-weight:700; flex-shrink:0;" data-add-extra-to-meal="${mealKey}" data-diary-ymd="${activeYmd}">+ Добавить еду</button>
                   </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
-        </div>
+                  ${renderMealExtrasBlock(mealExtras, mealKey)}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
       </div>
 
       ${(() => {
@@ -4352,7 +4359,8 @@
         </div>
 
         ${(() => {
-          const unassignedExtras = dayExtras.filter(ex => !ex.mealKey || ex.mealKey === 'extra' || !day.meals?.[ex.mealKey]);
+          const validSlotKeys = day ? Object.keys(day.meals || {}) : ['breakfast', 'lunch', 'dinner'];
+          const unassignedExtras = dayExtras.filter(ex => !ex.mealKey || ex.mealKey === 'extra' || !validSlotKeys.includes(ex.mealKey));
           if (unassignedExtras.length === 0) return '';
           const exSum = unassignedExtras.reduce((a, ex) => ({
             kcal: a.kcal + (Number(ex.kcal) || 0),
@@ -4360,7 +4368,7 @@
             f: a.f + (Number(ex.f) || 0),
             c: a.c + (Number(ex.c) || 0),
           }), { kcal: 0, p: 0, f: 0, c: 0 });
-          const exKey = `${dayIdx}:extra`;
+          const exKey = `${activeYmd}:extra`;
           const exOpen = Boolean(state.openDiaryExtras?.[exKey]);
           return `
           <details data-diary-extras-key="${exKey}" ${exOpen ? 'open' : ''} style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
@@ -4371,15 +4379,15 @@
             <div class="extras-list tabular" style="margin-top:10px;">
               ${unassignedExtras.map(ex => `
                 <div class="extra-row">
-                  <div class="extra-row-main" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
+                  <div class="extra-row-main" data-edit-extra="${ex.uid}" data-diary-ymd="${activeYmd}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
                     <span style="margin-right:6px;">${ex.emoji || '🍽️'}</span>
                     <strong>${escapeHtml(ex.name)}</strong>
                     <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
                     <div class="extra-macros" style="margin-top:4px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
                   </div>
                   <div class="extra-row-actions">
-                    <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">${window.Visuals.icon('edit', 13)}</button>
-                    <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-day-idx="${dayIdx}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
+                    <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-diary-ymd="${activeYmd}" aria-label="Редактировать" title="Изменить граммы или КБЖУ">${window.Visuals.icon('edit', 13)}</button>
+                    <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-diary-ymd="${activeYmd}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
                   </div>
                 </div>
               `).join('')}
@@ -4395,7 +4403,7 @@
               ${fact.suggestions.map(s => {
                 const mult = s.unit === 'шт' ? s.defaultQty : (s.defaultQty / 100);
                 const k = Math.round(s.kcal * mult);
-                return `<button type="button" class="suggest-chip tabular" data-quick-extra="${s.id}" data-day-idx="${dayIdx}">${s.emoji} ${s.name.split(' (')[0]} ${s.defaultQty}${s.unit} (+${k})</button>`;
+                return `<button type="button" class="suggest-chip tabular" data-quick-extra="${s.id}" data-diary-ymd="${activeYmd}">${s.emoji} ${s.name.split(' (')[0]} ${s.defaultQty}${s.unit} (+${k})</button>`;
               }).join('')}
             </div>
           </div>
@@ -5794,11 +5802,13 @@
     document.querySelectorAll('[data-water-step]').forEach(btn => {
       btn.addEventListener('click', () => {
         const delta = Number(btn.dataset.waterStep) || 0;
-        const dIdx = Number(btn.dataset.dayIdx);
+        const wKey = isYmdString(btn.dataset.diaryYmd)
+          ? btn.dataset.diaryYmd
+          : resolveDiaryYmd(Number(btn.dataset.dayIdx), state.plan);
         if (!state.waterLogs) state.waterLogs = {};
-        const cur = Math.max(0, Number(state.waterLogs[dIdx]) || 0);
+        const cur = Math.max(0, Number(state.waterLogs[wKey]) || 0);
         const next = Math.max(0, Math.min(20, cur + delta));
-        state.waterLogs[dIdx] = next;
+        state.waterLogs[wKey] = next;
         saveState();
         render();
         if (next === 8 && cur < 8) {
@@ -6037,6 +6047,9 @@
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
         window.scrollTo(0, 0);
+        if (state.activeTab === 'diary' || state.activeTab === 'menu') {
+          requestAnimationFrame(() => scrollDayPillCenter(false));
+        }
       });
     });
 
@@ -6180,6 +6193,178 @@
       });
     });
 
+    const switchDiaryDateWithFlip = (nextYmd) => {
+      if (!isYmdString(nextYmd)) return;
+      const curYmd = getActiveDiaryYmd(state.plan);
+      if (nextYmd === curYmd) return;
+      const dir = nextYmd > curYmd ? 'right' : 'left';
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      let ghostEl = null;
+
+      if (!reduceMotion) {
+        const currentActive = document.getElementById('diary-swipe-area');
+        if (currentActive) {
+          ghostEl = currentActive.cloneNode(true);
+          ghostEl.removeAttribute('id');
+          ghostEl.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+          ghostEl.classList.remove('slide-from-right', 'slide-from-left');
+          ghostEl.classList.add('day-flip-ghost');
+          ghostEl.setAttribute('aria-hidden', 'true');
+          ghostEl.setAttribute('inert', '');
+        }
+      }
+
+      state.daySlideDir = dir;
+      state._useWebAnimDayFlip = !reduceMotion;
+      state.activeDiaryDate = nextYmd;
+      const matchedPlanIdx = findPlanDayIndexByYmd(state.plan, nextYmd);
+      if (matchedPlanIdx >= 0) state.activeDay = matchedPlanIdx;
+      try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+      render();
+      state._useWebAnimDayFlip = false;
+
+      const viewport = document.querySelector('.diary-carousel-viewport');
+      const incomingEl = document.getElementById('diary-swipe-area');
+      if (!reduceMotion && viewport && incomingEl && typeof incomingEl.animate === 'function') {
+        viewport.querySelectorAll('.day-flip-ghost').forEach(g => g.remove());
+        if (_dayFlipGhostTimer) {
+          clearTimeout(_dayFlipGhostTimer);
+          _dayFlipGhostTimer = 0;
+        }
+        const slideDist = (viewport.offsetWidth || window.innerWidth || 360) + 14;
+        const enterX = dir === 'right' ? `${slideDist}px` : `${-slideDist}px`;
+        const exitX = dir === 'right' ? `${-slideDist}px` : `${slideDist}px`;
+        incomingEl.style.position = 'relative';
+        incomingEl.style.zIndex = '2';
+        incomingEl.style.willChange = 'transform';
+        incomingEl.style.transform = `translate3d(${enterX}, 0, 0)`;
+        if (ghostEl) viewport.insertBefore(ghostEl, viewport.firstChild);
+
+        let cleaned = false;
+        let inAnim = null;
+        let outAnim = null;
+        const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          if (_dayFlipGhostTimer) { clearTimeout(_dayFlipGhostTimer); _dayFlipGhostTimer = 0; }
+          try { inAnim?.cancel(); } catch (_) {}
+          try { outAnim?.cancel(); } catch (_) {}
+          incomingEl.style.removeProperty('transform');
+          incomingEl.style.removeProperty('will-change');
+          incomingEl.style.removeProperty('z-index');
+          if (ghostEl && ghostEl.parentNode) ghostEl.remove();
+          state.daySlideDir = null;
+        };
+        requestAnimationFrame(() => {
+          const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+          if (ghostEl) {
+            outAnim = ghostEl.animate([
+              { transform: 'translate3d(0, 0, 0)' },
+              { transform: `translate3d(${exitX}, 0, 0)` },
+            ], { duration: 300, easing: ease, fill: 'forwards' });
+          }
+          inAnim = incomingEl.animate([
+            { transform: `translate3d(${enterX}, 0, 0)` },
+            { transform: 'translate3d(0, 0, 0)' },
+          ], { duration: 300, easing: ease, fill: 'forwards' });
+          inAnim.onfinish = cleanup;
+          _dayFlipGhostTimer = setTimeout(cleanup, 360);
+        });
+      }
+
+      const activePill = document.querySelector('.day-pill.active');
+      if (activePill && !reduceMotion) {
+        activePill.classList.add('is-just-selected');
+        activePill.addEventListener('animationend', () => activePill.classList.remove('is-just-selected'), { once: true });
+      }
+      requestAnimationFrame(() => {
+        scrollDayPillCenter(true, 320);
+      });
+    };
+
+    document.querySelectorAll('[data-diary-ymd]').forEach(btn => {
+      if (btn.classList.contains('day-pill') || btn.classList.contains('diary-today-jump-btn')) {
+        btn.addEventListener('click', () => {
+          switchDiaryDateWithFlip(btn.dataset.diaryYmd);
+        });
+      }
+    });
+
+    // Бесконечная прокрутка рулетки дней в Дневнике влево и вправо без ограничений
+    const diaryStripEl = document.querySelector('.day-pills.is-diary-strip');
+    if (diaryStripEl) {
+      let extendingStrip = false;
+      const attachPillClick = (node) => {
+        if (!node || !node.dataset?.diaryYmd) return;
+        node.addEventListener('click', () => switchDiaryDateWithFlip(node.dataset.diaryYmd));
+      };
+      const extendDiaryStrip = (direction) => {
+        if (extendingStrip || !state._diaryStripRange) return;
+        extendingStrip = true;
+        try {
+          const batch = 14;
+          const activeYmd = getActiveDiaryYmd(state.plan);
+          const baseTargets = state.plan?.targets || window.RationEngine.calcDailyTargets(state.profile);
+          const hasMembers = Array.isArray(baseTargets.members) && baseTargets.members.length > 1;
+          const mIdx = hasMembers ? Math.min(Number(state.activeDiaryMember) || 0, baseTargets.members.length - 1) : 0;
+          const relMult = hasMembers ? (baseTargets.members[mIdx]?.relToPrimary || 1) : 1;
+          const summary = window.RationEngine.summarizePlan(state.plan, state.profile, {
+            usePromos: state.usePromos,
+            ownedIngredients: state.ownedIngredients,
+            customRecipes: state.customRecipes,
+            recipeEdits: state.recipeEdits,
+          });
+          const tmp = document.createElement('div');
+          if (direction === 'left') {
+            const oldStart = state._diaryStripRange.startYmd;
+            const newStart = addDaysYmd(oldStart, -batch);
+            const htmlParts = [];
+            for (let i = 0; i < batch; i++) {
+              htmlParts.push(renderSingleDiaryDatePill(addDaysYmd(newStart, i), state.plan, summary, activeYmd, relMult, mIdx));
+            }
+            tmp.innerHTML = htmlParts.join('');
+            const prevScrollWidth = diaryStripEl.scrollWidth;
+            const prevScrollLeft = diaryStripEl.scrollLeft;
+            const frag = document.createDocumentFragment();
+            while (tmp.firstElementChild) {
+              const el = tmp.firstElementChild;
+              attachPillClick(el);
+              frag.appendChild(el);
+            }
+            diaryStripEl.insertBefore(frag, diaryStripEl.firstChild);
+            const addedWidth = diaryStripEl.scrollWidth - prevScrollWidth;
+            diaryStripEl.scrollLeft = prevScrollLeft + addedWidth;
+            state._diaryStripRange.startYmd = newStart;
+          } else {
+            const oldEnd = state._diaryStripRange.endYmd;
+            const htmlParts = [];
+            for (let i = 1; i <= batch; i++) {
+              htmlParts.push(renderSingleDiaryDatePill(addDaysYmd(oldEnd, i), state.plan, summary, activeYmd, relMult, mIdx));
+            }
+            tmp.innerHTML = htmlParts.join('');
+            const frag = document.createDocumentFragment();
+            while (tmp.firstElementChild) {
+              const el = tmp.firstElementChild;
+              attachPillClick(el);
+              frag.appendChild(el);
+            }
+            diaryStripEl.appendChild(frag);
+            state._diaryStripRange.endYmd = addDaysYmd(oldEnd, batch);
+          }
+        } finally {
+          extendingStrip = false;
+        }
+      };
+
+      diaryStripEl.addEventListener('scroll', () => {
+        if (diaryStripEl.scrollLeft < 240) {
+          extendDiaryStrip('left');
+        } else if (diaryStripEl.scrollWidth - diaryStripEl.clientWidth - diaryStripEl.scrollLeft < 240) {
+          extendDiaryStrip('right');
+        }
+      }, { passive: true });
+    }
+
     // Предзагрузка фото соседних дней, чтобы при свайпе картинки появлялись мгновенно без мигания
     if (state.activeTab === 'menu' && state.plan?.days?.length > 1) {
       [state.activeDay - 1, state.activeDay + 1].forEach(idx => {
@@ -6197,7 +6382,8 @@
 
     // Интерактивный 60fps 1-в-1 свайп влево / вправо между днями недели (Меню и Дневник)
     const swipeArea = document.getElementById('menu-swipe-area') || document.getElementById('diary-swipe-area');
-    if (swipeArea && state.plan?.days?.length > 1) {
+    const isDiarySwipe = swipeArea?.id === 'diary-swipe-area';
+    if (swipeArea && (isDiarySwipe || state.plan?.days?.length > 1)) {
       let touchStartX = 0;
       let touchStartY = 0;
       let touchStartTime = 0;
@@ -6213,13 +6399,16 @@
       let nextPillScroll = 0;
       let pillsMaxScroll = 0;
 
+      const calcPillCenterEl = (pill) => {
+        if (!dayPillsEl || !pill) return dayPillsEl ? dayPillsEl.scrollLeft : 0;
+        const raw = pill.offsetLeft - (dayPillsEl.clientWidth - pill.offsetWidth) / 2;
+        return Math.max(0, Math.min(pillsMaxScroll, raw));
+      };
+
       const calcPillCenterLeft = (idx) => {
         if (!dayPillsEl) return 0;
         const pills = dayPillsEl.querySelectorAll('.day-pill');
-        const pill = pills[idx];
-        if (!pill) return dayPillsEl.scrollLeft;
-        const raw = pill.offsetLeft - (dayPillsEl.clientWidth - pill.offsetWidth) / 2;
-        return Math.max(0, Math.min(pillsMaxScroll, raw));
+        return calcPillCenterEl(pills[idx]);
       };
 
       const clearSlideAnimClass = () => {
@@ -6283,8 +6472,14 @@
           }
           pillsMaxScroll = Math.max(0, dayPillsEl.scrollWidth - dayPillsEl.clientWidth);
           startPillsScroll = dayPillsEl.scrollLeft;
-          prevPillScroll = calcPillCenterLeft(Math.max(0, state.activeDay - 1));
-          nextPillScroll = calcPillCenterLeft(Math.min(state.plan.days.length - 1, state.activeDay + 1));
+          if (isDiarySwipe) {
+            const actPill = dayPillsEl.querySelector('.day-pill.active');
+            prevPillScroll = calcPillCenterEl(actPill?.previousElementSibling || actPill);
+            nextPillScroll = calcPillCenterEl(actPill?.nextElementSibling || actPill);
+          } else {
+            prevPillScroll = calcPillCenterLeft(Math.max(0, state.activeDay - 1));
+            nextPillScroll = calcPillCenterLeft(Math.min(state.plan.days.length - 1, state.activeDay + 1));
+          }
         }
         clearSlideAnimClass();
         state.daySlideDir = null;
@@ -6307,8 +6502,10 @@
         if (e.cancelable) e.preventDefault();
         lastDx = dx;
         const width = swipeArea.offsetWidth || window.innerWidth || 360;
-        const totalDays = state.plan.days.length;
-        const atEdge = (dx > 0 && state.activeDay === 0) || (dx < 0 && state.activeDay === totalDays - 1);
+        const totalDays = state.plan?.days?.length || 1;
+        const atEdge = isDiarySwipe
+          ? false
+          : ((dx > 0 && state.activeDay === 0) || (dx < 0 && state.activeDay === totalDays - 1));
         // 1:1 follow finger inside valid range; soft rubber-band resistance at edges
         const shift = atEdge
           ? Math.sign(dx) * Math.min(72, Math.abs(dx) * 0.24)
@@ -6346,11 +6543,14 @@
           return;
         }
 
-        const totalDays = state.plan.days.length;
-        const nextDay = dx < 0
-          ? Math.min(totalDays - 1, state.activeDay + 1)
-          : Math.max(0, state.activeDay - 1);
-        if (nextDay !== state.activeDay) {
+        const totalDays = state.plan?.days?.length || 1;
+        const curDiaryYmd = isDiarySwipe ? getActiveDiaryYmd(state.plan) : '';
+        const nextDiaryYmd = isDiarySwipe ? addDaysYmd(curDiaryYmd, dx < 0 ? 1 : -1) : '';
+        const nextDay = isDiarySwipe
+          ? state.activeDay
+          : (dx < 0 ? Math.min(totalDays - 1, state.activeDay + 1) : Math.max(0, state.activeDay - 1));
+        const willChange = isDiarySwipe ? (nextDiaryYmd !== curDiaryYmd) : (nextDay !== state.activeDay);
+        if (willChange) {
           isSwipingOut = true;
           if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
           const hasCarouselPeeks = swipeArea.classList.contains('menu-carousel-track');
@@ -6364,10 +6564,11 @@
           swipeArea.style.transform = `translate3d(${exitX}px, 0, 0)`;
           if (!hasCarouselPeeks) swipeArea.style.opacity = '0.28';
           try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
-          const dir = nextDay > state.activeDay ? 'right' : 'left';
+          const isForward = dx < 0;
+          const dir = isForward ? 'right' : 'left';
           const waitMs = hasCarouselPeeks ? 275 : 140;
           if (dayPillsEl && pillsMaxScroll > 0) {
-            const targetPillScroll = nextDay > state.activeDay ? nextPillScroll : prevPillScroll;
+            const targetPillScroll = isForward ? nextPillScroll : prevPillScroll;
             if (typeof dayPillsEl.scrollTo === 'function') {
               try { dayPillsEl.scrollTo({ left: targetPillScroll, behavior: 'smooth' }); } catch (_) { smoothScrollLeft(dayPillsEl, targetPillScroll, 320); }
             } else {
@@ -6380,7 +6581,13 @@
             finalized = true;
             // Carousel already slid the next day to x=0, so skip duplicate enter animation
             state.daySlideDir = hasCarouselPeeks ? null : dir;
-            state.activeDay = nextDay;
+            if (isDiarySwipe) {
+              state.activeDiaryDate = nextDiaryYmd;
+              const matchedIdx = findPlanDayIndexByYmd(state.plan, nextDiaryYmd);
+              if (matchedIdx >= 0) state.activeDay = matchedIdx;
+            } else {
+              state.activeDay = nextDay;
+            }
             render();
             const activePill = document.querySelector('.day-pill.active');
             if (activePill && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
@@ -6453,7 +6660,9 @@
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         const macroKey = btn.dataset.boostMacro || 'p';
         const targetVal = Number(btn.dataset.boostTarget || btn.dataset.proteinBoost) || 0;
-        openExtraModal(Number(btn.dataset.openExtraBoost), {
+        const rawRef = btn.dataset.openExtraBoost;
+        const dayRef = isYmdString(rawRef) ? rawRef : Number(rawRef);
+        openExtraModal(dayRef, {
           diaryMealKey: 'extra',
           boostMacro: macroKey,
           boostTarget: targetVal,
@@ -6505,7 +6714,8 @@
     document.querySelectorAll('[data-toggle-eaten]').forEach(btn => {
       btn.addEventListener('click', () => {
         haptic('medium');
-        const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
+        const dayRef = isYmdString(btn.dataset.diaryYmd) ? btn.dataset.diaryYmd : Number(btn.dataset.dayIdx);
+        const dKey = getDiaryKey(dayRef);
         const mKey = btn.dataset.toggleEaten;
         const defG = Number(btn.dataset.defaultGrams) || 0;
         if (!state.dayLogs) state.dayLogs = {};
@@ -6517,7 +6727,10 @@
           eaten: nextEaten,
           grams: nextEaten ? (Number(prev.grams) > 0 ? Number(prev.grams) : (defG || undefined)) : prev.grams,
         };
-        const dayMeals = Object.keys(state.plan?.days?.[Number(btn.dataset.dayIdx)]?.meals || {});
+        const pIdx = Number(btn.dataset.dayIdx);
+        const dayMeals = Number.isInteger(pIdx) && pIdx >= 0
+          ? Object.keys(state.plan?.days?.[pIdx]?.meals || {})
+          : [];
         const allEatenNow = nextEaten && dayMeals.length > 0 && dayMeals.every(k => state.dayLogs[dKey]?.[k]?.eaten);
         if (allEatenNow) triggerHaptic('success');
         render();
@@ -6527,7 +6740,8 @@
 
     document.querySelectorAll('[data-eaten-grams]').forEach(inp => {
       const commitGrams = () => {
-        const dKey = getDiaryKey(Number(inp.dataset.dayIdx));
+        const dayRef = isYmdString(inp.dataset.diaryYmd) ? inp.dataset.diaryYmd : Number(inp.dataset.dayIdx);
+        const dKey = getDiaryKey(dayRef);
         const mKey = inp.dataset.eatenGrams;
         const g = Math.max(10, Math.min(2000, Math.round(Number(inp.value) || 100)));
         if (!state.dayLogs) state.dayLogs = {};
@@ -6541,7 +6755,8 @@
 
     document.querySelectorAll('[data-eaten-mult]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
+        const dayRef = isYmdString(btn.dataset.diaryYmd) ? btn.dataset.diaryYmd : Number(btn.dataset.dayIdx);
+        const dKey = getDiaryKey(dayRef);
         const mKey = btn.dataset.mealKey;
         const mult = Number(btn.dataset.eatenMult) || 1;
         const targetG = Number(btn.dataset.targetGrams) || 0;
@@ -6554,22 +6769,24 @@
 
     document.querySelectorAll('[data-add-extra-to-meal]').forEach(btn => {
       btn.addEventListener('click', () => {
-        openExtraModal(Number(btn.dataset.dayIdx), { diaryMealKey: btn.dataset.addExtraToMeal });
+        const dayRef = isYmdString(btn.dataset.diaryYmd) ? btn.dataset.diaryYmd : Number(btn.dataset.dayIdx);
+        openExtraModal(dayRef, { diaryMealKey: btn.dataset.addExtraToMeal });
       });
     });
 
     document.querySelectorAll('[data-quick-extra]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const dIdx = Number(btn.dataset.dayIdx);
+        const dayRef = isYmdString(btn.dataset.diaryYmd) ? btn.dataset.diaryYmd : Number(btn.dataset.dayIdx);
         const item = (window.EXTRAS_DB || []).find(x => x.id === btn.dataset.quickExtra);
         if (!item) return;
-        addExtraToDay(dIdx, item, item.defaultQty);
+        addExtraToDay(dayRef, item, item.defaultQty);
       });
     });
 
     document.querySelectorAll('[data-edit-extra]').forEach(el => {
       const openHandler = () => {
-        openEditExtraModal(Number(el.dataset.dayIdx), el.dataset.editExtra);
+        const dayRef = isYmdString(el.dataset.diaryYmd) ? el.dataset.diaryYmd : Number(el.dataset.dayIdx);
+        openEditExtraModal(dayRef, el.dataset.editExtra);
       };
       el.addEventListener('click', openHandler);
       if (el.getAttribute('role') === 'button') {
@@ -6584,7 +6801,8 @@
 
     document.querySelectorAll('[data-del-extra]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const dKey = getDiaryKey(Number(btn.dataset.dayIdx));
+        const dayRef = isYmdString(btn.dataset.diaryYmd) ? btn.dataset.diaryYmd : Number(btn.dataset.dayIdx);
+        const dKey = getDiaryKey(dayRef);
         const uid = btn.dataset.delExtra;
         if (state.dayExtras && Array.isArray(state.dayExtras[dKey])) {
           const prevY = window.scrollY;
@@ -6600,10 +6818,12 @@
       openFoodCalendarModal();
     });
 
-    document.getElementById('btn-diary-my-recipes')?.addEventListener('click', openMyRecipesBookModal);
+    document.getElementById('btn-diary-my-recipes')?.addEventListener('click', () => {
+      openMyRecipesBookModal({ targetDiaryYmd: getActiveDiaryYmd(state.plan) });
+    });
 
     document.getElementById('btn-open-extra-modal')?.addEventListener('click', () => {
-      openExtraModal(state.activeDay);
+      openExtraModal(getActiveDiaryYmd(state.plan));
     });
 
     document.getElementById('toggle-promos')?.addEventListener('change', e => {
@@ -8245,7 +8465,6 @@
   function openFoodCalendarModal() {
     syncActivePlanToFoodHistory();
     const now = new Date();
-    const todayInfo = getDayDateInfo(state.activeDay || 0, state.plan);
     const pad2 = n => String(n).padStart(2, '0');
     const todayYmd = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 
@@ -8255,7 +8474,7 @@
       return state.foodHistory?.[k] || null;
     };
 
-    let selectedYmd = todayInfo?.ymd || todayYmd;
+    let selectedYmd = getActiveDiaryYmd(state.plan) || todayYmd;
     const initParts = selectedYmd.split('-').map(Number);
     let viewYear = initParts[0] || now.getFullYear();
     let viewMonth = (initParts[1] || (now.getMonth() + 1)) - 1; // 0..11
@@ -8335,7 +8554,7 @@
         <div class="panel" style="margin:0; padding:12px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
             <div style="font-weight:800; font-size:14.5px;">${selDateHuman}</div>
-            ${activePlanDayIdx >= 0 ? `<button type="button" id="btn-cal-open-day" class="link-btn" style="font-size:12.5px;">Открыть в дневнике ›</button>` : ''}
+            <button type="button" id="btn-cal-open-day" class="link-btn" style="font-size:12.5px;">Открыть в дневнике ›</button>
           </div>
           ${selHist && ((selHist.items && selHist.items.length > 0) || selHist.water > 0) ? `
             <div class="tabular" style="font-size:13px; margin-bottom:10px;">
@@ -8379,12 +8598,14 @@
         });
       });
       document.getElementById('btn-cal-open-day')?.addEventListener('click', () => {
+        state.activeDiaryDate = selectedYmd;
         if (activePlanDayIdx >= 0) {
           state.activeDay = activePlanDayIdx;
-          state.activeTab = 'diary';
-          closeRecipeModal();
-          render();
         }
+        state.activeTab = 'diary';
+        closeRecipeModal();
+        render();
+        requestAnimationFrame(() => scrollDayPillCenter(false));
       });
     };
 
@@ -8400,6 +8621,9 @@
     document.getElementById('modal-subtitle').textContent = 'Твои домашние блюда - ставь в план + корзину или в дневник';
 
     let targetDay = typeof opts.defaultDay === 'number' ? opts.defaultDay : (state.activeDay || 0);
+    const targetDiaryRef = isYmdString(opts.targetDiaryYmd)
+      ? opts.targetDiaryYmd
+      : (state.activeTab === 'diary' ? getActiveDiaryYmd(state.plan) : targetDay);
     const planDays = state.plan?.days || [];
     const availMeals = Object.keys(planDays[targetDay]?.meals || { breakfast: true, lunch: true, dinner: true });
     let targetMeal = opts.defaultMeal || (availMeals.includes('lunch') ? 'lunch' : availMeals[0]);
@@ -8507,7 +8731,7 @@
             c: Number(((rec.c || 0) * 100 / eaten).toFixed(1)),
           };
           closeRecipeModal();
-          addExtraToDay(targetDay, {
+          addExtraToDay(targetDiaryRef, {
             id: rec.id,
             name: rec.name,
             emoji: '🍳',
@@ -8978,7 +9202,10 @@
     };
     let editingCustomFoodId = null;
     let cfDraft = { name: '', qty: 40, kcal: 320, p: 0, f: 0, c: 78 };
-    let crPlanDay = Number.isInteger(dayIdx) ? dayIdx : (state.activeDay || 0);
+    const resolvedPlanIdx = isYmdString(dayIdx)
+      ? findPlanDayIndexByYmd(state.plan, dayIdx)
+      : (Number.isInteger(dayIdx) ? dayIdx : -1);
+    let crPlanDay = resolvedPlanIdx >= 0 ? resolvedPlanIdx : (state.activeDay || 0);
     const activePlanMeals = Object.keys(state.plan?.days[crPlanDay]?.meals || { breakfast: true, lunch: true, dinner: true });
     let crPlanMeal = (opts.targetMeal && activePlanMeals.includes(opts.targetMeal))
       ? opts.targetMeal
@@ -11870,7 +12097,7 @@
   }
 
   initModernGestures();
-  if (state.activeDay > 0) {
+  if (state.activeDay > 0 || state.activeTab === 'diary') {
     requestAnimationFrame(() => {
       scrollDayPillCenter(false);
     });
