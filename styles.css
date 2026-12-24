@@ -1908,10 +1908,10 @@ html.theme-dark .receipt-checkout-card {
   --active-shadow: 0 10px 22px rgba(14, 110, 70, 0.28);
 
   display: flex;
-  gap: 10px;
-  padding: 12px 18px 22px 6px;
+  gap: 8px;
+  padding: 10px 16px 18px 4px;
   margin-bottom: -10px;
-  scroll-padding-left: 6px;
+  scroll-padding-left: 4px;
   overflow-x: auto;
   scrollbar-width: none;
   background: transparent;
@@ -1941,12 +1941,12 @@ html.theme-dark .day-strip,
 .day-pill,
 .day-card {
   position: relative;
-  flex: 0 0 78px;
+  flex: 0 0 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px 8px 12px;
-  border-radius: 20px;
+  padding: 9px 5px 9px;
+  border-radius: 16px;
   border: 1px solid var(--card-border);
   background: var(--card-bg);
   color: var(--text-main);
@@ -1969,39 +1969,39 @@ html.theme-dark .day-strip,
 }
 
 .day-dow {
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .day-num {
-  font-size: 28px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.1;
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--text-main);
 }
 
 .day-date {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--text-muted);
-  margin-top: 2px;
-  line-height: 1.2;
+  margin-top: 1px;
+  line-height: 1.15;
 }
 
 .day-kcal {
-  font-size: 11px;
+  font-size: 9.5px;
   color: var(--text-muted);
-  margin-top: 10px;
+  margin-top: 6px;
   white-space: nowrap;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .day-kcal strong {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-main);
 }
@@ -2047,8 +2047,8 @@ html.theme-dark .day-strip,
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 34px;
-  height: 4px;
+  width: 28px;
+  height: 3.5px;
   border-radius: 4px 4px 0 0;
   background: var(--accent, #E67E22);
 }
@@ -2056,18 +2056,18 @@ html.theme-dark .day-strip,
 .shop-badge,
 .day-pill-shop-badge {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 24px;
-  height: 24px;
+  top: -5px;
+  right: -5px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1;
   background: var(--accent, #E67E22);
   color: #FFFFFF;
-  border: 2.5px solid var(--bg-page);
+  border: 2px solid var(--bg-page);
   z-index: 2;
 }
 
@@ -6212,9 +6212,9 @@ html.theme-dark .cart-home-fridge-img {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scroll-snap-type: x proximity;
-  padding: 12px 18px 22px 6px;
+  padding: 10px 16px 18px 4px;
   margin-bottom: -10px;
-  scroll-padding-left: 6px;
+  scroll-padding-left: 4px;
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
 }
