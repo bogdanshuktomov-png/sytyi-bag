@@ -4287,11 +4287,11 @@
                       <div class="diary-meal-name">${escapeHtml(r.name)}</div>
                       <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
                     </div>
-                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
+                    <div class="diary-meal-actions-col">
                       <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-diary-ymd="${activeYmd}" data-default-grams="${cInfo.portionCookedG}">
                         ${log.eaten ? '✓ Съел' : '○ Съел'}
                       </button>
-                      <button type="button" class="suggest-chip" style="margin:0; padding:4px 9px; font-size:11.5px; font-weight:700;" data-add-extra-to-meal="${mealKey}" data-diary-ymd="${activeYmd}">+ Добавить еду</button>
+                      <button type="button" class="suggest-chip diary-add-food-btn" data-add-extra-to-meal="${mealKey}" data-diary-ymd="${activeYmd}">+ Добавить еду</button>
                     </div>
                   </div>
                   ${renderMealExtrasBlock(mealExtras, mealKey)}
@@ -5233,15 +5233,15 @@
                 </div>
               </details>
 
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+              <div class="rem-actions-grid">
                 ${hasTgBot ? `
-                  <button id="btn-sync-tg-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px; gap:6px;">${uiIcon('push_phone')} ${remCfg.tgEnabled ? 'Обновить в боте' : 'Подключить в Telegram'}</button>
-                  <button id="btn-test-tg-rem" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест в Telegram</button>
+                  <button id="btn-sync-tg-rem" class="btn-primary rem-actions-primary" style="min-height:40px; padding:8px 14px; font-size:13.5px; gap:6px; justify-content:center;">${uiIcon('push_phone')} ${remCfg.tgEnabled ? 'Обновить в боте' : 'Подключить в Telegram'}</button>
+                  <button id="btn-test-tg-rem" class="btn-secondary" style="gap:6px; justify-content:center;">${uiIcon('bell')} Тест в Telegram</button>
                 ` : `
-                  <button id="btn-sync-push-rem" class="btn-primary" style="width:auto; min-height:38px; padding:8px 14px; font-size:13.5px; gap:6px;">${uiIcon('push_phone')} ${remCfg.pushEnabled ? 'Обновить расписание' : 'Включить Push'}</button>
-                  <button id="btn-test-notify" class="btn-secondary" style="gap:6px;">${uiIcon('bell')} Тест пуша</button>
+                  <button id="btn-sync-push-rem" class="btn-primary rem-actions-primary" style="min-height:40px; padding:8px 14px; font-size:13.5px; gap:6px; justify-content:center;">${uiIcon('push_phone')} ${remCfg.pushEnabled ? 'Обновить расписание' : 'Включить Push'}</button>
+                  <button id="btn-test-notify" class="btn-secondary" style="gap:6px; justify-content:center;">${uiIcon('bell')} Тест пуша</button>
                 `}
-                <button id="btn-download-ics" class="btn-secondary" style="gap:6px;">${uiIcon('calendar')} В Календарь (.ics)</button>
+                <button id="btn-download-ics" class="btn-secondary" style="gap:6px; justify-content:center;">${uiIcon('calendar')} В Календарь (.ics)</button>
               </div>
 
               <details class="ics-help" style="margin-top:8px;">
@@ -5289,9 +5289,9 @@
     const cur = Math.max(1, Math.min(60, Math.round(Number(currentDays) || 7)));
     const daysUntilSunday = Math.max(1, Math.min(7, 7 - getTodayWeekIndex()));
     const presets = [
-      { days: daysUntilSunday, label: `До конца недели (${daysUntilSunday} дн.)` },
-      { days: 7, label: 'Неделя (7 дн.)' },
-      { days: 30, label: 'Месяц (30 дн.)' },
+      { days: daysUntilSunday, label: `До конца нед. (${daysUntilSunday} д.)` },
+      { days: 7, label: 'Неделя (7 д.)' },
+      { days: 30, label: 'Месяц (30 д.)' },
     ];
     const tags = { 7: 'неделя', 14: '2 нед.', 21: '3 нед.', 30: 'месяц', 45: '1,5 мес.', 60: '2 мес.' };
     let itemsHtml = '';
@@ -5567,8 +5567,8 @@
       <div class="settings-v2-seg">
         ${[
           { id: 'auto', label: 'Авто' },
-          { id: 'light', label: `${uiIcon('theme_light')} Светлая` },
-          { id: 'dark', label: `${uiIcon('theme_dark')} Тёмная` },
+          { id: 'light', label: `<svg class="theme-seg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg> Светлая` },
+          { id: 'dark', label: `<svg class="theme-seg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Тёмная` },
         ].map(t => `<button type="button" class="pill-btn ${(state.themeMode || 'auto') === t.id ? 'active' : ''}" data-theme-mode="${t.id}">${t.label}</button>`).join('')}
       </div>
 
@@ -5588,7 +5588,7 @@
       <div class="panel donate-stars-panel" style="margin-top:12px; background:linear-gradient(135deg, #FFFBF3 0%, #FFF6E6 100%); border-color:#F2DFC0;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
           <div style="font-weight:800; font-size:15.5px; color:var(--ink); display:flex; align-items:center; gap:7px;">${uiIcon('gift_star', 'ui-icon-md')} Поддержать проект</div>
-          <span style="font-size:11.5px; font-weight:800; color:#B45309; background:#FEF3C7; padding:3px 8px; border-radius:999px;">Telegram Stars</span>
+          <span class="donate-stars-badge">Telegram Stars</span>
         </div>
         <div style="font-size:13px; color:var(--ink-muted); line-height:1.4; margin-bottom:12px;">
           «Сытый Бэг» полностью бесплатный и без рекламы. Если приложение помогает экономить время и бюджет - можно угостить автора кофе!
@@ -8412,7 +8412,7 @@
     {
       id: '5_full',
       title: '5 приёмов',
-      sub: 'Завтрак · 2-й завтр. · Обед · Полдник · Ужин',
+      sub: 'Завтр. · 2-й · Обед · Полдник · Ужин',
       meals: { breakfast: true, second_breakfast: true, lunch: true, lunch_2: false, snack: false, afternoon_snack: true, dinner: true },
     },
   ];
