@@ -1201,8 +1201,13 @@
               profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
               _updatedAt: cloudTs || Date.now(),
             });
+            state.activeDiaryDate = getTodayYmd();
+            if (state.plan?.days?.length) {
+              state.activeDay = findTodayPlanIndex(state.plan);
+            }
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
             render();
+            requestAnimationFrame(() => scrollDayPillCenter(false));
             if (state.plan) showToast('☁️ План синхронизирован из Telegram');
           } catch (_) {}
         });
@@ -3706,18 +3711,14 @@
   }
 
   function renderMenuTab(plan, summary) {
-    const dayIdx = state.activeDay;
-    const day = plan.days[dayIdx] || plan.days[0];
-    const daySum = summary.daySummaries[dayIdx];
+    const activeYmd = getActiveDiaryYmd(plan);
+    const planDayIdx = findPlanDayIndexByYmd(plan, activeYmd);
+    const hasActivePlanDay = planDayIdx >= 0 && Boolean(plan.days[planDayIdx]);
     const promos = state.usePromos ? summary.promos : null;
     const storeFactor = window.RationEngine.getStorePriceFactor(summary.store);
-    const carryKeys = new Set(Object.keys(state.profile.carryoverStock || {}).filter(k => state.profile.carryoverStock[k] > 0));
-    const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
     const mCtx = getActiveMemberContext(plan);
     const relMult = mCtx.relMult;
-    const dKey = getDiaryKey(dayIdx, mCtx.mIdx);
-    const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
-    const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
+    const boosters = hasActivePlanDay ? window.RationEngine.getMemberDailyBoosters(state.profile, planDayIdx) : [];
 
     const useWebAnim = Boolean(state._useWebAnimDayFlip);
     const swipeDirCls = useWebAnim
@@ -3726,10 +3727,36 @@
           ? 'slide-from-left'
           : (state.daySlideDir === 'right' ? 'slide-from-right' : ''));
 
-    const renderDaySlideHtml = (targetIdx, isPeek = false) => {
-      const day = plan.days[targetIdx] || plan.days[0];
+    const renderDaySlideHtml = (targetYmd, isPeek = false) => {
+      const targetIdx = findPlanDayIndexByYmd(plan, targetYmd);
+      const dateMeta = getDateMeta(targetYmd);
+      if (targetIdx < 0 || !plan.days[targetIdx] || !summary.daySummaries[targetIdx]) {
+        const emptyHtml = `
+          <div class="menu-day-header-row">
+            <h2 class="day-heading">${escapeHtml(dateMeta.dayName)} <span style="font-size:15px; font-weight:700; color:var(--ink-muted);">${dateMeta.dateStr}</span></h2>
+            ${!dateMeta.isToday ? `<button type="button" class="diary-today-jump-btn" data-diary-ymd="${getTodayYmd()}">Сегодня</button>` : ''}
+          </div>
+          <div class="panel menu-empty-day-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+              <span class="diary-unplanned-badge">Меню не рассчитывалось</span>
+              <span style="font-size:12px; color:var(--ink-muted); font-weight:700;">${dateMeta.dayShort}, ${dateMeta.dateStr}</span>
+            </div>
+            <div style="font-weight:800; font-size:16px; color:var(--ink); margin-bottom:5px;">На этот день нет рассчитанного меню</div>
+            <div style="font-size:13px; color:var(--ink-muted); line-height:1.45; margin-bottom:14px;">
+              Можешь открыть этот день в Дневнике и свободно добавлять свои блюда и перекусы, или рассчитать новый рацион.
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button type="button" class="btn-primary" data-goto-diary-ymd="${targetYmd}" style="justify-content:center; min-height:42px; font-size:13px; padding:8px 10px;">🔥 В Дневник</button>
+              <button type="button" class="btn-secondary" data-regen-menu-today="1" style="justify-content:center; min-height:42px; font-size:13px; padding:8px 10px;">✨ Рассчитать меню</button>
+            </div>
+          </div>
+        `;
+        return isPeek ? emptyHtml.replace(/\sid="[^"]+"/g, '') : emptyHtml;
+      }
+
+      const day = plan.days[targetIdx];
       const daySum = summary.daySummaries[targetIdx];
-      const dKey = getDiaryKey(targetIdx, mCtx.mIdx);
+      const dKey = getDiaryKey(targetYmd, mCtx.mIdx);
       const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
       const html = `
         <div class="menu-day-header-row">
@@ -3877,7 +3904,7 @@
     };
 
     return `
-      ${renderDayPills(plan, summary, dayIdx, relMult)}
+      ${renderDiaryDatePills(plan, summary, activeYmd, relMult, mCtx.mIdx)}
 
       ${mCtx.hasMembers ? `
         <div class="family-shares-bar family-shares-compact tabular">
@@ -3890,43 +3917,44 @@
       ` : ''}
 
       ${(() => {
+        const prevYmd = addDaysYmd(activeYmd, -1);
+        const nextYmd = addDaysYmd(activeYmd, 1);
         window._pendingMenuPeeksInjector = useWebAnim ? () => {
           const track = document.getElementById('menu-swipe-area');
-          if (!track || state.activeTab !== 'menu' || state.activeDay !== dayIdx) return;
+          if (!track || state.activeTab !== 'menu' || getActiveDiaryYmd(state.plan) !== activeYmd) return;
           if (track.querySelector('.menu-carousel-peek')) return;
-          if (dayIdx > 0) {
-            const prevEl = document.createElement('div');
-            prevEl.className = 'menu-carousel-peek is-prev';
-            prevEl.setAttribute('aria-hidden', 'true');
-            prevEl.setAttribute('inert', '');
-            prevEl.innerHTML = renderDaySlideHtml(dayIdx - 1, true);
-            track.insertBefore(prevEl, track.firstChild);
-          }
-          if (dayIdx < plan.days.length - 1) {
-            const nextEl = document.createElement('div');
-            nextEl.className = 'menu-carousel-peek is-next';
-            nextEl.setAttribute('aria-hidden', 'true');
-            nextEl.setAttribute('inert', '');
-            nextEl.innerHTML = renderDaySlideHtml(dayIdx + 1, true);
-            track.appendChild(nextEl);
-          }
+          const prevEl = document.createElement('div');
+          prevEl.className = 'menu-carousel-peek is-prev';
+          prevEl.setAttribute('aria-hidden', 'true');
+          prevEl.setAttribute('inert', '');
+          prevEl.innerHTML = renderDaySlideHtml(prevYmd, true);
+          track.insertBefore(prevEl, track.firstChild);
+
+          const nextEl = document.createElement('div');
+          nextEl.className = 'menu-carousel-peek is-next';
+          nextEl.setAttribute('aria-hidden', 'true');
+          nextEl.setAttribute('inert', '');
+          nextEl.innerHTML = renderDaySlideHtml(nextYmd, true);
+          track.appendChild(nextEl);
         } : null;
         return `
           <div class="menu-carousel-viewport">
             <div id="menu-swipe-area" class="menu-swipe-area menu-carousel-track ${swipeDirCls}">
-              ${!useWebAnim && dayIdx > 0 ? `<div class="menu-carousel-peek is-prev" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx - 1, true)}</div>` : ''}
-              <div class="menu-carousel-active">${renderDaySlideHtml(dayIdx, false)}</div>
-              ${!useWebAnim && dayIdx < plan.days.length - 1 ? `<div class="menu-carousel-peek is-next" aria-hidden="true" inert>${renderDaySlideHtml(dayIdx + 1, true)}</div>` : ''}
+              ${!useWebAnim ? `<div class="menu-carousel-peek is-prev" aria-hidden="true" inert>${renderDaySlideHtml(prevYmd, true)}</div>` : ''}
+              <div class="menu-carousel-active">${renderDaySlideHtml(activeYmd, false)}</div>
+              ${!useWebAnim ? `<div class="menu-carousel-peek is-next" aria-hidden="true" inert>${renderDaySlideHtml(nextYmd, true)}</div>` : ''}
             </div>
           </div>
         `;
       })()}
 
-      <div style="margin-top:10px;">
-        <button type="button" id="btn-menu-add-meal" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; border-style:dashed;">
-          ➕ Добавить приём пищи в этот день
-        </button>
-      </div>
+      ${hasActivePlanDay ? `
+        <div style="margin-top:10px;">
+          <button type="button" id="btn-menu-add-meal" class="btn-secondary" style="width:100%; justify-content:center; min-height:42px; font-weight:800; border-style:dashed;">
+            ➕ Добавить приём пищи в этот день
+          </button>
+        </div>
+      ` : ''}
 
       ${boosters.length > 0 ? `
         <div class="boosters-card">
@@ -5643,8 +5671,10 @@
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
         resetOwnedFromFridge();
         state.activeDay = 0;
+        state.activeDiaryDate = getTodayYmd();
         state.activeTab = 'menu';
         render();
+        requestAnimationFrame(() => scrollDayPillCenter(false));
         const found = MEAL_REGIME_PRESETS.find(x => x.id === presetId);
         showToast(`🍽️ Режим «${found?.title || presetId}» применён - меню обновлено!`);
       });
@@ -5673,8 +5703,10 @@
       });
       resetOwnedFromFridge();
       state.activeDay = 0;
+      state.activeDiaryDate = getTodayYmd();
       state.activeTab = 'menu';
       render();
+      requestAnimationFrame(() => scrollDayPillCenter(false));
       showToast(restoredCount > 0
         ? `Меню обновлено (сохранили ${restoredCount} закреплённых блюд 🔒)`
         : `Обновили блюда в меню на цикл ${state.weekNumber}`);
@@ -6202,12 +6234,13 @@
       let ghostEl = null;
 
       if (!reduceMotion) {
-        const currentActive = document.getElementById('diary-swipe-area');
+        const currentActive = document.querySelector('#menu-swipe-area .menu-carousel-active')
+          || document.getElementById('diary-swipe-area');
         if (currentActive) {
           ghostEl = currentActive.cloneNode(true);
           ghostEl.removeAttribute('id');
           ghostEl.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-          ghostEl.classList.remove('slide-from-right', 'slide-from-left');
+          ghostEl.classList.remove('slide-from-right', 'slide-from-left', 'menu-carousel-active');
           ghostEl.classList.add('day-flip-ghost');
           ghostEl.setAttribute('aria-hidden', 'true');
           ghostEl.setAttribute('inert', '');
@@ -6223,8 +6256,10 @@
       render();
       state._useWebAnimDayFlip = false;
 
-      const viewport = document.querySelector('.diary-carousel-viewport');
-      const incomingEl = document.getElementById('diary-swipe-area');
+      const viewport = document.querySelector('.menu-carousel-viewport')
+        || document.querySelector('.diary-carousel-viewport');
+      const incomingEl = document.querySelector('#menu-swipe-area .menu-carousel-active')
+        || document.getElementById('diary-swipe-area');
       if (!reduceMotion && viewport && incomingEl && typeof incomingEl.animate === 'function') {
         viewport.querySelectorAll('.day-flip-ghost').forEach(g => g.remove());
         if (_dayFlipGhostTimer) {
@@ -6254,6 +6289,11 @@
           incomingEl.style.removeProperty('z-index');
           if (ghostEl && ghostEl.parentNode) ghostEl.remove();
           state.daySlideDir = null;
+          if (typeof window._pendingMenuPeeksInjector === 'function') {
+            const fn = window._pendingMenuPeeksInjector;
+            window._pendingMenuPeeksInjector = null;
+            fn();
+          }
         };
         requestAnimationFrame(() => {
           const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -6270,6 +6310,10 @@
           inAnim.onfinish = cleanup;
           _dayFlipGhostTimer = setTimeout(cleanup, 360);
         });
+      } else if (typeof window._pendingMenuPeeksInjector === 'function') {
+        const fn = window._pendingMenuPeeksInjector;
+        window._pendingMenuPeeksInjector = null;
+        fn();
       }
 
       const activePill = document.querySelector('.day-pill.active');
@@ -6288,6 +6332,30 @@
           switchDiaryDateWithFlip(btn.dataset.diaryYmd);
         });
       }
+    });
+
+    document.querySelectorAll('[data-goto-diary-ymd]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ymd = btn.dataset.gotoDiaryYmd;
+        if (isYmdString(ymd)) state.activeDiaryDate = ymd;
+        state.activeTab = 'diary';
+        render();
+        window.scrollTo(0, 0);
+        requestAnimationFrame(() => scrollDayPillCenter(false));
+      });
+    });
+
+    document.querySelectorAll('[data-regen-menu-today]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
+        resetOwnedFromFridge();
+        state.activeDay = 0;
+        state.activeDiaryDate = getTodayYmd();
+        state.activeTab = 'menu';
+        render();
+        requestAnimationFrame(() => scrollDayPillCenter(false));
+        showToast('✨ Рассчитали новое меню начиная с сегодняшнего дня!');
+      });
     });
 
     // Бесконечная прокрутка рулетки дней в Дневнике влево и вправо без ограничений
@@ -6380,10 +6448,10 @@
       });
     }
 
-    // Интерактивный 60fps 1-в-1 свайп влево / вправо между днями недели (Меню и Дневник)
+    // Интерактивный 60fps 1-в-1 свайп влево / вправо между днями (Меню и Дневник — без ограничений по датам)
     const swipeArea = document.getElementById('menu-swipe-area') || document.getElementById('diary-swipe-area');
-    const isDiarySwipe = swipeArea?.id === 'diary-swipe-area';
-    if (swipeArea && (isDiarySwipe || state.plan?.days?.length > 1)) {
+    const isDiarySwipe = Boolean(swipeArea && (swipeArea.id === 'diary-swipe-area' || swipeArea.id === 'menu-swipe-area'));
+    if (swipeArea) {
       let touchStartX = 0;
       let touchStartY = 0;
       let touchStartTime = 0;
@@ -7048,6 +7116,7 @@
       state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
       resetOwnedFromFridge();
       state.activeDay = 0;
+      state.activeDiaryDate = getTodayYmd();
       state.activeTab = 'menu';
       const frSets = window.RationEngine.buildFridgeFreshnessSets(state.profile);
       const hasPriority = frSets.urgentSet.size > 0 || frSets.soonSet.size > 0;
@@ -7476,6 +7545,7 @@
           isBatchCookDay: false,
         };
         state.activeDay = selectedDay;
+        state.activeDiaryDate = getDayDateInfo(selectedDay, state.plan).ymd;
         state.activeTab = 'menu';
         closeRecipeModal();
         haptic('medium');
@@ -8712,6 +8782,7 @@
           if (!rec || !state.plan?.days?.[targetDay]) return;
           putRecipeIntoPlanSlot(targetDay, targetMeal, rec.id);
           state.activeDay = targetDay;
+          state.activeDiaryDate = getDayDateInfo(targetDay, state.plan).ymd;
           state.activeTab = 'menu';
           closeRecipeModal();
           render();
@@ -10579,6 +10650,7 @@
             isSoupPotRepeat: false,
           };
           state.activeDay = crPlanDay;
+          state.activeDiaryDate = getDayDateInfo(crPlanDay, state.plan).ymd;
           state.activeTab = 'menu';
           closeRecipeModal();
           render();
@@ -10901,6 +10973,7 @@
         if (state.plan?.days?.[crPlanDay]) {
           putRecipeIntoPlanSlot(crPlanDay, crPlanMeal, newPlanRecipe.id);
           state.activeDay = crPlanDay;
+          state.activeDiaryDate = getDayDateInfo(crPlanDay, state.plan).ymd;
           state.activeTab = 'menu';
         }
         closeRecipeModal();
@@ -12097,7 +12170,7 @@
   }
 
   initModernGestures();
-  if (state.activeDay > 0 || state.activeTab === 'diary') {
+  if (state.view === 'dashboard') {
     requestAnimationFrame(() => {
       scrollDayPillCenter(false);
     });

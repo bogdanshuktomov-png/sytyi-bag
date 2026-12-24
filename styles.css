@@ -2124,6 +2124,12 @@ html.theme-dark .day-pill-shop-badge {
   margin-top: 2px;
 }
 
+.menu-empty-day-card {
+  margin: 0;
+  padding: 16px;
+  border-style: dashed;
+}
+
 /* Food history calendar modal */
 .food-cal-nav {
   display: flex;
