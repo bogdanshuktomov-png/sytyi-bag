@@ -2075,12 +2075,12 @@
       state._animateCards = false;
       bindDashboardEvents();
       animateDiaryRing(root, !sameTabRender);
-      const newBars = root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill');
+      const newBars = root.querySelectorAll('.diary-bar-fill, .macro-bar-fill, .store-progress-fill, .quality-bar-fill');
       if (newBars.length) {
         const targetWidths = Array.from(newBars).map(el => el.style.width);
         let needsAnim = false;
         newBars.forEach((el, i) => {
-          const prev = prevBarWidths[i];
+          const prev = sameTabRender ? prevBarWidths[i] : '0%';
           if (prev !== undefined && prev !== targetWidths[i]) {
             el.style.width = prev;
             needsAnim = true;
@@ -4053,7 +4053,7 @@
 
       <div class="diary-panel tabular">
         <div class="diary-head diary-head-compact">
-          <div class="diary-title" style="display:flex; align-items:center; gap:5px;">🔥 <span class="day-heading is-sm">КБЖУ</span>${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
+          <div class="diary-title" style="display:flex; align-items:center; gap:6px;">${uiIcon('flame', 'ui-icon-md')} <span class="day-heading is-sm">КБЖУ</span>${activeMember ? ` · ${escapeHtml(activeMember.name)}` : ''}</div>
           <div class="diary-head-pills">
             <button type="button" id="btn-open-food-calendar" class="diary-head-chip" style="cursor:pointer; font-weight:800; border-color:rgba(22,138,86,0.35); color:var(--brand); background:var(--brand-soft); display:inline-flex; align-items:center; gap:4px;">${uiIcon('calendar')} Календарь</button>
             <span class="diary-head-chip ${fact.remaining.kcal < 0 ? 'is-over' : 'is-brand'}">${fact.remaining.kcal >= 0 ? `ост. ${fact.remaining.kcal} ккал` : `+${Math.abs(fact.remaining.kcal)} ккал`}</span>
@@ -4183,7 +4183,7 @@
             <div class="panel" style="margin:0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
               <div>
                 <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; display:flex; align-items:center; gap:5px;">${uiIcon('water_glass')} Вода</div>
-                <div class="tabular" style="font-size:15px; font-weight:800; color:${wCups >= wGoal ? 'var(--brand)' : 'var(--ink)'};">${wCups} / ${wGoal} <span style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">ст.</span></div>
+                <div class="tabular ${state._waterPopAnim ? 'water-pop-anim' : ''}" style="font-size:15px; font-weight:800; color:${wCups >= wGoal ? 'var(--brand)' : 'var(--ink)'};">${wCups} / ${wGoal} <span style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">ст.</span></div>
               </div>
               <div style="display:flex; gap:4px;">
                 <button type="button" class="ing-step-btn" data-water-step="-1" data-diary-ymd="${activeYmd}" aria-label="Меньше воды">−</button>
@@ -4972,9 +4972,9 @@
 
     const weightTrendCardHtml = `
       <div class="panel" style="margin-bottom:0;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-          <h3 style="margin:0; font-size:17px; font-weight:700; display:flex; align-items:center; gap:6px;">📉 Динамика веса и тренд КБЖУ</h3>
-          <button type="button" id="btn-analytics-log-weight" class="btn-secondary" style="min-height:32px; padding:4px 10px; font-size:12px; font-weight:800;">⚖️ Записать вес</button>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:nowrap;">
+          <h3 style="margin:0; font-size:16.5px; font-weight:800; display:flex; align-items:center; gap:7px; min-width:0;">${uiIcon('trend_up', 'ui-icon-md')} <span>Динамика веса</span></h3>
+          <button type="button" id="btn-analytics-log-weight" class="btn-secondary" style="min-height:32px; padding:5px 10px; font-size:12px; font-weight:800; flex-shrink:0; gap:5px;">${uiIcon('scale_weight')} Записать</button>
         </div>
         ${wHistSorted.length >= 2 ? `
           <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;" class="tabular">
@@ -5780,8 +5780,10 @@
         const cur = Math.max(0, Number(state.waterLogs[wKey]) || 0);
         const next = Math.max(0, Math.min(20, cur + delta));
         state.waterLogs[wKey] = next;
+        state._waterPopAnim = true;
         saveState();
         render();
+        state._waterPopAnim = false;
         if (next === 8 && cur < 8) {
           showToast('💧 Норма воды (8 стаканов) выполнена!');
         }
@@ -5994,7 +5996,7 @@
         pill.style.transition = 'none';
         placePill(prevBtn);
         void pill.offsetWidth;
-        pill.style.transition = 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s ease, opacity 0.18s ease';
+        pill.style.transition = 'transform 0.36s cubic-bezier(0.32, 1.24, 0.44, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s ease, opacity 0.18s ease';
         placePill(activeBtn);
       } else {
         pill.style.transition = 'none';
