@@ -152,6 +152,85 @@ window.RationEngine = (() => {
     return out;
   }
 
+  // Сроки свежести скоропортящихся продуктов (в днях) для приоритета в ближайшие дни меню
+  const PERISHABLE_SHELF_DAYS = {
+    // Мясо, птица, фарш, свежая рыба (1–2 дня)
+    chicken_breast: 2, chicken_thigh: 2, chicken_drumstick: 2, chicken_liver: 2,
+    turkey_fillet: 2, beef: 2, beef_mince: 2, chicken_mince: 2,
+    pork_loin: 2, pork_neck: 2, pork_mince: 2,
+    salmon: 2, cod: 2, herring: 2,
+    // Зелень, шпинат, грибы (1–2 дня)
+    greens: 2, spinach: 2, mushrooms: 2,
+    // Молочка и мягкие сыры (3 дня)
+    cottage_cheese: 3, cottage_cheese_05: 3, cottage_cheese_9: 3,
+    milk: 3, milk_05: 3, kefir: 3, ryazhenka: 3,
+    greek_yogurt: 3, greek_yogurt_2: 3, sour_cream: 3, sour_cream_10: 3,
+    cream: 3, mozzarella: 3, cream_cheese: 3, feta: 3, tofu: 3,
+    // Хлеб и свежая выпечка (3 дня)
+    bread: 3, rye_bread: 3, lavash: 3, tortilla: 3,
+    // Свежие мягкие овощи, фрукты и мясная гастрономия (3–4 дня)
+    avocado: 3, radish: 3, banana: 3,
+    tomato: 4, cucumber: 4, chinese_cabbage: 4, bell_pepper: 4,
+    zucchini: 4, eggplant: 4, broccoli: 4, cauliflower: 4, celery: 4,
+    pear: 4, kiwi: 4, ham: 4, sausages: 4,
+  };
+
+  const FRESHNESS_META = {
+    urgent: { level: 'urgent', daysLabel: '1–2 дн.', shortLabel: 'Срочно', rank: 0 },
+    soon: { level: 'soon', daysLabel: '3–4 дн.', shortLabel: 'Скоро', rank: 1 },
+    fresh: { level: 'fresh', daysLabel: '5+ дн.', shortLabel: 'Свежее', rank: 2 },
+  };
+
+  function getIngredientShelfInfo(ingId) {
+    const days = PERISHABLE_SHELF_DAYS[ingId];
+    if (!days) {
+      return { perishable: false, defaultDays: 14, defaultLevel: 'fresh' };
+    }
+    return {
+      perishable: true,
+      defaultDays: days,
+      defaultLevel: days <= 2 ? 'urgent' : 'soon',
+    };
+  }
+
+  function getFridgeItemFreshness(ingId, freshnessMap = null) {
+    const shelf = getIngredientShelfInfo(ingId);
+    const manual = freshnessMap && typeof freshnessMap === 'object' ? freshnessMap[ingId] : null;
+    const validManual = manual === 'urgent' || manual === 'soon' || manual === 'fresh' ? manual : null;
+    const level = validManual || shelf.defaultLevel;
+    return {
+      ...FRESHNESS_META[level],
+      isPerishable: shelf.perishable,
+      isManual: Boolean(validManual),
+      defaultDays: shelf.defaultDays,
+    };
+  }
+
+  function cycleFridgeFreshnessLevel(currentLevel) {
+    if (currentLevel === 'urgent') return 'soon';
+    if (currentLevel === 'soon') return 'fresh';
+    return 'urgent';
+  }
+
+  function buildFridgeFreshnessSets(profile) {
+    const map = profile?.fridgeFreshness || {};
+    const allIds = new Set([
+      ...(profile?.fridgeIds || []),
+      ...Object.keys(profile?.carryoverStock || {}).filter(k => (profile.carryoverStock[k] || 0) > 0),
+    ]);
+    const urgentIds = [];
+    const soonIds = [];
+    for (const id of allIds) {
+      const info = getFridgeItemFreshness(id, map);
+      if (info.level === 'urgent') urgentIds.push(id);
+      else if (info.level === 'soon') soonIds.push(id);
+    }
+    const urgentSet = expandFridgeIds(urgentIds);
+    const soonSet = expandFridgeIds(soonIds);
+    urgentSet.forEach(id => soonSet.delete(id));
+    return { urgentSet, soonSet };
+  }
+
   function roundMoneyVal(val, countryId = 'ru') {
     const meta = getCountryMeta(countryId);
     if (meta.priceScale < 0.1) {
@@ -1310,6 +1389,8 @@ window.RationEngine = (() => {
       ]),
       swipeCatBias: buildSwipeCatBias(profile),
     };
+    const freshnessSets = buildFridgeFreshnessSets(profile);
+    const usedPerishableCounts = {};
 
     for (let d = 0; d < 7; d++) {
       // Какие слоты фиксированы из вчерашней кастрюли супа или batch cooking
@@ -1386,6 +1467,26 @@ window.RationEngine = (() => {
             if (m === 'dinner') {
               baseScore += getDinnerSatietyBonus(r, profile);
             }
+            if (freshnessSets.urgentSet.size > 0 || freshnessSets.soonSet.size > 0) {
+              let pBonus = 0;
+              const seenIng = new Set();
+              for (const ing of (r.ingredients || [])) {
+                if (seenIng.has(ing.id)) continue;
+                seenIng.add(ing.id);
+                const usedN = usedPerishableCounts[ing.id] || 0;
+                if (freshnessSets.urgentSet.has(ing.id)) {
+                  if (d === 0) pBonus += usedN === 0 ? 58 : (usedN === 1 ? 26 : 10);
+                  else if (d === 1) pBonus += usedN === 0 ? 46 : (usedN === 1 ? 18 : 6);
+                  else if (d === 2) pBonus += usedN === 0 ? 24 : 4;
+                  else pBonus -= 10;
+                } else if (freshnessSets.soonSet.has(ing.id)) {
+                  if (d <= 1) pBonus += usedN === 0 ? 28 : (usedN === 1 ? 12 : 4);
+                  else if (d <= 3) pBonus += usedN === 0 ? 22 : (usedN === 1 ? 8 : 2);
+                  else pBonus -= 5;
+                }
+              }
+              baseScore += Math.max(-25, Math.min(125, pBonus));
+            }
             return { recipe: r, baseScore };
           })
           .sort((a, b) => b.baseScore - a.baseScore)
@@ -1455,7 +1556,12 @@ window.RationEngine = (() => {
         const isRepeat = Boolean(fixedMeals[m]) && !isSoupRepeat;
         if (!isRepeat && !isSoupRepeat) {
           usedCounts[chosen.id] = (usedCounts[chosen.id] || 0) + 1;
-          (chosen.ingredients || []).forEach(ing => usedIngs.add(ing.id));
+          (chosen.ingredients || []).forEach(ing => {
+            usedIngs.add(ing.id);
+            if (freshnessSets.urgentSet.has(ing.id) || freshnessSets.soonSet.has(ing.id)) {
+              usedPerishableCounts[ing.id] = (usedPerishableCounts[ing.id] || 0) + 1;
+            }
+          });
           if ((m === 'lunch' || m === 'dinner') && getSoupShelfLife(chosen)) {
             soupPotsUsed += 1;
             lastSoupDay = d;
@@ -1654,6 +1760,8 @@ window.RationEngine = (() => {
       ]),
       swipeCatBias: buildSwipeCatBias(profile),
     };
+    const freshnessSets = buildFridgeFreshnessSets(profile);
+    const usedPerishableCounts = {};
     const sorted = [...list].sort((a, b) =>
       scoreRecipe(b, profile, storeFactor, targetMealCost, usedCounts, promos, null, precomputedScoreCtx) -
       scoreRecipe(a, profile, storeFactor, targetMealCost, usedCounts, promos, null, precomputedScoreCtx)
@@ -2448,7 +2556,12 @@ window.RationEngine = (() => {
         };
       }
     });
-    const nextWeekLeftovers = Object.values(nextWeekLeftoversMap).sort((a, b) => b.value - a.value);
+    const nextWeekLeftovers = Object.values(nextWeekLeftoversMap)
+      .map(item => ({
+        ...item,
+        freshness: getFridgeItemFreshness(item.id, profile?.fridgeFreshness),
+      }))
+      .sort((a, b) => (a.freshness.rank - b.freshness.rank) || (b.value - a.value));
     const nextWeekLeftoversTotal = nextWeekLeftovers.reduce((s, i) => s + i.value, 0);
 
     const exactCartTotal = roundMoneyVal(shoppingList.reduce((sum, i) => sum + i.price, 0), storeCid);
@@ -2920,7 +3033,7 @@ window.RationEngine = (() => {
     const dislikes = profile.dislikes || [];
 
     const byId = {};
-    Object.entries(day.meals).forEach(([mKey, entry]) => {
+    Object.entries((day && day.meals) || {}).forEach(([mKey, entry]) => {
       if (!entry || entry.skipped) return;
       // Если блюдо уже сварено заранее (повтор из кастрюли или заготовки), размораживать ничего не нужно
       if (entry.isSoupPotRepeat || entry.isBatchRepeat) return;
@@ -2975,7 +3088,7 @@ window.RationEngine = (() => {
     let kcal = 0, p = 0, f = 0, c = 0;
     const meals = [];
 
-    Object.entries(day.meals).forEach(([mKey, entry]) => {
+    Object.entries((day && day.meals) || {}).forEach(([mKey, entry]) => {
       if (!entry || entry.skipped) return;
       const rawR = findRecipe(entry.recipeId, customRecipes);
       if (!rawR) return;
@@ -3121,7 +3234,7 @@ window.RationEngine = (() => {
     const logs = (dayLogs && dayLogs[dayIndex]) || {};
     const extras = (dayExtras && dayExtras[dayIndex]) || [];
 
-    Object.entries(day.meals).forEach(([mKey, entry]) => {
+    Object.entries((day && day.meals) || {}).forEach(([mKey, entry]) => {
       if (!entry || entry.skipped) return;
       const raw = findRecipe(entry.recipeId, customRecipes);
       if (!raw) return;
@@ -3912,6 +4025,10 @@ window.RationEngine = (() => {
     getStorePriceFactor,
     getStoreCategoryFactor,
     expandFridgeIds,
+    getIngredientShelfInfo,
+    getFridgeItemFreshness,
+    cycleFridgeFreshnessLevel,
+    buildFridgeFreshnessSets,
     formatMoney,
     findRecipe,
     calcIngMacros,

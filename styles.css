@@ -9369,6 +9369,212 @@ html.theme-dark .fridge-v2-cat-tab.active {
   font-weight: 800;
 }
 
+/* Индикаторы свежести скоропортящихся продуктов во вкладке «Остатки» */
+.leftover-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.fridge-freshness-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(230, 126, 34, 0.08);
+  border: 1px solid rgba(230, 126, 34, 0.22);
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--ink);
+}
+
+.fridge-freshness-hint .freshness-dot {
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+html.theme-dark .fridge-freshness-hint {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(251, 191, 36, 0.26);
+}
+
+.freshness-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.freshness-dot.is-urgent {
+  background: #DC2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+
+.freshness-dot.is-soon {
+  background: #D97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.18);
+}
+
+.freshness-dot.is-fresh {
+  background: #168A56;
+  box-shadow: 0 0 0 2px rgba(22, 138, 86, 0.16);
+}
+
+html.theme-dark .freshness-dot.is-urgent {
+  background: #F87171;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.22);
+}
+
+html.theme-dark .freshness-dot.is-soon {
+  background: #FBBF24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22);
+}
+
+html.theme-dark .freshness-dot.is-fresh {
+  background: #34D399;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.22);
+}
+
+.freshness-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.freshness-pill:active {
+  transform: scale(0.95);
+}
+
+.freshness-pill.is-urgent {
+  background: rgba(220, 38, 38, 0.10);
+  border-color: rgba(220, 38, 38, 0.24);
+  color: #B91C1C;
+}
+
+.freshness-pill.is-soon {
+  background: rgba(217, 119, 6, 0.11);
+  border-color: rgba(217, 119, 6, 0.26);
+  color: #B45309;
+}
+
+.freshness-pill.is-fresh {
+  background: rgba(22, 138, 86, 0.10);
+  border-color: rgba(22, 138, 86, 0.22);
+  color: #168A56;
+}
+
+html.theme-dark .freshness-pill.is-urgent {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #FCA5A5;
+}
+
+html.theme-dark .freshness-pill.is-soon {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.34);
+  color: #FCD34D;
+}
+
+html.theme-dark .freshness-pill.is-fresh {
+  background: rgba(52, 211, 153, 0.15);
+  border-color: rgba(52, 211, 153, 0.30);
+  color: #6EE7B7;
+}
+
+.fridge-freshness-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.fridge-freshness-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fridge-freshness-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.fridge-freshness-sub {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  line-height: 1.32;
+}
+
+.fridge-freshness-count {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  flex-shrink: 0;
+}
+
+html.theme-dark .fridge-freshness-count {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6EE7B7;
+}
+
+.fridge-freshness-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fridge-freshness-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.fridge-freshness-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fridge-chip .freshness-dot {
+  margin-left: 2px;
+  vertical-align: middle;
+}
+
 /* ===== Stylish Redesign: Настройки (Settings) — iOS Inset Grouped ===== */
 .settings-v2-profile-card {
   background: linear-gradient(135deg, rgba(22, 138, 86, 0.10) 0%, var(--surface) 60%, rgba(230, 126, 34, 0.06) 100%);

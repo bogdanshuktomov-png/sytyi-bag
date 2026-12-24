@@ -163,6 +163,54 @@
     return Math.min(plan.days.length - 1, getTodayWeekIndex());
   };
 
+  const DIARY_DOW_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const DIARY_DOW_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+
+  const formatYmd = (d) => {
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  };
+
+  const getTodayYmd = () => formatYmd(new Date());
+
+  const isYmdString = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+  const parseYmd = (ymd) => {
+    const [y, m, d] = String(ymd || '').split('-').map(Number);
+    if (!y || !m || !d) return new Date();
+    return new Date(y, m - 1, d);
+  };
+
+  const addDaysYmd = (ymd, delta) => {
+    const d = parseYmd(ymd);
+    d.setDate(d.getDate() + (Number(delta) || 0));
+    return formatYmd(d);
+  };
+
+  const diffDaysYmd = (fromYmd, toYmd) => {
+    const a = parseYmd(fromYmd);
+    const b = parseYmd(toYmd);
+    return Math.round((b.getTime() - a.getTime()) / 86400000);
+  };
+
+  const getDateMeta = (ymd) => {
+    const d = parseYmd(ymd);
+    const now = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dow = d.getDay();
+    const isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return {
+      ymd: formatYmd(d),
+      dateStr: `${dd}.${mm}`,
+      dayShort: DIARY_DOW_SHORT[dow],
+      dayName: DIARY_DOW_FULL[dow],
+      isToday,
+      dateObj: d,
+    };
+  };
+
   const getDayDateInfo = (idx, plan) => {
     const now = new Date();
     let d;
@@ -181,6 +229,84 @@
     const isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
     return { dateStr: `${dd}.${mm}`, ymd, isToday, dateObj: d };
   };
+
+  function findPlanDayIndexByYmd(plan, ymd) {
+    if (!plan?.days?.length || !isYmdString(ymd)) return -1;
+    for (let i = 0; i < plan.days.length; i++) {
+      if (getDayDateInfo(i, plan).ymd === ymd) return i;
+    }
+    return -1;
+  }
+
+  function getActiveDiaryYmd(plan = state?.plan) {
+    if (isYmdString(state?.activeDiaryDate)) return state.activeDiaryDate;
+    if (plan?.days?.length) {
+      const idx = Math.max(0, Math.min(plan.days.length - 1, Number(state?.activeDay) || 0));
+      return getDayDateInfo(idx, plan).ymd;
+    }
+    return getTodayYmd();
+  }
+
+  function resolveDiaryYmd(dayRef, plan = state?.plan) {
+    if (isYmdString(dayRef)) return dayRef;
+    if (typeof dayRef === 'number' && Number.isFinite(dayRef)) {
+      if (plan?.days?.length) return getDayDateInfo(dayRef, plan).ymd;
+      return addDaysYmd(getTodayYmd(), dayRef);
+    }
+    if (typeof dayRef === 'string' && /^\d+$/.test(dayRef)) {
+      const idx = Number(dayRef);
+      if (plan?.days?.length) return getDayDateInfo(idx, plan).ymd;
+      return addDaysYmd(getTodayYmd(), idx);
+    }
+    return getActiveDiaryYmd(plan);
+  }
+
+  function migrateDiaryKeysToDates(targetState) {
+    if (!targetState || typeof targetState !== 'object') return targetState;
+    const plan = targetState.plan || null;
+    const legacyRe = /^(\d+)(?:_m(\d+))?$/;
+    const mapLegacyKey = (key) => {
+      const m = legacyRe.exec(String(key));
+      if (!m) return key;
+      const idx = Number(m[1]);
+      const mIdx = m[2] ? Number(m[2]) : 0;
+      const ymd = plan ? getDayDateInfo(idx, plan).ymd : addDaysYmd(getTodayYmd(), idx);
+      return mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
+    };
+
+    if (targetState.dayLogs && typeof targetState.dayLogs === 'object') {
+      const nextLogs = {};
+      Object.entries(targetState.dayLogs).forEach(([k, val]) => {
+        const nk = mapLegacyKey(k);
+        if (!nextLogs[nk]) nextLogs[nk] = val;
+        else if (isYmdString(k.split('_')[0])) nextLogs[nk] = val; // предпочитаем уже-датный ключ
+      });
+      targetState.dayLogs = nextLogs;
+    }
+
+    if (targetState.dayExtras && typeof targetState.dayExtras === 'object') {
+      const nextExtras = {};
+      Object.entries(targetState.dayExtras).forEach(([k, val]) => {
+        if (!Array.isArray(val)) return;
+        const nk = mapLegacyKey(k);
+        if (!nextExtras[nk]) nextExtras[nk] = val;
+        else if (isYmdString(k.split('_')[0])) nextExtras[nk] = val;
+      });
+      targetState.dayExtras = nextExtras;
+    }
+
+    if (targetState.waterLogs && typeof targetState.waterLogs === 'object') {
+      const nextWater = {};
+      Object.entries(targetState.waterLogs).forEach(([k, val]) => {
+        const m = /^(\d+)$/.exec(String(k));
+        const nk = m ? (plan ? getDayDateInfo(Number(m[1]), plan).ymd : addDaysYmd(getTodayYmd(), Number(m[1]))) : k;
+        if (nextWater[nk] == null || isYmdString(k)) nextWater[nk] = val;
+      });
+      targetState.waterLogs = nextWater;
+    }
+
+    return targetState;
+  }
 
   function findTodayPlanIndex(plan) {
     if (!plan?.days?.length) return 0;
@@ -252,6 +378,78 @@
 
   const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
 
+  const ensureDiaryStripRange = (activeYmd) => {
+    const padBefore = 14;
+    const padAfter = 21;
+    if (!state._diaryStripRange || !isYmdString(state._diaryStripRange.startYmd) || !isYmdString(state._diaryStripRange.endYmd)) {
+      state._diaryStripRange = {
+        startYmd: addDaysYmd(activeYmd, -padBefore),
+        endYmd: addDaysYmd(activeYmd, padAfter),
+      };
+      return state._diaryStripRange;
+    }
+    const { startYmd, endYmd } = state._diaryStripRange;
+    if (diffDaysYmd(startYmd, activeYmd) < 7) {
+      state._diaryStripRange.startYmd = addDaysYmd(activeYmd, -padBefore);
+    }
+    if (diffDaysYmd(activeYmd, endYmd) < 7) {
+      state._diaryStripRange.endYmd = addDaysYmd(activeYmd, padAfter);
+    }
+    return state._diaryStripRange;
+  };
+
+  const renderSingleDiaryDatePill = (ymd, plan, summary, activeYmd, relMult, mIdx) => {
+    const meta = getDateMeta(ymd);
+    const planIdx = findPlanDayIndexByYmd(plan, ymd);
+    const hasPlan = planIdx >= 0 && Boolean(summary?.daySummaries?.[planIdx]);
+    const periodDays = Math.max(1, Math.min(60, Math.round(Number(summary?.periodDays || state.profile.periodDays) || 7)));
+    const shopDayIdx = plan?.days && periodDays <= plan.days.length ? (periodDays - 1) : -1;
+    const isShopDay = hasPlan && planIdx === shopDayIdx;
+
+    const dKey = mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
+    const extras = (state.dayExtras && state.dayExtras[dKey]) || [];
+    const loggedExtrasKcal = extras.reduce((s, ex) => s + Math.round(Number(ex.kcal) || 0), 0);
+
+    let metaHtml;
+    if (hasPlan) {
+      metaHtml = `<strong>${Math.round(summary.daySummaries[planIdx].dKcal * relMult)}</strong><span>ккал</span>`;
+    } else if (loggedExtrasKcal > 0) {
+      metaHtml = `<strong>${loggedExtrasKcal}</strong><span>ккал</span>`;
+    } else {
+      metaHtml = `<strong class="day-pill-empty-dash">—</strong><span>пусто</span>`;
+    }
+
+    return `
+      <button class="day-pill ${ymd === activeYmd ? 'active' : ''} ${meta.isToday ? 'is-today' : ''} ${hasPlan ? 'has-plan' : 'is-unplanned'} ${loggedExtrasKcal > 0 ? 'has-logged' : ''}" data-diary-ymd="${ymd}" aria-label="${meta.dayName}, ${meta.dateStr}${hasPlan ? '' : ', меню не рассчитывалось'}" title="${hasPlan ? (isShopDay ? 'День закупки на следующий цикл' : meta.dayName) : 'Меню не рассчитывалось — можно добавлять свою еду'}">
+        <span class="day-cal-rings" aria-hidden="true"><span></span><span></span></span>
+        ${isShopDay ? `<span class="day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
+        <div class="day-pill-name">${meta.dayShort}</div>
+        <div class="day-pill-body">
+          <div class="day-pill-meta tabular">${metaHtml}</div>
+          <div class="day-pill-date-row tabular">
+            <span class="day-pill-mini-cal" aria-hidden="true">${MINI_CAL_SVG}</span>
+            <span class="day-pill-date">${meta.dateStr}</span>
+          </div>
+        </div>
+      </button>
+    `;
+  };
+
+  const renderDiaryDatePills = (plan, summary, activeYmd, relMult, mIdx) => {
+    const range = ensureDiaryStripRange(activeYmd);
+    const total = Math.max(1, diffDaysYmd(range.startYmd, range.endYmd) + 1);
+    const pills = [];
+    for (let i = 0; i < total; i++) {
+      const ymd = addDaysYmd(range.startYmd, i);
+      pills.push(renderSingleDiaryDatePill(ymd, plan, summary, activeYmd, relMult, mIdx));
+    }
+    return `
+      <div class="day-pills is-diary-strip" data-diary-strip="1">
+        ${pills.join('')}
+      </div>
+    `;
+  };
+
   const renderDayPills = (plan, summary, dayIdx, relMult) => {
     const periodDays = Math.max(1, Math.min(60, Math.round(Number(summary?.periodDays || state.profile.periodDays) || 7)));
     const shopDayIdx = periodDays <= plan.days.length ? (periodDays - 1) : -1;
@@ -284,6 +482,7 @@
     step: 1,
     activeTab: 'menu',
     activeDay: 0,
+    activeDiaryDate: '',
     weekNumber: 1,
     usePromos: false,
     reminderHour: 8,
@@ -347,6 +546,7 @@
       batchCooking: true,
       fridgeIds: [],
       carryoverStock: {}, // { ingredientId: remainingQty } с прошлой недели
+      fridgeFreshness: {}, // { ingredientId: 'urgent' | 'soon' | 'fresh' }
     },
     plan: null,
     customRecipes: [],
@@ -368,6 +568,7 @@
   if (state.view === 'dashboard' && state.plan?.days?.length) {
     state.activeDay = findTodayPlanIndex(state.plan);
   }
+  state.activeDiaryDate = getTodayYmd();
 
   function applyTheme() {
     const mode = state.themeMode || 'auto';
@@ -885,12 +1086,16 @@
   function buildCloudPayload() {
     const rawDayLogs = state.dayLogs || {};
     const rawDayExtras = state.dayExtras || {};
-    const dayLogKeys = Object.keys(rawDayLogs).sort().slice(-14);
+    const rawWaterLogs = state.waterLogs || {};
+    const dayLogKeys = Object.keys(rawDayLogs).sort().slice(-30);
     const trimmedDayLogs = {};
     for (const k of dayLogKeys) trimmedDayLogs[k] = rawDayLogs[k];
-    const dayExtraKeys = Object.keys(rawDayExtras).sort().slice(-14);
+    const dayExtraKeys = Object.keys(rawDayExtras).sort().slice(-30);
     const trimmedDayExtras = {};
     for (const k of dayExtraKeys) trimmedDayExtras[k] = rawDayExtras[k];
+    const waterKeys = Object.keys(rawWaterLogs).sort().slice(-30);
+    const trimmedWaterLogs = {};
+    for (const k of waterKeys) trimmedWaterLogs[k] = rawWaterLogs[k];
     return {
       updatedAt: state._updatedAt || Date.now(),
       view: state.view,
@@ -906,6 +1111,7 @@
       recipeEdits: state.recipeEdits || {},
       dayLogs: trimmedDayLogs,
       dayExtras: trimmedDayExtras,
+      waterLogs: trimmedWaterLogs,
       customFoods: (state.customFoods || []).slice(0, 60),
       recentFoods: (state.recentFoods || []).slice(0, 40),
     };
@@ -984,7 +1190,7 @@
             const migratedHour = Number.isFinite(Number(parsed.reminderHour))
               ? `${String(Math.max(0, Math.min(23, Number(parsed.reminderHour)))).padStart(2, '0')}:00`
               : '08:00';
-            state = {
+            state = migrateDiaryKeysToDates({
               ...structuredClone(defaultState),
               ...state,
               ...parsed,
@@ -994,7 +1200,7 @@
               },
               profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
               _updatedAt: cloudTs || Date.now(),
-            };
+            });
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
             render();
             if (state.plan) showToast('☁️ План синхронизирован из Telegram');
@@ -1064,6 +1270,7 @@
           });
         });
       }
+      migrateDiaryKeysToDates(loaded);
       return loaded;
     } catch (_) {
       return structuredClone(defaultState);
@@ -1502,55 +1709,74 @@
   }
 
   function syncActivePlanToFoodHistory() {
-    if (!state.plan || !Array.isArray(state.plan.days)) return;
     if (!state.foodHistory || typeof state.foodHistory !== 'object') state.foodHistory = {};
-    const baseTargets = state.plan.targets || window.RationEngine.calcDailyTargets(state.profile);
+    const baseTargets = state.plan?.targets || window.RationEngine.calcDailyTargets(state.profile);
     const hasMembers = Array.isArray(baseTargets.members) && baseTargets.members.length > 1;
     const memberCount = hasMembers ? baseTargets.members.length : 1;
+
+    // Собираем все даты: из текущего плана + все даты с записями в dayLogs/dayExtras/waterLogs
+    const planByYmd = new Map();
+    if (state.plan && Array.isArray(state.plan.days)) {
+      state.plan.days.forEach((day, dayIdx) => {
+        const ymd = getDayDateInfo(dayIdx, state.plan)?.ymd;
+        if (ymd) planByYmd.set(ymd, day);
+      });
+    }
+    const allYmds = new Set(planByYmd.keys());
+    const collectYmds = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      Object.keys(obj).forEach(k => {
+        const base = String(k).split('_')[0];
+        if (isYmdString(base)) allYmds.add(base);
+      });
+    };
+    collectYmds(state.dayLogs);
+    collectYmds(state.dayExtras);
+    collectYmds(state.waterLogs);
 
     for (let mIdx = 0; mIdx < memberCount; mIdx++) {
       const activeMember = hasMembers ? baseTargets.members[mIdx] : null;
       const targets = activeMember ? { kcal: activeMember.kcal, p: activeMember.p, f: activeMember.f, c: activeMember.c } : baseTargets;
       const relMult = activeMember ? (activeMember.relToPrimary || 1) : 1;
 
-      state.plan.days.forEach((day, dayIdx) => {
-        const info = getDayDateInfo(dayIdx, state.plan);
-        const ymd = info?.ymd;
-        if (!ymd) return;
-        const dKey = mIdx > 0 ? `${dayIdx}_m${mIdx}` : String(dayIdx);
-        const histKey = mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
+      allYmds.forEach(ymd => {
+        const day = planByYmd.get(ymd) || null;
+        const dKey = mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
+        const histKey = dKey;
         const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
         const dayExtras = (state.dayExtras && state.dayExtras[dKey]) || [];
-        const water = mIdx === 0 ? Math.max(0, Number(state.waterLogs?.[dayIdx]) || 0) : 0;
+        const water = mIdx === 0 ? Math.max(0, Number(state.waterLogs?.[ymd]) || 0) : 0;
 
         const items = [];
         let totKcal = 0, totP = 0, totF = 0, totC = 0;
 
-        Object.entries(day.meals || {}).forEach(([mealKey, entry]) => {
-          if (!entry || entry.skipped) return;
-          const log = dayLogs[mealKey];
-          if (!log || !log.eaten) return;
-          const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
-          if (!rawR) return;
-          const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
-          const scale = (entry.calScale || 1) * relMult;
-          const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
-          const mult = Number(log.mult) || 1;
-          const grams = Number(log.grams) > 0
-            ? Math.round(Number(log.grams))
-            : Math.max(10, Math.round((cInfo.portionCookedG * mult) / 5) * 5);
-          const kcal = Number(log.grams) > 0 ? Math.round(cInfo.per100.kcal * grams / 100) : Math.round(r.kcal * scale * mult);
-          const p = Number(log.grams) > 0 ? Math.round(cInfo.per100.p * grams / 100) : Math.round(r.p * scale * mult);
-          const f = Number(log.grams) > 0 ? Math.round(cInfo.per100.f * grams / 100) : Math.round(r.f * scale * mult);
-          const c = Number(log.grams) > 0 ? Math.round(cInfo.per100.c * grams / 100) : Math.round(r.c * scale * mult);
-          totKcal += kcal; totP += p; totF += f; totC += c;
-          items.push({
-            label: entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey),
-            name: r.name,
-            qtyStr: `${grams} г`,
-            kcal, p, f, c,
+        if (day && day.meals) {
+          Object.entries(day.meals).forEach(([mealKey, entry]) => {
+            if (!entry || entry.skipped) return;
+            const log = dayLogs[mealKey];
+            if (!log || !log.eaten) return;
+            const rawR = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+            if (!rawR) return;
+            const r = window.RationEngine.resolveRecipe(rawR, state.recipeEdits, state.profile.dislikes);
+            const scale = (entry.calScale || 1) * relMult;
+            const cInfo = window.RationEngine.calcRecipeCookedPer100(r, scale);
+            const mult = Number(log.mult) || 1;
+            const grams = Number(log.grams) > 0
+              ? Math.round(Number(log.grams))
+              : Math.max(10, Math.round((cInfo.portionCookedG * mult) / 5) * 5);
+            const kcal = Number(log.grams) > 0 ? Math.round(cInfo.per100.kcal * grams / 100) : Math.round(r.kcal * scale * mult);
+            const p = Number(log.grams) > 0 ? Math.round(cInfo.per100.p * grams / 100) : Math.round(r.p * scale * mult);
+            const f = Number(log.grams) > 0 ? Math.round(cInfo.per100.f * grams / 100) : Math.round(r.f * scale * mult);
+            const c = Number(log.grams) > 0 ? Math.round(cInfo.per100.c * grams / 100) : Math.round(r.c * scale * mult);
+            totKcal += kcal; totP += p; totF += f; totC += c;
+            items.push({
+              label: entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey),
+              name: r.name,
+              qtyStr: `${grams} г`,
+              kcal, p, f, c,
+            });
           });
-        });
+        }
 
         dayExtras.forEach(ex => {
           const kcal = Math.round(Number(ex.kcal) || 0);
@@ -2718,14 +2944,13 @@
       } else {
         state.weekNumber = 1;
         state.profile.carryoverStock = {};
-        state.dayLogs = {};
-        state.dayExtras = {};
         state.fridgeSearch = '';
         state.plan = window.RationEngine.generateWeekPlan(state.profile, { usePromos: state.usePromos });
         resetOwnedFromFridge();
         state.view = 'dashboard';
         state.activeTab = 'menu';
         state.activeDay = 0;
+        state.activeDiaryDate = getTodayYmd();
         state.isSharedView = false;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3490,7 +3715,7 @@
     const targets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
     const mCtx = getActiveMemberContext(plan);
     const relMult = mCtx.relMult;
-    const dKey = mCtx.mIdx > 0 ? `${dayIdx}_m${mCtx.mIdx}` : String(dayIdx);
+    const dKey = getDiaryKey(dayIdx, mCtx.mIdx);
     const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
     const boosters = window.RationEngine.getMemberDailyBoosters(state.profile, dayIdx);
 
@@ -3504,7 +3729,7 @@
     const renderDaySlideHtml = (targetIdx, isPeek = false) => {
       const day = plan.days[targetIdx] || plan.days[0];
       const daySum = summary.daySummaries[targetIdx];
-      const dKey = mCtx.mIdx > 0 ? `${targetIdx}_m${mCtx.mIdx}` : String(targetIdx);
+      const dKey = getDiaryKey(targetIdx, mCtx.mIdx);
       const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
       const html = `
         <div class="menu-day-header-row">
@@ -3740,33 +3965,37 @@
     `;
   }
 
-  function getDiaryKey(dayIdx) {
-    const mIdx = Number(state.activeDiaryMember) || 0;
-    return mIdx > 0 ? `${dayIdx}_m${mIdx}` : String(dayIdx);
+  function getDiaryKey(dayRef, memberIdxOverride) {
+    const mIdx = memberIdxOverride !== undefined
+      ? (Number(memberIdxOverride) || 0)
+      : (Number(state.activeDiaryMember) || 0);
+    const ymd = resolveDiaryYmd(dayRef, state.plan);
+    return mIdx > 0 ? `${ymd}_m${mIdx}` : ymd;
   }
 
   function renderDiaryTab(plan, summary) {
-    const dayIdx = state.activeDay;
-    const day = plan.days[dayIdx] || plan.days[0];
-    const daySum = summary.daySummaries[dayIdx];
+    const activeYmd = getActiveDiaryYmd(plan);
+    const dateMeta = getDateMeta(activeYmd);
+    const planDayIdx = findPlanDayIndexByYmd(plan, activeYmd);
+    const day = planDayIdx >= 0 ? plan.days[planDayIdx] : null;
     const baseTargets = plan.targets || window.RationEngine.calcDailyTargets(state.profile);
     const hasMembers = Array.isArray(baseTargets.members) && baseTargets.members.length > 1;
     const mIdx = hasMembers ? Math.min(Number(state.activeDiaryMember) || 0, baseTargets.members.length - 1) : 0;
     const activeMember = hasMembers ? baseTargets.members[mIdx] : null;
     const targets = activeMember ? { kcal: activeMember.kcal, p: activeMember.p, f: activeMember.f, c: activeMember.c } : baseTargets;
     const relMult = activeMember ? (activeMember.relToPrimary || 1) : 1;
-    const dKey = mIdx > 0 ? `${dayIdx}_m${mIdx}` : String(dayIdx);
+    const dKey = mIdx > 0 ? `${activeYmd}_m${mIdx}` : activeYmd;
 
     const dayLogs = (state.dayLogs && state.dayLogs[dKey]) || {};
     const dayExtras = (state.dayExtras && state.dayExtras[dKey]) || [];
 
-    // Масштабируем план дня под выбранного участника (для пары)
-    const scaledDay = relMult === 1 ? day : {
+    // Масштабируем план дня под выбранного участника (для пары), если на дату рассчитано меню
+    const scaledDay = !day ? null : (relMult === 1 ? day : {
       ...day,
       meals: Object.fromEntries(
         Object.entries(day.meals).map(([k, v]) => [k, { ...v, calScale: (v.calScale || 1) * relMult }])
       ),
-    };
+    });
     const fact = window.RationEngine.calcDayFact(scaledDay, dKey, targets, {
       customRecipes: state.customRecipes,
       recipeEdits: state.recipeEdits,
@@ -3782,8 +4011,44 @@
       ? ''
       : (state.daySlideDir === 'right' ? 'slide-from-right' : (state.daySlideDir === 'left' ? 'slide-from-left' : ''));
 
+    const renderMealExtrasBlock = (mealExtras, mealKey) => {
+      if (!mealExtras.length) return '';
+      const exSum = mealExtras.reduce((a, ex) => ({
+        kcal: a.kcal + (Number(ex.kcal) || 0),
+        p: a.p + (Number(ex.p) || 0),
+        f: a.f + (Number(ex.f) || 0),
+        c: a.c + (Number(ex.c) || 0),
+      }), { kcal: 0, p: 0, f: 0, c: 0 });
+      const exKey = `${activeYmd}:${mealKey}`;
+      const exOpen = Boolean(state.openDiaryExtras?.[exKey]);
+      return `
+        <details data-diary-extras-key="${exKey}" ${exOpen ? 'open' : ''} style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+          <summary class="tabular" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:var(--brand); list-style:none;">
+            <span>🍽️ Добавлено (${mealExtras.length}) · ${Math.round(exSum.kcal)} ккал</span>
+            <span style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">Б ${Math.round(exSum.p)} / Ж ${Math.round(exSum.f)} / У ${Math.round(exSum.c)} ▾</span>
+          </summary>
+          <div class="extras-list tabular" style="margin-top:8px;">
+            ${mealExtras.map(ex => `
+              <div class="extra-row" style="padding:6px 8px;">
+                <div class="extra-row-main" data-edit-extra="${ex.uid}" data-diary-ymd="${activeYmd}" role="button" tabindex="0" title="Нажмите, чтобы изменить граммы или КБЖУ">
+                  <span style="margin-right:5px;">${ex.emoji || '🍽️'}</span>
+                  <strong>${escapeHtml(ex.name)}</strong>
+                  <span class="extra-qty">· ${ex.qty} ${ex.unit}</span>
+                  <div class="extra-macros" style="margin-top:3px;">${macroPills(ex.kcal, ex.p, ex.f, ex.c)}</div>
+                </div>
+                <div class="extra-row-actions">
+                  <button type="button" class="extra-edit-btn" data-edit-extra="${ex.uid}" data-diary-ymd="${activeYmd}" aria-label="Редактировать" title="Изменить">${window.Visuals.icon('edit', 13)}</button>
+                  <button type="button" class="extra-del-btn" data-del-extra="${ex.uid}" data-diary-ymd="${activeYmd}" aria-label="Удалить" title="Удалить">${window.Visuals.icon('x', 13)}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      `;
+    };
+
     return `
-      ${renderDayPills(plan, summary, dayIdx, relMult)}
+      ${renderDiaryDatePills(plan, summary, activeYmd, relMult, mIdx)}
       <div class="diary-carousel-viewport">
       <div id="diary-swipe-area" class="menu-swipe-area ${diarySlideCls}">
 
@@ -4468,12 +4733,26 @@
 
   function renderFridgeTab(summary) {
     const selected = new Set(state.profile.fridgeIds || []);
+    const freshnessMap = state.profile.fridgeFreshness || {};
     const q = (state.fridgeSearch || '').trim().toLowerCase();
     const leftovers = summary.nextWeekLeftovers || [];
     const hasCarryover = Object.keys(state.profile.carryoverStock || {}).length > 0;
+    const perishableLeftoversCount = leftovers.filter(
+      item => item.freshness && (item.freshness.level === 'urgent' || item.freshness.level === 'soon')
+    ).length;
 
     const fridgeActiveCat = state.fridgeCat || 'popular';
     const listIds = getFilteredHomeIds(state.fridgeSearch, fridgeActiveCat, selected);
+
+    const selectedPerishables = [...selected]
+      .filter(id => window.INGREDIENTS_DB[id])
+      .map(id => ({
+        id,
+        db: window.INGREDIENTS_DB[id],
+        freshness: window.RationEngine.getFridgeItemFreshness(id, freshnessMap),
+      }))
+      .filter(item => item.freshness.isPerishable || item.freshness.isManual)
+      .sort((a, b) => (a.freshness.rank - b.freshness.rank) || a.db.name.localeCompare(b.db.name, 'ru'));
 
     return `
       <div class="fridge-v2-hero">
@@ -4504,7 +4783,7 @@
         </div>
 
         ${leftovers.length > 0 ? `
-          <details class="receipt-collapse-box" style="margin-top:8px; margin-bottom:0; background:var(--surface);">
+          <details id="fridge-leftovers-details" class="receipt-collapse-box" ${state.fridgeLeftoversOpen ? 'open' : ''} style="margin-top:8px; margin-bottom:0; background:var(--surface);">
             <summary class="receipt-collapse-summary tabular">
               <span class="receipt-collapse-left">
                 <strong style="display:inline-flex; align-items:center; gap:5px;">${uiIcon('box')} Список остатков</strong>
@@ -4514,19 +4793,36 @@
                 <span class="receipt-collapse-chev">≈ ${window.RationEngine.formatRub(summary.leftoverValue)} ▾</span>
               </span>
             </summary>
+            ${perishableLeftoversCount > 0 ? `
+              <div class="fridge-freshness-hint">
+                <span class="freshness-dot is-urgent"></span>
+                <span>Скоропортящихся: <strong>${perishableLeftoversCount}</strong> — поставим в начало недели. Нажми на срок, чтобы изменить.</span>
+              </div>
+            ` : ''}
             <div class="leftover-table tabular" style="margin-top:8px;">
-              ${leftovers.slice(0, 14).map(item => `
-                <div class="leftover-row">
-                  <div style="min-width:0;">
-                    <strong>${item.name}</strong>
-                    <div style="font-size:12px; color:var(--ink-muted); margin-top:1px;">${item.cat}</div>
+              ${leftovers.slice(0, 14).map(item => {
+                const fr = item.freshness || window.RationEngine.getFridgeItemFreshness(item.id, freshnessMap);
+                const showFr = fr && (fr.isPerishable || fr.isManual);
+                return `
+                  <div class="leftover-row">
+                    <div style="min-width:0;">
+                      <strong>${item.name}</strong>
+                      <div class="leftover-row-meta">
+                        <span>${item.cat}</span>
+                        ${showFr ? `
+                          <button type="button" class="freshness-pill is-${fr.level}" data-freshness-id="${item.id}" aria-label="Срок свежести: ${fr.shortLabel}, ${fr.daysLabel}">
+                            <span class="freshness-dot is-${fr.level}"></span>${fr.daysLabel}
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                    <div style="text-align:right; white-space:nowrap;">
+                      <strong>${window.RationEngine.formatQty(item.qty, item.unit)}</strong>
+                      <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">≈ ${window.RationEngine.formatRub(item.value)}</span>
+                    </div>
                   </div>
-                  <div style="text-align:right; white-space:nowrap;">
-                    <strong>${window.RationEngine.formatQty(item.qty, item.unit)}</strong>
-                    <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;">≈ ${window.RationEngine.formatRub(item.value)}</span>
-                  </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
               ${leftovers.length > 14 ? `
                 <div class="leftover-row" style="color:var(--ink-muted); font-size:13px;">
                   И ещё ${leftovers.length - 14} позиций в запасе
@@ -4565,9 +4861,33 @@
             const db = window.INGREDIENTS_DB[id];
             if (!db) return '';
             const isSel = selected.has(id);
-            return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}</button>`;
+            const fr = isSel ? window.RationEngine.getFridgeItemFreshness(id, freshnessMap) : null;
+            const showDot = isSel && fr && (fr.isPerishable || fr.isManual);
+            return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}${showDot ? ` <span class="freshness-dot is-${fr.level}" aria-hidden="true"></span>` : ''}</button>`;
           }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:8px 0;">Ничего не найдено — выбери категорию выше.</div>'}
         </div>
+
+        ${selectedPerishables.length > 0 ? `
+          <div class="fridge-freshness-box">
+            <div class="fridge-freshness-head">
+              <div>
+                <div class="fridge-freshness-title">Свежесть скоропортящихся</div>
+                <div class="fridge-freshness-sub">Нажми на срок — срочные блюда встанут на ближайшие 1–3 дня</div>
+              </div>
+              <span class="fridge-freshness-count tabular">${selectedPerishables.length}</span>
+            </div>
+            <div class="fridge-freshness-list">
+              ${selectedPerishables.map(({ id, db, freshness: fr }) => `
+                <div class="fridge-freshness-row">
+                  <span class="fridge-freshness-name">${db.name}</span>
+                  <button type="button" class="freshness-pill is-${fr.level}" data-freshness-id="${id}" aria-label="${db.name}: ${fr.shortLabel}, ${fr.daysLabel}">
+                    <span class="freshness-dot is-${fr.level}"></span>${fr.shortLabel} · ${fr.daysLabel}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <div class="fridge-v2-footer-bar">
           <div class="fridge-v2-summary-stat tabular">
@@ -4643,7 +4963,7 @@
 
     // Факт КБЖУ за дни текущего плана (из дневника)
     const dailyFacts = plan.days.map((d, idx) => {
-      const f = window.RationEngine.calcDayFact(d, idx, plan.targets, {
+      const f = window.RationEngine.calcDayFact(d, getDiaryKey(idx, 0), plan.targets, {
         customRecipes: state.customRecipes,
         recipeEdits: state.recipeEdits,
         dayLogs: state.dayLogs,
@@ -6402,9 +6722,34 @@
       resetOwnedFromFridge();
       state.activeTab = 'shopping';
       state.activeDay = 0;
+      const carrySets = window.RationEngine.buildFridgeFreshnessSets(state.profile);
+      const hasCarryUrgent = carrySets.urgentSet.size > 0 || carrySets.soonSet.size > 0;
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast(`Собрали Неделю ${state.weekNumber} с учётом ${Object.keys(nextStock).length} остатков из холодильника.`);
+      showToast(hasCarryUrgent
+        ? `Неделя ${state.weekNumber} собрана: скоропортящиеся остатки (${Object.keys(nextStock).length}) в приоритете на ближайшие дни.`
+        : `Собрали Неделю ${state.weekNumber} с учётом ${Object.keys(nextStock).length} остатков из холодильника.`);
+    });
+
+    document.getElementById('fridge-leftovers-details')?.addEventListener('toggle', (e) => {
+      state.fridgeLeftoversOpen = Boolean(e.currentTarget.open);
+    });
+
+    document.querySelectorAll('[data-freshness-id]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fid = btn.dataset.freshnessId;
+        if (!fid) return;
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        if (!state.profile.fridgeFreshness || typeof state.profile.fridgeFreshness !== 'object') {
+          state.profile.fridgeFreshness = {};
+        }
+        const cur = window.RationEngine.getFridgeItemFreshness(fid, state.profile.fridgeFreshness);
+        const nextLevel = window.RationEngine.cycleFridgeFreshnessLevel(cur.level);
+        state.profile.fridgeFreshness[fid] = nextLevel;
+        saveState();
+        render();
+      });
     });
 
     document.getElementById('btn-reset-carryover')?.addEventListener('click', () => {
@@ -6460,6 +6805,12 @@
       if (state.ownedIngredients) {
         prevExp.forEach(id => { delete state.ownedIngredients[id]; });
       }
+      if (state.profile.fridgeFreshness) {
+        const carry = state.profile.carryoverStock || {};
+        (state.profile.fridgeIds || []).forEach(id => {
+          if (!(carry[id] > 0)) delete state.profile.fridgeFreshness[id];
+        });
+      }
       state.profile.fridgeIds = [];
       render();
     });
@@ -6468,9 +6819,13 @@
       resetOwnedFromFridge();
       state.activeDay = 0;
       state.activeTab = 'menu';
+      const frSets = window.RationEngine.buildFridgeFreshnessSets(state.profile);
+      const hasPriority = frSets.urgentSet.size > 0 || frSets.soonSet.size > 0;
       saveState();
       render();
-      showToast('Меню пересобрано с учётом твоего холодильника.');
+      showToast(hasPriority
+        ? 'Меню пересобрано: скоропортящиеся продукты в приоритете на ближайшие 1–3 дня.'
+        : 'Меню пересобрано с учётом твоего холодильника.');
     });
 
     document.querySelectorAll('[data-switch-store]').forEach(el => {
