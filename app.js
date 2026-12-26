@@ -10786,6 +10786,27 @@
       </div>
     `;
 
+    const renderCrMacroSummaryHtml = (calc, plate, eatenNum) => {
+      const rawPer100Kcal = calc.rawWeightG > 0 ? Math.round((calc.total.kcal * 100) / calc.rawWeightG) : calc.per100.kcal;
+      const diffNote = (calc.rawWeightG > 0 && rawPer100Kcal !== calc.per100.kcal)
+        ? ` <span style="font-weight:600; opacity:0.85;">(было ${rawPer100Kcal} на 100 г сырого)</span>`
+        : '';
+      return `
+        <div style="padding-bottom:6px; margin-bottom:6px; border-bottom:1px dashed var(--border-strong);">
+          <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">ВСЕГО В БЛЮДЕ (${calc.rawWeightG} Г СЫРОГО → ${calc.finalCookedG} Г ГОТОВОГО)</div>
+          <div style="font-weight:700; font-size:13px;">${calc.total.kcal} ккал · Б ${calc.total.p} / Ж ${calc.total.f} / У ${calc.total.c}</div>
+        </div>
+        <div>
+          <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО${diffNote}</div>
+          <div style="font-weight:800; font-size:14px;">${calc.per100.kcal} ккал · Б ${calc.per100.p} / Ж ${calc.per100.f} / У ${calc.per100.c}</div>
+        </div>
+        <div style="border-top:1px dashed var(--border-strong); padding-top:6px; margin-top:6px;">
+          <div style="font-size:11px; font-weight:800; color:var(--brand-hover);">В ТВОЕЙ ТАРЕЛКЕ (${eatenNum} Г)</div>
+          <div style="font-weight:800; font-size:15px; color:var(--brand-hover);">${plate.kcal} ккал · Б ${plate.p} / Ж ${plate.f} / У ${plate.c}</div>
+        </div>
+      `;
+    };
+
     const updateCrMacrosUI = () => {
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
       const crEatenNum = Math.max(1, Number(crEatenG) || 250);
@@ -10828,16 +10849,7 @@
       }
       const summaryEl = document.getElementById('cr-macro-summary');
       if (summaryEl) {
-        summaryEl.innerHTML = `
-          <div>
-            <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО</div>
-            <div style="font-weight:800; font-size:14px;">${crCalc.per100.kcal} ккал · Б ${crCalc.per100.p} / Ж ${crCalc.per100.f} / У ${crCalc.per100.c}</div>
-          </div>
-          <div style="border-top:1px dashed var(--border-strong); padding-top:6px; margin-top:6px;">
-            <div style="font-size:11px; font-weight:800; color:var(--brand-hover);">В ТВОЕЙ ТАРЕЛКЕ (${crEatenNum} Г)</div>
-            <div style="font-weight:800; font-size:15px; color:var(--brand-hover);">${crPlate.kcal} ккал · Б ${crPlate.p} / Ж ${crPlate.f} / У ${crPlate.c}</div>
-          </div>
-        `;
+        summaryEl.innerHTML = renderCrMacroSummaryHtml(crCalc, crPlate, crEatenNum);
       }
       const saveDiaryBtn = document.getElementById('btn-save-custom-recipe');
       if (saveDiaryBtn) {
@@ -11457,6 +11469,36 @@
             ` : `<div style="font-size:12.5px; color:var(--ink-muted); margin-top:8px;">Пока ничего не добавлено - нажми «+» у нужного продукта выше.</div>`}
           </div>
 
+          ${crItems.length > 0 ? `
+            <div class="cr-result-card tabular">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">2. ВЕС ГОТОВОГО БЛЮДА (УЖАРКА / РАЗВАРКА)</div>
+              <div class="cr-weights-info" id="cr-weights-info">
+                <span>Сырой вес: <strong>${crCalc.rawWeightG} г</strong></span>
+                <span>Авто-оценка готового: <strong>~${crCalc.estCookedG} г</strong> (×${crCalc.yieldRatio})</span>
+              </div>
+              <div class="grid-2" style="margin:8px 0 10px;">
+                <div class="stat-field">
+                  <label for="cr-cooked-g">Вес готового на весах (г)</label>
+                  <input id="cr-cooked-g" class="tabular" type="number" inputmode="decimal" min="10" max="10000" placeholder="${crCalc.estCookedG}" value="${crCookedG}" />
+                </div>
+                <div class="stat-field">
+                  <label for="cr-eaten-g">Порция в тарелке (г)</label>
+                  <input id="cr-eaten-g" class="tabular" type="number" inputmode="decimal" min="10" max="5000" value="${crEatenNum}" />
+                </div>
+              </div>
+              <div id="cr-eaten-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                ${[2, 3, 4].map(parts => {
+                  const pg = Math.max(10, Math.round(crCalc.finalCookedG / parts));
+                  return `<button type="button" class="custom-period-chip ${crEatenNum === pg ? 'active' : ''}" data-cr-eaten-preset="${pg}">1/${parts} (${pg} г)</button>`;
+                }).join('')}
+                <button type="button" class="custom-period-chip ${crEatenNum === crCalc.finalCookedG ? 'active' : ''}" data-cr-eaten-preset="${crCalc.finalCookedG}">Всё (${crCalc.finalCookedG} г)</button>
+              </div>
+              <div class="cr-macro-summary" id="cr-macro-summary">
+                ${renderCrMacroSummaryHtml(crCalc, crPlate, crEatenNum)}
+              </div>
+            </div>
+          ` : ''}
+
           <div class="cr-steps-box">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
               <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">3. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
@@ -11480,40 +11522,6 @@
           </div>
 
           ${crItems.length > 0 ? `
-            <div class="cr-result-card tabular">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">2. ВЕС ГОТОВОГО БЛЮДА (УЖАРКА / РАЗВАРКА)</div>
-              <div class="cr-weights-info" id="cr-weights-info">
-                <span>Сырой вес: <strong>${crCalc.rawWeightG} г</strong></span>
-                <span>Авто-оценка готового: <strong>~${crCalc.estCookedG} г</strong> (×${crCalc.yieldRatio})</span>
-              </div>
-              <div class="grid-2" style="margin:8px 0 10px;">
-                <div class="stat-field">
-                  <label for="cr-cooked-g">Вес готового на весах (г)</label>
-                  <input id="cr-cooked-g" class="tabular" type="number" inputmode="decimal" min="10" max="10000" placeholder="${crCalc.estCookedG}" value="${crCookedG}" />
-                </div>
-                <div class="stat-field">
-                  <label for="cr-eaten-g">Сколько съела (г)</label>
-                  <input id="cr-eaten-g" class="tabular" type="number" inputmode="decimal" min="10" max="5000" value="${crEatenNum}" />
-                </div>
-              </div>
-              <div id="cr-eaten-presets" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
-                ${[2, 3, 4].map(parts => {
-                  const pg = Math.max(10, Math.round(crCalc.finalCookedG / parts));
-                  return `<button type="button" class="custom-period-chip ${crEatenNum === pg ? 'active' : ''}" data-cr-eaten-preset="${pg}">1/${parts} (${pg} г)</button>`;
-                }).join('')}
-                <button type="button" class="custom-period-chip ${crEatenNum === crCalc.finalCookedG ? 'active' : ''}" data-cr-eaten-preset="${crCalc.finalCookedG}">Всё (${crCalc.finalCookedG} г)</button>
-              </div>
-              <div class="cr-macro-summary" id="cr-macro-summary">
-                <div>
-                  <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО</div>
-                  <div style="font-weight:800; font-size:14px;">${crCalc.per100.kcal} ккал · Б ${crCalc.per100.p} / Ж ${crCalc.per100.f} / У ${crCalc.per100.c}</div>
-                </div>
-                <div style="border-top:1px dashed var(--border-strong); padding-top:6px; margin-top:6px;">
-                  <div style="font-size:11px; font-weight:800; color:var(--brand-hover);">В ТВОЕЙ ТАРЕЛКЕ (${crEatenNum} Г)</div>
-                  <div style="font-weight:800; font-size:15px; color:var(--brand-hover);">${crPlate.kcal} ккал · Б ${crPlate.p} / Ж ${crPlate.f} / У ${crPlate.c}</div>
-                </div>
-              </div>
-            </div>
             ${editingRec ? `
               <button type="button" id="btn-save-recipe-book-only" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-size:14px; font-weight:800; margin-bottom:10px;">
                 💾 Сохранить изменения в книгу
