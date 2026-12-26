@@ -8222,8 +8222,17 @@
           { d: 20, lbl: '+20 г' },
         ];
 
-    const dayMealsForEdit = state.plan?.days?.[dayIdx]?.meals || {};
+    const resolvedEditIdx = isYmdString(dayIdx)
+      ? findPlanDayIndexByYmd(state.plan, dayIdx)
+      : (Number.isInteger(dayIdx) ? dayIdx : -1);
+    const planDayMeals = (resolvedEditIdx >= 0 ? state.plan?.days?.[resolvedEditIdx]?.meals : null)
+      || state.plan?.days?.[0]?.meals
+      || { breakfast: {}, lunch: {}, dinner: {} };
+    const dayMealsForEdit = { ...planDayMeals };
     const curExMeal = ex.mealKey || 'extra';
+    if (curExMeal !== 'extra' && !dayMealsForEdit[curExMeal]) {
+      dayMealsForEdit[curExMeal] = {};
+    }
 
     document.getElementById('modal-body').innerHTML = `
       <div class="stat-field" style="margin-bottom:10px;">
@@ -11050,7 +11059,9 @@
             <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('custom_note')} Своё</button>
           </div>
           ${(() => {
-            const targetDayMeals = state.plan?.days?.[dayIdx]?.meals || {};
+            const targetDayMeals = (resolvedPlanIdx >= 0 ? state.plan?.days?.[resolvedPlanIdx]?.meals : null)
+              || state.plan?.days?.[0]?.meals
+              || { breakfast: {}, lunch: {}, dinner: {} };
             const mealKeys = Object.keys(targetDayMeals);
             if (!mealKeys.length) return '';
             return `
