@@ -3852,7 +3852,6 @@
             </div>
             <button id="btn-header-settings" class="dash-mini-settings-btn dash-settings-trigger ${state.activeTab === 'settings' ? 'active' : ''}" type="button" data-tab="settings" aria-label="Настройки" title="Настройки">
               <img class="dash-settings-icon" src="tab_settings.png" alt="" decoding="async" />
-              <span>${state.activeTab === 'settings' ? 'Готово' : 'Настроить'}</span>
             </button>
           </div>
         ` : ''}
