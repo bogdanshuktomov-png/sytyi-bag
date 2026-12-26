@@ -10381,6 +10381,8 @@
     let crIngQuery = '';
     let crIngCat = 'all';
     let crItems = editingRec ? extractItemsFromRec(editingRec) : [];
+    let crCustomOpen = false;
+    let crCustomDraft = { name: '', qty: 100, unit: 'г', kcal: '', p: '', f: '', c: '', saveToMine: true };
     let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
     let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
     let recipeSubView = opts.recipeSubView || ((!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder');
@@ -10620,8 +10622,8 @@
         }
         if (found.length === 0) {
           crOnlineError = isBarcode
-            ? 'Товар с таким штрихкодом не найден - попробуй поиск по названию.'
-            : 'В онлайн-базе ничего не нашлось - попробуй другое название.';
+            ? 'Товар с таким штрихкодом не найден - попробуй поиск по названию или нажми «➕ Свой продукт».'
+            : 'В онлайн-базе ничего не нашлось - попробуй другое название или нажми «➕ Свой продукт».';
         } else if (autoAddSingle && found.length === 1) {
           addItemToRecipe(found[0]);
           crIngQuery = '';
@@ -10632,7 +10634,7 @@
         }
       } catch (_) {
         crOnlineResults = await searchOpenFoodFactsFallback(clean).catch(() => []);
-        if (crOnlineResults.length === 0) crOnlineError = 'Нет связи с онлайн-базой - используй локальный поиск.';
+        if (crOnlineResults.length === 0) crOnlineError = 'Нет связи с онлайн-базой - используй локальный поиск или «➕ Свой продукт».';
       } finally {
         crOnlineLoading = false;
         renderModalBody();
@@ -10759,6 +10761,9 @@
           return true;
         }).slice(0, 12);
       }
+      if (crIngCat === '__my_custom') {
+        return catalog.filter(i => i.isUser).slice(0, 20);
+      }
       if (crIngCat === '__frequent') return frequentList.slice(0, 15);
       if (crIngCat === '__recent') return recentList.slice(0, 15);
       return catalog.filter(i => i.id.startsWith('ing_') && (crIngCat === 'all' || i.cat === crIngCat)).slice(0, 12);
@@ -10767,12 +10772,19 @@
     const renderCrSearchItemsHtml = (matches) => matches.map(item => `
       <button type="button" class="cr-pick-row" data-cr-add="${escapeHtml(item.id)}">
         <div class="cr-pick-info">
-          <div class="cr-pick-name">${item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : ''}${escapeHtml(item.name)}</div>
+          <div class="cr-pick-name">${item.isUser ? '⭐ ' : (item.isPerek || item.cat === 'Open Food Facts' ? '🌐 ' : '')}${escapeHtml(item.name)}</div>
           <div class="cr-pick-macros tabular">на ${item.unit === 'шт' ? '1 шт' : '100 ' + item.unit}: <strong>${Math.round(item.kcal)} ккал</strong> · Б ${item.p} / Ж ${item.f} / У ${item.c}</div>
         </div>
         <span class="cr-pick-plus">+</span>
       </button>
-    `).join('') || `<div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">Нет в локальной базе - нажми <strong>🌐</strong> справа, чтобы найти онлайн, или <strong>сканер</strong>.</div>`;
+    `).join('') || `
+      <div style="padding:10px; text-align:center; font-size:12.5px; color:var(--ink-muted);">
+        <div style="margin-bottom:8px;">Нет в локальной базе — нажми <strong>🌐</strong> для поиска онлайн, <strong>сканер</strong> или добавь продукт вручную.</div>
+        <button type="button" id="btn-cr-empty-custom" class="btn-secondary" style="width:auto; min-height:36px; padding:6px 12px; font-size:12.5px; margin:0 auto;">
+          ➕ Добавить ${crIngQuery.trim() ? `«${escapeHtml(crIngQuery.trim())}»` : 'свой продукт'} вручную
+        </button>
+      </div>
+    `;
 
     const updateCrMacrosUI = () => {
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
@@ -10980,9 +10992,13 @@
       }
 
       const crQ = crIngQuery.trim().toLowerCase();
+      const hasMyCustomFoods = (state.customFoods || []).length > 0;
       const crCats = [
+        ...(hasMyCustomFoods ? [
+          { id: '__my_custom', label: '⭐ Мои' },
+        ] : []),
         ...(hasRecents ? [
-          { id: '__frequent', label: '⭐ Частые' },
+          { id: '__frequent', label: '🔥 Частые' },
           { id: '__recent', label: '🕒 Недавние' },
         ] : []),
         { id: 'all', label: 'Все' },
@@ -11325,7 +11341,62 @@
           })()}
 
           <div class="cr-builder-box">
-            <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">1. ДОБАВЬ ПРОДУКТЫ (БАЗА, ЧАСТЫЕ, ОНЛАЙН ИЛИ СКАН)</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">1. ДОБАВЬ ПРОДУКТЫ</div>
+              <button type="button" id="btn-cr-toggle-custom" class="cr-photo-btn ${crCustomOpen ? 'is-active' : ''}">${crCustomOpen ? '✕ Скрыть форму' : '➕ Свой продукт'}</button>
+            </div>
+            ${crCustomOpen ? (() => {
+              const perLabel = crCustomDraft.unit === 'шт' ? '1 шт' : `100 ${crCustomDraft.unit}`;
+              return `
+                <div class="cr-custom-ing-form" id="cr-custom-ing-form">
+                  <div style="font-size:12px; font-weight:800; color:var(--ink); margin-bottom:8px;">Добавить свой продукт вручную</div>
+                  <div class="stat-field" style="margin-bottom:8px;">
+                    <label for="cr-cf-name">Название продукта</label>
+                    <input id="cr-cf-name" type="text" placeholder="Например: Устричный соус или Говяжья вырезка" value="${escapeHtml(crCustomDraft.name)}" />
+                  </div>
+                  <div class="stats-grid" style="margin-top:0; margin-bottom:8px;">
+                    <div class="stat-field">
+                      <label for="cr-cf-qty">В рецепте</label>
+                      <input id="cr-cf-qty" class="tabular" type="number" inputmode="decimal" min="1" max="5000" value="${escapeHtml(String(crCustomDraft.qty))}" />
+                    </div>
+                    <div class="stat-field">
+                      <label for="cr-cf-unit">Ед. изм.</label>
+                      <select id="cr-cf-unit" class="select-field" style="min-height:42px; padding:6px 8px; font-size:13.5px;">
+                        <option value="г" ${crCustomDraft.unit === 'г' ? 'selected' : ''}>г</option>
+                        <option value="мл" ${crCustomDraft.unit === 'мл' ? 'selected' : ''}>мл</option>
+                        <option value="шт" ${crCustomDraft.unit === 'шт' ? 'selected' : ''}>шт</option>
+                      </select>
+                    </div>
+                    <div class="stat-field">
+                      <label for="cr-cf-kcal" id="cr-cf-kcal-lbl">Ккал / ${perLabel}</label>
+                      <input id="cr-cf-kcal" class="tabular" type="number" inputmode="decimal" min="0" max="1500" placeholder="авто" value="${escapeHtml(String(crCustomDraft.kcal))}" />
+                    </div>
+                  </div>
+                  <div class="stats-grid" style="margin-top:0; margin-bottom:10px;">
+                    <div class="stat-field">
+                      <label for="cr-cf-p">Белки</label>
+                      <input id="cr-cf-p" class="tabular" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${escapeHtml(String(crCustomDraft.p))}" />
+                    </div>
+                    <div class="stat-field">
+                      <label for="cr-cf-f">Жиры</label>
+                      <input id="cr-cf-f" class="tabular" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${escapeHtml(String(crCustomDraft.f))}" />
+                    </div>
+                    <div class="stat-field">
+                      <label for="cr-cf-c">Углеводы</label>
+                      <input id="cr-cf-c" class="tabular" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${escapeHtml(String(crCustomDraft.c))}" />
+                    </div>
+                  </div>
+                  <label class="cr-cf-save-check">
+                    <input type="checkbox" id="cr-cf-save" ${crCustomDraft.saveToMine ? 'checked' : ''} />
+                    <span>Сохранить в «⭐ Мои» продукты для будущих рецептов</span>
+                  </label>
+                  <div style="display:flex; gap:8px; margin-top:10px;">
+                    <button type="button" id="btn-cr-cf-add" class="btn-primary" style="flex:1; min-height:40px; font-size:13.5px;">➕ Добавить в рецепт</button>
+                    <button type="button" id="btn-cr-cf-cancel" class="btn-secondary" style="width:auto; min-height:40px; padding:8px 12px; font-size:13px;">Отмена</button>
+                  </div>
+                </div>
+              `;
+            })() : ''}
             <div style="display:flex; gap:6px; margin-bottom:8px;">
               <div class="search-scan-wrap">
                 <input id="cr-ing-search" class="text-input" type="text" placeholder="Поиск продукта, бренда или штрихкода..." value="${escapeHtml(crIngQuery)}" />
@@ -11632,6 +11703,100 @@
           }
         });
       });
+      const openCrCustomForm = (prefillName = '') => {
+        stopScanner();
+        scannerOpen = false;
+        crCustomOpen = true;
+        const cleanPrefill = String(prefillName || '').trim();
+        if (cleanPrefill && !crCustomDraft.name.trim()) {
+          crCustomDraft.name = cleanPrefill;
+        }
+        renderModalBody();
+        const targetFocus = crCustomDraft.name.trim()
+          ? document.getElementById('cr-cf-qty')
+          : document.getElementById('cr-cf-name');
+        if (targetFocus) targetFocus.focus();
+      };
+
+      document.getElementById('btn-cr-toggle-custom')?.addEventListener('click', () => {
+        if (crCustomOpen) {
+          crCustomOpen = false;
+          renderModalBody();
+        } else {
+          openCrCustomForm(crIngQuery);
+        }
+      });
+      document.getElementById('btn-cr-cf-cancel')?.addEventListener('click', () => {
+        crCustomOpen = false;
+        renderModalBody();
+      });
+      document.getElementById('cr-cf-name')?.addEventListener('input', e => { crCustomDraft.name = e.target.value; });
+      document.getElementById('cr-cf-qty')?.addEventListener('input', e => { crCustomDraft.qty = e.target.value; });
+      document.getElementById('cr-cf-unit')?.addEventListener('change', e => {
+        crCustomDraft.unit = e.target.value || 'г';
+        if (crCustomDraft.unit === 'шт' && Number(crCustomDraft.qty) >= 50) {
+          crCustomDraft.qty = 1;
+          const qInp = document.getElementById('cr-cf-qty');
+          if (qInp) qInp.value = '1';
+        }
+        const lbl = document.getElementById('cr-cf-kcal-lbl');
+        if (lbl) lbl.textContent = crCustomDraft.unit === 'шт' ? 'Ккал / 1 шт' : `Ккал / 100 ${crCustomDraft.unit}`;
+      });
+      document.getElementById('cr-cf-kcal')?.addEventListener('input', e => { crCustomDraft.kcal = e.target.value; });
+      document.getElementById('cr-cf-p')?.addEventListener('input', e => { crCustomDraft.p = e.target.value; });
+      document.getElementById('cr-cf-f')?.addEventListener('input', e => { crCustomDraft.f = e.target.value; });
+      document.getElementById('cr-cf-c')?.addEventListener('input', e => { crCustomDraft.c = e.target.value; });
+      document.getElementById('cr-cf-save')?.addEventListener('change', e => { crCustomDraft.saveToMine = !!e.target.checked; });
+      document.getElementById('btn-cr-cf-add')?.addEventListener('click', () => {
+        const name = String(document.getElementById('cr-cf-name')?.value || crCustomDraft.name || '').trim();
+        if (!name) {
+          showToast('Введи название продукта.');
+          document.getElementById('cr-cf-name')?.focus();
+          return;
+        }
+        const unit = document.getElementById('cr-cf-unit')?.value || crCustomDraft.unit || 'г';
+        const qty = Math.max(1, Number(document.getElementById('cr-cf-qty')?.value || crCustomDraft.qty) || (unit === 'шт' ? 1 : 100));
+        const p = Math.max(0, Number(String(document.getElementById('cr-cf-p')?.value ?? crCustomDraft.p).replace(',', '.')) || 0);
+        const f = Math.max(0, Number(String(document.getElementById('cr-cf-f')?.value ?? crCustomDraft.f).replace(',', '.')) || 0);
+        const c = Math.max(0, Number(String(document.getElementById('cr-cf-c')?.value ?? crCustomDraft.c).replace(',', '.')) || 0);
+        const rawKcalStr = String(document.getElementById('cr-cf-kcal')?.value ?? crCustomDraft.kcal ?? '').trim().replace(',', '.');
+        const kcal = rawKcalStr !== '' ? Math.max(0, Math.round(Number(rawKcalStr) || 0)) : Math.round(p * 4 + f * 9 + c * 4);
+        const saveToMine = document.getElementById('cr-cf-save')?.checked ?? crCustomDraft.saveToMine;
+
+        const newFood = {
+          id: `cf_${Date.now()}`,
+          name,
+          emoji: '⭐',
+          cat: 'Мои продукты',
+          unit,
+          defaultQty: qty,
+          kcal,
+          p: Number(p.toFixed(1)),
+          f: Number(f.toFixed(1)),
+          c: Number(c.toFixed(1)),
+        };
+
+        if (saveToMine) {
+          if (!Array.isArray(state.customFoods)) state.customFoods = [];
+          const normName = name.toLowerCase();
+          const existIdx = state.customFoods.findIndex(x => String(x.name || '').trim().toLowerCase() === normName);
+          if (existIdx >= 0) {
+            state.customFoods[existIdx] = { ...state.customFoods[existIdx], ...newFood, id: state.customFoods[existIdx].id };
+          } else {
+            state.customFoods.unshift(newFood);
+          }
+        }
+
+        addItemToRecipe(newFood);
+        crCustomOpen = false;
+        crCustomDraft = { name: '', qty: 100, unit: 'г', kcal: '', p: '', f: '', c: '', saveToMine };
+        crIngQuery = '';
+        crOnlineResults = [];
+        crOnlineError = '';
+        renderModalBody();
+        showToast(`✅ «${name}» (${qty} ${unit}) добавлен в рецепт`);
+      });
+
       const bindCrAddButtons = (matches) => {
         document.querySelectorAll('#cr-search-list [data-cr-add]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -11644,6 +11809,9 @@
             crOnlineResults = [];
             renderModalBody();
           });
+        });
+        document.getElementById('btn-cr-empty-custom')?.addEventListener('click', () => {
+          openCrCustomForm(crIngQuery);
         });
       };
       const refreshCrSearchSection = () => {
