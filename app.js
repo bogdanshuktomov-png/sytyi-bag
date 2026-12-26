@@ -896,6 +896,7 @@
       const shouldShow =
         isModalOpen() ||
         Boolean(state.storeMode) ||
+        (state.view === 'dashboard' && state.activeTab === 'settings') ||
         (state.view === 'wizard' && state.step > 1);
       if (shouldShow) tg.BackButton.show();
       else tg.BackButton.hide();
@@ -1031,6 +1032,13 @@
           if (state.storeMode) {
             state.storeMode = false;
             state.storeSubOpenId = null;
+            haptic('light');
+            render();
+            return;
+          }
+          if (state.view === 'dashboard' && state.activeTab === 'settings') {
+            state.activeTab = state._prevNonSettingsTab || 'menu';
+            state._animateCards = true;
             haptic('light');
             render();
             return;
@@ -1217,63 +1225,249 @@
     return Number(n.toFixed(1));
   }
 
+  function normalizeLoadedState(parsed) {
+    const migratedHour = Number.isFinite(Number(parsed.reminderHour))
+      ? `${String(Math.max(0, Math.min(23, Number(parsed.reminderHour)))).padStart(2, '0')}:00`
+      : '08:00';
+    const loaded = {
+      ...structuredClone(defaultState),
+      ...parsed,
+      reminders: {
+        ...structuredClone(defaultState.reminders),
+        ...(parsed.reminders || (parsed.reminderHour ? { morningTime: migratedHour } : {})),
+      },
+      profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
+    };
+    if (!loaded.plan && loaded.view === 'wizard') loaded.step = 1;
+
+    const healFood = (it) => {
+      if (!it || it.unit === 'шт') return it;
+      if (it.p > 100 || it.f > 100 || it.c > 100) {
+        it.p = sanitizeMacroPer100(it.p);
+        it.f = sanitizeMacroPer100(it.f);
+        it.c = sanitizeMacroPer100(it.c);
+      }
+      return it;
+    };
+    if (Array.isArray(loaded.customFoods)) loaded.customFoods = loaded.customFoods.map(healFood);
+    if (Array.isArray(loaded.recentFoods)) loaded.recentFoods = loaded.recentFoods.map(healFood);
+    if (loaded.dayExtras && typeof loaded.dayExtras === 'object') {
+      Object.values(loaded.dayExtras).forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(ex => {
+          if (!ex || ex.unit === 'шт') return;
+          const qty = Number(ex.qty) || 0;
+          if (ex.per100 && (ex.per100.p > 100 || ex.per100.f > 100 || ex.per100.c > 100)) {
+            ex.per100.p = sanitizeMacroPer100(ex.per100.p);
+            ex.per100.f = sanitizeMacroPer100(ex.per100.f);
+            ex.per100.c = sanitizeMacroPer100(ex.per100.c);
+            if (qty > 0) {
+              ex.p = Math.round(ex.per100.p * qty / 100);
+              ex.f = Math.round(ex.per100.f * qty / 100);
+              ex.c = Math.round(ex.per100.c * qty / 100);
+            }
+          } else if (qty > 0 && (ex.p > qty * 1.05 || ex.f > qty * 1.05 || ex.c > qty * 1.05)) {
+            if (ex.p > qty * 1.05) ex.p = Math.round(sanitizeMacroPer100((ex.p / qty) * 100) * qty / 100);
+            if (ex.f > qty * 1.05) ex.f = Math.round(sanitizeMacroPer100((ex.f / qty) * 100) * qty / 100);
+            if (ex.c > qty * 1.05) ex.c = Math.round(sanitizeMacroPer100((ex.c / qty) * 100) * qty / 100);
+          }
+        });
+      });
+    }
+    migrateDiaryKeysToDates(loaded);
+    return loaded;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return structuredClone(defaultState);
       const parsed = JSON.parse(raw);
-      const migratedHour = Number.isFinite(Number(parsed.reminderHour))
-        ? `${String(Math.max(0, Math.min(23, Number(parsed.reminderHour)))).padStart(2, '0')}:00`
-        : '08:00';
-      const loaded = {
-        ...structuredClone(defaultState),
-        ...parsed,
-        reminders: {
-          ...structuredClone(defaultState.reminders),
-          ...(parsed.reminders || (parsed.reminderHour ? { morningTime: migratedHour } : {})),
-        },
-        profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
-      };
-      if (!loaded.plan && loaded.view === 'wizard') loaded.step = 1;
-
-      const healFood = (it) => {
-        if (!it || it.unit === 'шт') return it;
-        if (it.p > 100 || it.f > 100 || it.c > 100) {
-          it.p = sanitizeMacroPer100(it.p);
-          it.f = sanitizeMacroPer100(it.f);
-          it.c = sanitizeMacroPer100(it.c);
-        }
-        return it;
-      };
-      if (Array.isArray(loaded.customFoods)) loaded.customFoods = loaded.customFoods.map(healFood);
-      if (Array.isArray(loaded.recentFoods)) loaded.recentFoods = loaded.recentFoods.map(healFood);
-      if (loaded.dayExtras && typeof loaded.dayExtras === 'object') {
-        Object.values(loaded.dayExtras).forEach(arr => {
-          if (!Array.isArray(arr)) return;
-          arr.forEach(ex => {
-            if (!ex || ex.unit === 'шт') return;
-            const qty = Number(ex.qty) || 0;
-            if (ex.per100 && (ex.per100.p > 100 || ex.per100.f > 100 || ex.per100.c > 100)) {
-              ex.per100.p = sanitizeMacroPer100(ex.per100.p);
-              ex.per100.f = sanitizeMacroPer100(ex.per100.f);
-              ex.per100.c = sanitizeMacroPer100(ex.per100.c);
-              if (qty > 0) {
-                ex.p = Math.round(ex.per100.p * qty / 100);
-                ex.f = Math.round(ex.per100.f * qty / 100);
-                ex.c = Math.round(ex.per100.c * qty / 100);
-              }
-            } else if (qty > 0 && (ex.p > qty * 1.05 || ex.f > qty * 1.05 || ex.c > qty * 1.05)) {
-              if (ex.p > qty * 1.05) ex.p = Math.round(sanitizeMacroPer100((ex.p / qty) * 100) * qty / 100);
-              if (ex.f > qty * 1.05) ex.f = Math.round(sanitizeMacroPer100((ex.f / qty) * 100) * qty / 100);
-              if (ex.c > qty * 1.05) ex.c = Math.round(sanitizeMacroPer100((ex.c / qty) * 100) * qty / 100);
-            }
-          });
-        });
-      }
-      migrateDiaryKeysToDates(loaded);
-      return loaded;
+      return normalizeLoadedState(parsed);
     } catch (_) {
       return structuredClone(defaultState);
+    }
+  }
+
+  // ===== Офлайн-бэкап профиля (Экспорт / Импорт JSON) =====
+  function buildFullBackupPayload() {
+    return {
+      updatedAt: state._updatedAt || Date.now(),
+      view: state.view,
+      activeTab: state.activeTab,
+      weekNumber: state.weekNumber,
+      usePromos: state.usePromos,
+      themeMode: state.themeMode || 'auto',
+      hideDashHero: Boolean(state.hideDashHero),
+      tourDone: Boolean(state.tourDone),
+      reminderHour: state.reminderHour,
+      reminders: state.reminders,
+      location: state.location,
+      profile: state.profile,
+      plan: state.plan,
+      customRecipes: state.customRecipes || [],
+      ownedIngredients: state.ownedIngredients || {},
+      recipeEdits: state.recipeEdits || {},
+      dayLogs: state.dayLogs || {},
+      dayExtras: state.dayExtras || {},
+      waterLogs: state.waterLogs || {},
+      customFoods: state.customFoods || [],
+      recentFoods: state.recentFoods || [],
+      foodHistory: state.foodHistory || {},
+      weightHistory: state.weightHistory || [],
+    };
+  }
+
+  async function exportStateBackup() {
+    try {
+      const envelope = {
+        app: 'sytyi-bag',
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        data: buildFullBackupPayload(),
+      };
+      const json = JSON.stringify(envelope, null, 2);
+      const filename = `sytyi-bag-backup-${getTodayYmd()}.json`;
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+
+      const isMobileShareEnv = Boolean(isTelegramEnv || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+      if (isMobileShareEnv && typeof File !== 'undefined' && typeof navigator.canShare === 'function') {
+        try {
+          const file = new File([blob], filename, { type: 'application/json' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'Резервная копия «Сытый Бэг»',
+              text: 'Файл резервной копии профиля, меню и дневника «Сытый Бэг».',
+            });
+            haptic('success');
+            showToast('💾 Резервная копия отправлена!');
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      haptic('success');
+      showToast(`💾 Бэкап сохранён: ${filename}`);
+    } catch (_) {
+      showToast('Не удалось сформировать файл резервной копии.');
+    }
+  }
+
+  function validateBackupPayload(rawObj) {
+    if (!rawObj || typeof rawObj !== 'object') {
+      return { ok: false, error: 'Файл не содержит корректного JSON-объекта.' };
+    }
+    const isEnvelope = rawObj.app === 'sytyi-bag' && rawObj.data && typeof rawObj.data === 'object';
+    const data = isEnvelope ? rawObj.data : rawObj;
+    if (!data || typeof data !== 'object' || !data.profile || typeof data.profile !== 'object') {
+      return { ok: false, error: 'Это не резервная копия «Сытого Бэга» (не найден профиль).' };
+    }
+    return {
+      ok: true,
+      data,
+      exportedAt: isEnvelope && rawObj.exportedAt ? String(rawObj.exportedAt) : '',
+    };
+  }
+
+  function openImportBackupConfirmModal(backupData, exportedAt) {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '📦';
+    document.getElementById('modal-title').textContent = 'Восстановить бэкап?';
+    document.getElementById('modal-subtitle').textContent = exportedAt
+      ? `Копия от ${new Date(exportedAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+      : 'Проверка файла перед импортом';
+
+    const storeObj = (window.STORES_DATA || []).find(s => s.id === backupData.profile?.storeId);
+    const storeName = storeObj?.name || backupData.profile?.storeId || 'Не указан';
+    const budget = Number(backupData.profile?.weeklyBudget) || 6000;
+    const country = backupData.profile?.country || 'ru';
+    const planDays = Array.isArray(backupData.plan?.days) ? backupData.plan.days.length : 0;
+    const diaryDays = Object.keys(backupData.dayLogs || {}).length;
+    const customRecs = Array.isArray(backupData.customRecipes) ? backupData.customRecipes.length : 0;
+    const weightRecs = Array.isArray(backupData.weightHistory) ? backupData.weightHistory.length : 0;
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="backup-preview-box tabular">
+        <div class="backup-preview-row"><span>Магазин</span><strong>${escapeHtml(storeName)}</strong></div>
+        <div class="backup-preview-row"><span>Бюджет</span><strong>${window.RationEngine.formatMoney(budget, country)}</strong></div>
+        <div class="backup-preview-row"><span>Дней в плане</span><strong>${planDays > 0 ? planDays : 'нет плана'}</strong></div>
+        <div class="backup-preview-row"><span>Записей дневника</span><strong>${diaryDays} дн.</strong></div>
+        <div class="backup-preview-row"><span>Своих рецептов</span><strong>${customRecs}</strong></div>
+        <div class="backup-preview-row"><span>Замеров веса</span><strong>${weightRecs}</strong></div>
+      </div>
+      <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.45; margin:12px 0 16px;">
+        Текущие локальные данные будут заменены данными из файла.
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button type="button" id="btn-cancel-import-backup" class="btn-secondary" style="justify-content:center; min-height:44px; font-weight:800;">
+          Отмена
+        </button>
+        <button type="button" id="btn-confirm-import-backup" class="btn-primary" style="justify-content:center; min-height:44px; font-weight:800;">
+          Восстановить
+        </button>
+      </div>
+    `;
+
+    document.getElementById('btn-cancel-import-backup')?.addEventListener('click', () => {
+      closeRecipeModal();
+    });
+
+    document.getElementById('btn-confirm-import-backup')?.addEventListener('click', () => {
+      try {
+        const hydrated = normalizeLoadedState(backupData);
+        hydrated._updatedAt = Date.now();
+        hydrated.isSharedView = false;
+        hydrated.activeDiaryDate = getTodayYmd();
+        hydrated.activeDay = hydrated.plan?.days?.length ? findTodayPlanIndex(hydrated.plan) : 0;
+        hydrated.view = hydrated.plan ? 'dashboard' : 'wizard';
+        hydrated.activeTab = 'menu';
+        hydrated._prevNonSettingsTab = 'menu';
+        state = hydrated;
+        applyTheme();
+        saveState();
+        scheduleCloudSync();
+        closeRecipeModal();
+        render();
+        haptic('success');
+        showToast('✅ Данные восстановлены из резервной копии!');
+      } catch (_) {
+        showToast('Ошибка при применении резервной копии.');
+      }
+    });
+
+    openRecipeModalShell({ compact: true });
+  }
+
+  async function handleImportBackupFile(file) {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Файл слишком большой (максимум 10 МБ).');
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const check = validateBackupPayload(parsed);
+      if (!check.ok) {
+        showToast(check.error);
+        return;
+      }
+      haptic('light');
+      openImportBackupConfirmModal(check.data, check.exportedAt);
+    } catch (_) {
+      showToast('Не удалось прочитать JSON-файл. Проверь, что выбран файл бэкапа.');
     }
   }
 
@@ -3628,7 +3822,10 @@
         ${!isStoreFocus && !state.hideDashHero ? `
           <div class="dash-hero">
             <img class="dash-hero-bg" src="brand_banner.jpg" alt="" decoding="async" fetchpriority="high" />
-            <button id="btn-hide-hero" class="dash-hero-close" type="button" aria-label="Скрыть верхнюю плашку" title="Скрыть плашку">${window.Visuals.icon('x', 14)}</button>
+            <div class="dash-hero-actions">
+              <button id="btn-header-settings" class="dash-hero-action-btn dash-settings-trigger ${state.activeTab === 'settings' ? 'active' : ''}" type="button" data-tab="settings" aria-label="Настройки" title="Настройки"><img class="dash-settings-icon" src="tab_settings.png" alt="" decoding="async" /></button>
+              <button id="btn-hide-hero" class="dash-hero-close" type="button" aria-label="Скрыть верхнюю плашку" title="Скрыть плашку">${window.Visuals.icon('x', 14)}</button>
+            </div>
             <div class="dash-hero-content">
               <div class="dash-hero-main">
                 <img class="dash-hero-logo" src="brand_logo.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
@@ -3646,17 +3843,28 @@
               </div>
             </div>
           </div>
+        ` : !isStoreFocus ? `
+          <div class="dash-mini-header">
+            <div class="dash-mini-brand">
+              <img class="dash-mini-logo" src="brand_logo.png" alt="Сытый Бэг" decoding="async" />
+              <span class="dash-mini-title">Сытый Бэг</span>
+              <span class="dash-mini-pill">Цикл ${state.weekNumber} · ${summary.periodMeta.short}</span>
+            </div>
+            <button id="btn-header-settings" class="dash-mini-settings-btn dash-settings-trigger ${state.activeTab === 'settings' ? 'active' : ''}" type="button" data-tab="settings" aria-label="Настройки" title="Настройки">
+              <img class="dash-settings-icon" src="tab_settings.png" alt="" decoding="async" />
+              <span>${state.activeTab === 'settings' ? 'Готово' : 'Настроить'}</span>
+            </button>
+          </div>
         ` : ''}
 
         ${!isStoreFocus ? `
-          <div class="tab-bar tab-bar-6 has-sliding-pill">
+          <div class="tab-bar tab-bar-5 has-sliding-pill">
             <span class="tab-active-pill" aria-hidden="true"></span>
             <button class="tab-btn ${state.activeTab === 'menu' ? 'active' : ''}" data-tab="menu"><img class="tab-icon-img" src="tab_menu.png" alt="" decoding="async" /><span>Меню</span></button>
             <button class="tab-btn ${state.activeTab === 'diary' ? 'active' : ''}" data-tab="diary"><img class="tab-icon-img" src="tab_diary.png" alt="" decoding="async" /><span>Дневник</span></button>
             <button class="tab-btn ${state.activeTab === 'shopping' ? 'active' : ''}" data-tab="shopping"><span class="tab-icon-wrap"><img class="tab-icon-img" src="tab_shopping.png" alt="" decoding="async" />${toBuyCount > 0 ? `<em class="tab-count-badge">${toBuyCount}</em>` : ''}</span><span>Корзина</span></button>
             <button class="tab-btn ${state.activeTab === 'fridge' ? 'active' : ''}" data-tab="fridge"><img class="tab-icon-img" src="tab_fridge.png" alt="" decoding="async" /><span>Остатки</span></button>
             <button class="tab-btn ${state.activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics"><img class="tab-icon-img" src="tab_analytics.png" alt="" decoding="async" /><span>Итоги</span></button>
-            <button class="tab-btn ${state.activeTab === 'settings' ? 'active' : ''}" data-tab="settings"><img class="tab-icon-img" src="tab_settings.png" alt="" decoding="async" /><span>Настроить</span></button>
           </div>
         ` : ''}
 
@@ -5017,6 +5225,14 @@
     `;
 
     return `
+      <div class="stories-cta-card">
+        <div class="stories-cta-left">
+          <div class="stories-cta-title">📸 Карточка для Stories и чатов</div>
+          <div class="stories-cta-sub">Красивый PNG с твоим бюджетом, экономией, КБЖУ и топ-блюдом</div>
+        </div>
+        <button type="button" id="btn-open-story-card" class="btn-primary stories-cta-btn">Открытка</button>
+      </div>
+
       <div class="meals-grid">
         ${weightTrendCardHtml}
         <div class="panel" style="margin-bottom:0;">
@@ -5578,6 +5794,25 @@
         </button>
       </div>` : ''}
 
+      <div class="settings-v2-section-label">Резервная копия</div>
+      <div class="panel backup-settings-panel" style="margin-bottom:12px;">
+        <div style="font-weight:800; font-size:15px; color:var(--ink); margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+          ${uiIcon('box')} Офлайн-бэкап профиля (JSON)
+        </div>
+        <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.42; margin-bottom:12px;">
+          Сохрани профиль, меню, дневник, остатки и свои рецепты в файл, чтобы перенести на другой телефон или браузер без потери данных.
+        </div>
+        <div class="backup-actions-row">
+          <button type="button" id="btn-export-backup" class="btn-secondary backup-action-btn">
+            ${window.Visuals.icon('download', 15)} Скачать JSON
+          </button>
+          <button type="button" id="btn-import-backup" class="btn-secondary backup-action-btn">
+            ${window.Visuals.icon('refresh', 15)} Загрузить JSON
+          </button>
+          <input type="file" id="input-import-backup" accept="application/json,.json" hidden />
+        </div>
+      </div>
+
       <div class="settings-v2-danger-card">
         <div style="font-weight:800; font-size:14.5px; color:var(--ink); margin-bottom:3px;">Начать с чистого листа</div>
         <div style="font-size:12.5px; color:var(--ink-muted); line-height:1.4; margin-bottom:10px;">
@@ -5622,6 +5857,21 @@
 
     document.getElementById('btn-reset-all-data')?.addEventListener('click', () => {
       openResetAllConfirmModal();
+    });
+
+    document.getElementById('btn-export-backup')?.addEventListener('click', () => {
+      exportStateBackup();
+    });
+
+    document.getElementById('btn-import-backup')?.addEventListener('click', () => {
+      document.getElementById('input-import-backup')?.click();
+    });
+
+    document.getElementById('input-import-backup')?.addEventListener('change', (e) => {
+      const input = e.currentTarget;
+      const file = input?.files?.[0];
+      if (file) handleImportBackupFile(file);
+      if (input) input.value = '';
     });
 
     document.querySelectorAll('[data-dash-meal-preset]').forEach(btn => {
@@ -5687,6 +5937,16 @@
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);
     document.getElementById('btn-open-fridge-finder')?.addEventListener('click', openFridgeRecipesModal);
     document.getElementById('btn-analytics-log-weight')?.addEventListener('click', openWeightModal);
+    document.getElementById('btn-open-story-card')?.addEventListener('click', () => {
+      if (!state.plan) return;
+      const summary = window.RationEngine.computePlanSummary(state.plan, state.profile, state.ownedIngredients, {
+        usePromos: state.usePromos,
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+      });
+      haptic('light');
+      openStoryCardModal(state.plan, summary);
+    });
     document.getElementById('btn-plateau-minus100')?.addEventListener('click', () => {
       const t = state.plan?.targets || window.RationEngine.calcDailyTargets(state.profile);
       const nextKcal = Math.max(1200, Math.round((t.kcal || 2000) - 100));
@@ -5973,12 +6233,16 @@
     }
 
     const syncTabActivePill = () => {
-      const tabBar = document.querySelector('.tab-bar-6.has-sliding-pill');
+      const tabBar = document.querySelector('.tab-bar-5.has-sliding-pill, .tab-bar-6.has-sliding-pill');
       const pill = tabBar?.querySelector('.tab-active-pill');
       const activeBtn = tabBar?.querySelector('.tab-btn.active');
       const prevTabId = state._prevTabId || null;
       state._prevTabId = null;
-      if (!tabBar || !pill || !activeBtn) return;
+      if (!tabBar || !pill) return;
+      if (!activeBtn) {
+        pill.style.opacity = '0';
+        return;
+      }
 
       const placePill = (btn) => {
         pill.style.width = `${btn.offsetWidth}px`;
@@ -6008,14 +6272,27 @@
 
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
+        const targetTab = btn.dataset.tab;
         state.daySlideDir = null;
-        if (btn.dataset.tab === 'fridge' && state.activeTab !== 'fridge') {
-          state.fridgeSearch = '';
+        if (targetTab === 'settings') {
+          if (state.activeTab === 'settings') {
+            state._prevTabId = 'settings';
+            state.activeTab = state._prevNonSettingsTab || 'menu';
+          } else {
+            state._prevNonSettingsTab = state.activeTab || 'menu';
+            state._prevTabId = state.activeTab;
+            state.activeTab = 'settings';
+          }
+        } else {
+          if (targetTab === 'fridge' && state.activeTab !== 'fridge') {
+            state.fridgeSearch = '';
+          }
+          if (targetTab !== state.activeTab) {
+            state._prevTabId = state.activeTab;
+          }
+          state._prevNonSettingsTab = targetTab;
+          state.activeTab = targetTab;
         }
-        if (btn.dataset.tab !== state.activeTab) {
-          state._prevTabId = state.activeTab;
-        }
-        state.activeTab = btn.dataset.tab;
         state._animateCards = true;
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         render();
@@ -7195,9 +7472,9 @@
   // ===== ИНТЕРАКТИВНЫЙ ГИД СО СНОСКАМИ (ПЕРВЫЙ ЗАПУСК) =====
   const TOUR_STEPS = [
     {
-      selector: '.tab-bar-6',
+      selector: '.tab-bar-5',
       title: 'Главные разделы',
-      text: 'Здесь всё под рукой: 📅 Меню, 🔥 Дневник КБЖУ, 🛒 Корзина, 🧊 Остатки дома, 📊 Итоги и ⚙️ Настройки.',
+      text: 'Внизу 5 главных вкладок: 📅 Меню, 🔥 Дневник КБЖУ, 🛒 Корзина, 🧊 Остатки дома и 📊 Итоги. А ⚙️ Настройки всегда под рукой в шапке сверху.',
     },
     {
       selector: '.day-pills',
@@ -7263,7 +7540,7 @@
     }
 
     document.getElementById('toast')?.classList.add('hidden');
-    const isStickyNav = Boolean(target.closest('.tab-bar-6'));
+    const isStickyNav = Boolean(target.closest('.tab-bar-5, .tab-bar-6'));
     if (stepIdx === 0) {
       window.scrollTo(0, 0);
     } else {
@@ -8932,6 +9209,716 @@
 
     renderBody();
     openRecipeModalShell();
+  }
+
+  // ===== Карточка «Итоги недели / Моё меню» для Telegram Stories (PNG через Canvas) =====
+  function loadCanvasImage(src, timeoutMs = 2500) {
+    return new Promise(resolve => {
+      if (!src) { resolve(null); return; }
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => finish(null), timeoutMs);
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
+      img.src = src;
+    });
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function drawImageCover(ctx, img, x, y, w, h, r = 0) {
+    ctx.save();
+    if (r > 0) {
+      drawRoundRect(ctx, x, y, w, h, r);
+      ctx.clip();
+    } else {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+    }
+    const iw = img.naturalWidth || img.width || 1;
+    const ih = img.naturalHeight || img.height || 1;
+    const scale = Math.max(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = x + (w - dw) / 2;
+    const dy = y + (h - dh) / 2;
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
+  function drawWrappedText(ctx, text, x, y, maxW, lineH, maxLines = 2) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return y;
+    const lines = [];
+    let cur = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const test = `${cur} ${words[i]}`;
+      if (ctx.measureText(test).width <= maxW) {
+        cur = test;
+      } else {
+        lines.push(cur);
+        cur = words[i];
+        if (lines.length >= maxLines - 1) {
+          const rest = words.slice(i).join(' ');
+          cur = rest;
+          break;
+        }
+      }
+    }
+    lines.push(cur);
+    const finalLines = lines.slice(0, maxLines);
+    const lastIdx = finalLines.length - 1;
+    if (ctx.measureText(finalLines[lastIdx]).width > maxW) {
+      let s = finalLines[lastIdx];
+      while (s.length > 3 && ctx.measureText(`${s}…`).width > maxW) {
+        s = s.slice(0, -1);
+      }
+      finalLines[lastIdx] = `${s.trim()}…`;
+    }
+    finalLines.forEach((line, idx) => {
+      ctx.fillText(line, x, y + idx * lineH);
+    });
+    return y + finalLines.length * lineH;
+  }
+
+  function buildStoryCardMetrics(plan, summary) {
+    const p = state.profile || {};
+    const mCtx = getActiveMemberContext(plan);
+    const budget = Number(p.weeklyBudget) || 6000;
+    const isSplitActive = Boolean(state.cartSplitMode && summary.multiStoreSplit);
+    const effectiveToBuy = isSplitActive ? summary.multiStoreSplit.remainingTotal : summary.remainingToBuyTotal;
+    const ownedSavings = Math.max(0, Math.round(summary.totalCost - summary.remainingToBuyTotal));
+    const underBudget = Math.max(0, Math.round(budget - effectiveToBuy));
+    const maxStorePrice = Array.isArray(summary.storeComparison) && summary.storeComparison.length
+      ? Math.max(...summary.storeComparison.map(st => Number(st.price) || 0))
+      : 0;
+    const curStoreComp = (summary.storeComparison || []).find(st => st.isCurrent);
+    const storeSavings = curStoreComp ? Math.max(0, Math.round(maxStorePrice - (Number(curStoreComp.price) || 0))) : 0;
+
+    const kpiKcal = Math.round(summary.avgDayKcal * mCtx.relMult);
+    const kpiP = Math.round(summary.avgDayP * mCtx.relMult);
+    const kpiF = Math.round(summary.avgDayF * mCtx.relMult);
+    const kpiC = Math.round(summary.avgDayC * mCtx.relMult);
+    const targetKcal = Math.round(mCtx.targetKcal || plan.targets?.kcal || 2000);
+
+    const nq = window.RationEngine.calcPlanNutritionQuality(plan, p, {
+      customRecipes: state.customRecipes,
+      recipeEdits: state.recipeEdits,
+    });
+
+    // Считаем стрик дней в норме ±15% и количество отмеченных дней
+    const normMap = {};
+    Object.entries(state.foodHistory || {}).forEach(([ymd, rec]) => {
+      const k = Number(rec?.kcal) || 0;
+      const t = Number(rec?.targetKcal) || targetKcal;
+      if (k > 0) normMap[ymd] = Math.abs(k - t) / Math.max(1, t) <= 0.15;
+    });
+    let trackedDays = 0;
+    (plan.days || []).forEach((d, idx) => {
+      const dKey = getDiaryKey(idx, 0);
+      const f = window.RationEngine.calcDayFact(d, dKey, plan.targets, {
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+        dayLogs: state.dayLogs,
+        dayExtras: state.dayExtras,
+      });
+      if (f.eatenKcal > 0) {
+        trackedDays += 1;
+        const t = plan.targets?.kcal || targetKcal;
+        normMap[dKey] = Math.abs(f.eatenKcal - t) / Math.max(1, t) <= 0.15;
+      }
+    });
+
+    let streakDays = 0;
+    const todayD = new Date();
+    for (let offset = 0; offset < 30; offset++) {
+      const dt = new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate() - offset);
+      const ymd = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      if (normMap[ymd]) {
+        streakDays += 1;
+      } else if (offset === 0) {
+        continue; // сегодня ещё можно не успеть закрыть день
+      } else {
+        break;
+      }
+    }
+
+    // Собираем уникальные блюда плана для Топ-блюда и режима «Моё меню»
+    const mealOrder = ['breakfast', 'lunch', 'dinner', 'snack'];
+    const mealLabels = { breakfast: 'ЗАВТРАК', lunch: 'ОБЕД', dinner: 'УЖИН', snack: 'ПЕРЕКУС' };
+    const seenIds = new Set();
+    const candidates = [];
+    (plan.days || []).forEach(day => {
+      mealOrder.forEach(mk => {
+        const entry = day?.meals?.[mk];
+        if (!entry || entry.skipped || !entry.recipeId || seenIds.has(entry.recipeId)) return;
+        const r = window.RationEngine.findRecipe(entry.recipeId, state.customRecipes);
+        if (!r) return;
+        seenIds.add(entry.recipeId);
+        const mult = (Number(entry.portionMult) || 1) * mCtx.relMult;
+        const kcal = Math.round((Number(r.kcal) || 0) * mult);
+        const pr = Math.round((Number(r.p) || 0) * mult);
+        const fa = Math.round((Number(r.f) || 0) * mult);
+        const ca = Math.round((Number(r.c) || 0) * mult);
+        const liked = p.swipes?.[r.id] === 'like';
+        const score = (liked ? 100 : 0) + (mk === 'dinner' || mk === 'lunch' ? 30 : 10) + Math.min(40, pr);
+        candidates.push({
+          recipe: r,
+          mealKey: mk,
+          mealLabel: mealLabels[mk] || 'БЛЮДО',
+          name: r.name,
+          kcal,
+          p: pr,
+          f: fa,
+          c: ca,
+          photo: window.Visuals.getRecipePhoto(r),
+          liked,
+          score,
+        });
+      });
+    });
+
+    candidates.sort((a, b) => b.score - a.score);
+    const topDish = candidates[0] || null;
+
+    // 4 разнообразных блюда для карточки «Моё меню» (завтрак, обед, ужин + хит)
+    const featuredDishes = [];
+    const usedFeat = new Set();
+    ['breakfast', 'lunch', 'dinner'].forEach(mk => {
+      const found = candidates.find(c => c.mealKey === mk && !usedFeat.has(c.recipe.id));
+      if (found) {
+        featuredDishes.push(found);
+        usedFeat.add(found.recipe.id);
+      }
+    });
+    for (const c of candidates) {
+      if (featuredDishes.length >= 4) break;
+      if (!usedFeat.has(c.recipe.id)) {
+        featuredDishes.push({ ...c, mealLabel: c.liked ? '★ ЛЮБИМОЕ' : c.mealLabel });
+        usedFeat.add(c.recipe.id);
+      }
+    }
+
+    return {
+      budget,
+      effectiveToBuy,
+      ownedSavings,
+      underBudget,
+      storeSavings,
+      kpiKcal,
+      kpiP,
+      kpiF,
+      kpiC,
+      targetKcal,
+      nq,
+      streakDays,
+      trackedDays,
+      topDish,
+      featuredDishes,
+    };
+  }
+
+  async function renderStoryCardCanvas({ mode = 'summary', theme = 'light', plan, summary, metrics }) {
+    const W = 1080;
+    const H = 1920;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+
+    if (document.fonts?.ready) {
+      await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 400))]);
+    }
+
+    const isDark = theme === 'dark';
+    const pal = isDark ? {
+      bgTop: '#0D1511',
+      bgBot: '#13221B',
+      glow1: 'rgba(16, 185, 129, 0.20)',
+      glow2: 'rgba(245, 158, 11, 0.14)',
+      card: '#18241E',
+      cardSoft: '#1F2F27',
+      border: 'rgba(255, 255, 255, 0.10)',
+      ink: '#F3F7F4',
+      muted: '#9AB0A4',
+      brand: '#34D399',
+      brandBg: 'rgba(16, 185, 129, 0.16)',
+      accent: '#F59E0B',
+      accentBg: 'rgba(245, 158, 11, 0.16)',
+      macroP: '#10B981',
+      macroF: '#F59E0B',
+      macroC: '#38BDF8',
+    } : {
+      bgTop: '#FAF8F4',
+      bgBot: '#EFEAE0',
+      glow1: 'rgba(22, 138, 86, 0.13)',
+      glow2: 'rgba(230, 126, 34, 0.12)',
+      card: '#FFFFFF',
+      cardSoft: '#F5F1E9',
+      border: '#E5DDD0',
+      ink: '#18201C',
+      muted: '#5D6B64',
+      brand: '#127347',
+      brandBg: '#E6F5EE',
+      accent: '#D97706',
+      accentBg: '#FEF3E2',
+      macroP: '#059669',
+      macroF: '#D97706',
+      macroC: '#0284C7',
+    };
+
+    const fmtMoney = (v) => window.RationEngine.formatRub(v);
+    const fontDisplay = "'Rubik', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    const fontBody = "'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+    // Предзагрузка картинок (важно: './brand_logo.png' корректно переписывается deploy_gh_pages.ps1)
+    const logoPromise = loadCanvasImage('./brand_logo.png');
+    const dishPhotosToLoad = mode === 'summary'
+      ? (metrics.topDish ? [metrics.topDish.photo] : [])
+      : metrics.featuredDishes.map(d => d.photo);
+    const [logoImg, ...dishImgs] = await Promise.all([logoPromise, ...dishPhotosToLoad.map(src => loadCanvasImage(src))]);
+
+    // Фон + мягкие световые пятна
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, pal.bgTop);
+    bgGrad.addColorStop(1, pal.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const g1 = ctx.createRadialGradient(180, 220, 40, 180, 220, 560);
+    g1.addColorStop(0, pal.glow1);
+    g1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createRadialGradient(920, 1520, 40, 920, 1520, 560);
+    g2.addColorStop(0, pal.glow2);
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    // Верхняя шапка бренда (y: 86..210)
+    const padX = 72;
+    const contentW = W - padX * 2;
+    if (logoImg) {
+      drawImageCover(ctx, logoImg, padX, 88, 92, 92, 24);
+    } else {
+      drawRoundRect(ctx, padX, 88, 92, 92, 24);
+      ctx.fillStyle = pal.brand;
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `800 42px ${fontDisplay}`;
+      ctx.fillText('СБ', padX + 18, 150);
+    }
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 44px ${fontDisplay}`;
+    ctx.fillText('Сытый Бэг', padX + 114, 134);
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `700 26px ${fontBody}`;
+    const cycleMeta = `Цикл ${state.weekNumber} · ${summary.periodMeta.short} · ${summary.store.name}`;
+    ctx.fillText(cycleMeta.slice(0, 42), padX + 114, 174);
+
+    if (mode === 'summary') {
+      // === РЕЖИМ 1: ИТОГИ НЕДЕЛИ ===
+      // Главная карточка бюджета (y: 230..570)
+      const heroY = 230;
+      const heroH = 336;
+      drawRoundRect(ctx, padX, heroY, contentW, heroH, 36);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = pal.border;
+      ctx.stroke();
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `700 28px ${fontBody}`;
+      ctx.fillText('ЧЕК КОРЗИНЫ НА ПЕРИОД', padX + 44, heroY + 68);
+
+      ctx.fillStyle = pal.ink;
+      ctx.font = `800 96px ${fontDisplay}`;
+      ctx.fillText(fmtMoney(metrics.effectiveToBuy), padX + 44, heroY + 178);
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `700 30px ${fontBody}`;
+      ctx.fillText(`из бюджета ${fmtMoney(metrics.budget)}`, padX + 44, heroY + 228);
+
+      // Бейдж экономии / статуса бюджета
+      const badgeText = metrics.ownedSavings > 0
+        ? `✓ Сэкономлено ${fmtMoney(metrics.ownedSavings)} за счёт остатков дома`
+        : metrics.underBudget > 0
+          ? `✓ В бюджете с запасом ${fmtMoney(metrics.underBudget)}`
+          : metrics.storeSavings > 0
+            ? `✓ Выгоднее других сетей до ${fmtMoney(metrics.storeSavings)}`
+            : `✓ Рацион собран по ценам ${summary.store.name}`;
+      drawRoundRect(ctx, padX + 40, heroY + 256, contentW - 80, 56, 28);
+      ctx.fillStyle = pal.brandBg;
+      ctx.fill();
+      ctx.fillStyle = pal.brand;
+      ctx.font = `800 25px ${fontBody}`;
+      ctx.fillText(badgeText.slice(0, 50), padX + 64, heroY + 293);
+
+      // Сетка 2x2 с показателями (y: 600..1020)
+      const gridY = 600;
+      const gap = 24;
+      const tileW = (contentW - gap) / 2;
+      const tileH = 196;
+
+      const drawStatTile = (col, row, label, value, sub, accentColor) => {
+        const tx = padX + col * (tileW + gap);
+        const ty = gridY + row * (tileH + gap);
+        drawRoundRect(ctx, tx, ty, tileW, tileH, 30);
+        ctx.fillStyle = pal.card;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = pal.border;
+        ctx.stroke();
+
+        ctx.fillStyle = pal.muted;
+        ctx.font = `700 24px ${fontBody}`;
+        ctx.fillText(label, tx + 32, ty + 52);
+
+        ctx.fillStyle = accentColor || pal.ink;
+        ctx.font = `800 46px ${fontDisplay}`;
+        ctx.fillText(value, tx + 32, ty + 114);
+
+        ctx.fillStyle = pal.muted;
+        ctx.font = `700 23px ${fontBody}`;
+        ctx.fillText(sub, tx + 32, ty + 158);
+        return { tx, ty };
+      };
+
+      // 1. КБЖУ / день + полоска БЖУ
+      const t1 = drawStatTile(0, 0, 'КАЛОРИИ / ДЕНЬ', `${metrics.kpiKcal} ккал`, `Цель: ${metrics.targetKcal} ккал`, pal.ink);
+      const totalMacro = Math.max(1, metrics.kpiP + metrics.kpiF + metrics.kpiC);
+      const barX = t1.tx + 32;
+      const barY = t1.ty + 172;
+      const barW = tileW - 64;
+      const pW = (metrics.kpiP / totalMacro) * barW;
+      const fW = (metrics.kpiF / totalMacro) * barW;
+      const cW = Math.max(0, barW - pW - fW);
+      drawRoundRect(ctx, barX, barY, barW, 10, 5);
+      ctx.fillStyle = pal.cardSoft;
+      ctx.fill();
+      ctx.fillStyle = pal.macroP;
+      ctx.fillRect(barX, barY, pW, 10);
+      ctx.fillStyle = pal.macroF;
+      ctx.fillRect(barX + pW, barY, fW, 10);
+      ctx.fillStyle = pal.macroC;
+      ctx.fillRect(barX + pW + fW, barY, cW, 10);
+
+      // 2. Баланс Б/Ж/У
+      drawStatTile(1, 0, 'БАЛАНС Б / Ж / У', `${metrics.kpiP} / ${metrics.kpiF} / ${metrics.kpiC} г`, 'в среднем за день', pal.brand);
+
+      // 3. Стрик или Разнообразие
+      if (metrics.streakDays > 0) {
+        drawStatTile(0, 1, 'СТРИК В КБЖУ', `${metrics.streakDays} дн. 🔥`, 'подряд в норме ±15%', pal.accent);
+      } else if (metrics.trackedDays > 0) {
+        drawStatTile(0, 1, 'ДНЕВНИК ПИТАНИЯ', `${metrics.trackedDays} из ${plan.days.length} дн.`, 'отмечено в дневнике', pal.accent);
+      } else {
+        drawStatTile(0, 1, 'РАЗНООБРАЗИЕ', `${metrics.nq.plantDiversityCount} видов`, `овощи/фрукты ~${metrics.nq.avgVegFruitG} г/д`, pal.brand);
+      }
+
+      // 4. Экономия / Запас дома
+      if (metrics.storeSavings > 0) {
+        drawStatTile(1, 1, 'ВЫГОДА СЕТИ', `−${fmtMoney(metrics.storeSavings)}`, 'vs дорогие сети города', pal.brand);
+      } else {
+        drawStatTile(1, 1, 'ЗАПАС В ХОЛОДИЛЬНИКЕ', `≈ ${fmtMoney(summary.leftoverValue)}`, 'перенесётся на след. цикл', pal.ink);
+      }
+
+      // Карточка «Топ-блюдо недели» (y: 1056..1606)
+      const dishY = 1056;
+      const dishH = 548;
+      drawRoundRect(ctx, padX, dishY, contentW, dishH, 36);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      if (dishImgs[0]) {
+        drawImageCover(ctx, dishImgs[0], padX, dishY, contentW, dishH, 36);
+      } else {
+        const fbGrad = ctx.createLinearGradient(padX, dishY, padX + contentW, dishY + dishH);
+        fbGrad.addColorStop(0, '#127347');
+        fbGrad.addColorStop(1, '#0B3D26');
+        drawRoundRect(ctx, padX, dishY, contentW, dishH, 36);
+        ctx.fillStyle = fbGrad;
+        ctx.fill();
+      }
+      // Градиент-скрим снизу фото для читаемости
+      ctx.save();
+      drawRoundRect(ctx, padX, dishY, contentW, dishH, 36);
+      ctx.clip();
+      const scrim = ctx.createLinearGradient(0, dishY + dishH * 0.35, 0, dishY + dishH);
+      scrim.addColorStop(0, 'rgba(10, 18, 14, 0)');
+      scrim.addColorStop(0.55, 'rgba(10, 18, 14, 0.62)');
+      scrim.addColorStop(1, 'rgba(10, 18, 14, 0.92)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(padX, dishY, contentW, dishH);
+      ctx.restore();
+
+      // Бейдж Топ-блюда
+      drawRoundRect(ctx, padX + 36, dishY + 34, 340, 50, 25);
+      ctx.fillStyle = 'rgba(15, 23, 20, 0.72)';
+      ctx.fill();
+      ctx.fillStyle = '#FCD34D';
+      ctx.font = `800 22px ${fontBody}`;
+      ctx.fillText('★  ТОП-БЛЮДО НЕДЕЛИ', padX + 60, dishY + 67);
+
+      if (metrics.topDish) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `800 44px ${fontDisplay}`;
+        drawWrappedText(ctx, metrics.topDish.name, padX + 40, dishY + dishH - 138, contentW - 80, 52, 2);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.font = `700 28px ${fontBody}`;
+        ctx.fillText(
+          `${metrics.topDish.kcal} ккал  ·  Б ${metrics.topDish.p} г  ·  Ж ${metrics.topDish.f} г  ·  У ${metrics.topDish.c} г`,
+          padX + 40,
+          dishY + dishH - 36
+        );
+      }
+    } else {
+      // === РЕЖИМ 2: МОЁ МЕНЮ ===
+      // Компактная KPI-плашка (y: 224..374)
+      const stripY = 224;
+      const stripH = 148;
+      drawRoundRect(ctx, padX, stripY, contentW, stripH, 32);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = pal.border;
+      ctx.stroke();
+
+      ctx.fillStyle = pal.muted;
+      ctx.font = `700 24px ${fontBody}`;
+      ctx.fillText('МОЁ МЕНЮ НА НЕДЕЛЮ', padX + 38, stripY + 48);
+
+      ctx.fillStyle = pal.ink;
+      ctx.font = `800 42px ${fontDisplay}`;
+      ctx.fillText(`${metrics.kpiKcal} ккал/день  ·  ${fmtMoney(metrics.effectiveToBuy)}`, padX + 38, stripY + 104);
+
+      // 4 карточки блюд (y: 404..1604)
+      const listY = 404;
+      const cardH = 276;
+      const cardGap = 24;
+      metrics.featuredDishes.slice(0, 4).forEach((item, idx) => {
+        const cy = listY + idx * (cardH + cardGap);
+        drawRoundRect(ctx, padX, cy, contentW, cardH, 32);
+        ctx.fillStyle = pal.card;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = pal.border;
+        ctx.stroke();
+
+        const thumbSize = 216;
+        const thumbX = padX + 30;
+        const thumbY = cy + 30;
+        if (dishImgs[idx]) {
+          drawImageCover(ctx, dishImgs[idx], thumbX, thumbY, thumbSize, thumbSize, 24);
+        } else {
+          drawRoundRect(ctx, thumbX, thumbY, thumbSize, thumbSize, 24);
+          ctx.fillStyle = pal.brandBg;
+          ctx.fill();
+        }
+
+        const textX = thumbX + thumbSize + 32;
+        const textMaxW = contentW - thumbSize - 92;
+
+        // Тег приёма пищи
+        ctx.fillStyle = pal.brand;
+        ctx.font = `800 22px ${fontBody}`;
+        ctx.fillText(item.mealLabel, textX, cy + 62);
+
+        // Название блюда
+        ctx.fillStyle = pal.ink;
+        ctx.font = `800 34px ${fontDisplay}`;
+        drawWrappedText(ctx, item.name, textX, cy + 112, textMaxW, 42, 2);
+
+        // КБЖУ
+        ctx.fillStyle = pal.muted;
+        ctx.font = `700 25px ${fontBody}`;
+        ctx.fillText(`${item.kcal} ккал · Б ${item.p} · Ж ${item.f} · У ${item.c}`, textX, cy + cardH - 42);
+      });
+    }
+
+    // Брендированный футер (y: 1660..1850)
+    const footY = 1668;
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX, footY);
+    ctx.lineTo(W - padX, footY);
+    ctx.stroke();
+
+    drawRoundRect(ctx, padX, footY + 34, contentW, 118, 28);
+    ctx.fillStyle = pal.brandBg;
+    ctx.fill();
+
+    ctx.fillStyle = pal.brand;
+    ctx.font = `800 36px ${fontDisplay}`;
+    ctx.fillText(`@${TG_BOT_USERNAME}`, padX + 36, footY + 90);
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `700 25px ${fontBody}`;
+    ctx.fillText('Бесплатный конструктор рациона и корзины · без рекламы', padX + 36, footY + 130);
+
+    return canvas;
+  }
+
+  function openStoryCardModal(plan, summary) {
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '📸';
+    document.getElementById('modal-title').textContent = 'Карточка для Stories';
+    document.getElementById('modal-subtitle').textContent = 'PNG 9:16 для Telegram Stories и чатов';
+
+    const metrics = buildStoryCardMetrics(plan, summary);
+    let currentMode = 'summary';
+    let currentTheme = document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light';
+    let lastCanvas = null;
+    let renderToken = 0;
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="story-controls-wrap">
+        <div class="story-seg" role="group" aria-label="Тип карточки">
+          <button type="button" class="story-seg-btn active" data-story-mode="summary">📊 Итоги недели</button>
+          <button type="button" class="story-seg-btn" data-story-mode="menu">🍽️ Моё меню</button>
+        </div>
+        <div class="story-seg is-theme" role="group" aria-label="Тема карточки">
+          <button type="button" class="story-seg-btn ${currentTheme === 'light' ? 'active' : ''}" data-story-theme="light">☀️ Светлая</button>
+          <button type="button" class="story-seg-btn ${currentTheme === 'dark' ? 'active' : ''}" data-story-theme="dark">🌙 Тёмная</button>
+        </div>
+      </div>
+
+      <div class="story-preview-stage">
+        <div class="story-preview-frame">
+          <img id="story-preview-img" class="story-preview-img" alt="Предпросмотр карточки Stories" />
+          <div id="story-preview-loading" class="story-preview-loading">Рисуем открытку…</div>
+        </div>
+      </div>
+
+      <div class="story-actions-row">
+        <button type="button" id="btn-story-share" class="btn-primary story-action-btn">
+          ${window.Visuals.icon('share', 16)} Поделиться
+        </button>
+        <button type="button" id="btn-story-download" class="btn-secondary story-action-btn">
+          ${window.Visuals.icon('download', 16)} Скачать PNG
+        </button>
+      </div>
+      <div class="story-hint">
+        Сохрани PNG или нажми «Поделиться», чтобы выложить в Telegram Stories или отправить в чат.
+      </div>
+    `;
+
+    const previewImg = document.getElementById('story-preview-img');
+    const loadingEl = document.getElementById('story-preview-loading');
+
+    const redraw = async () => {
+      const token = ++renderToken;
+      if (loadingEl) loadingEl.classList.remove('hidden');
+      try {
+        const cvs = await renderStoryCardCanvas({
+          mode: currentMode,
+          theme: currentTheme,
+          plan,
+          summary,
+          metrics,
+        });
+        if (token !== renderToken) return;
+        lastCanvas = cvs;
+        if (previewImg) previewImg.src = cvs.toDataURL('image/png');
+      } catch (_) {
+        if (token === renderToken) showToast('Не удалось отрисовать карточку.');
+      } finally {
+        if (token === renderToken && loadingEl) loadingEl.classList.add('hidden');
+      }
+    };
+
+    const getPngBlob = () => new Promise(resolve => {
+      if (!lastCanvas) { resolve(null); return; }
+      lastCanvas.toBlob(b => resolve(b), 'image/png');
+    });
+
+    const downloadPng = async () => {
+      const blob = await getPngBlob();
+      if (!blob) { showToast('Карточка ещё рисуется, попробуй через секунду.'); return; }
+      const filename = `sytyi-bag-${currentMode}-${getTodayYmd()}.png`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      haptic('success');
+      showToast('📸 PNG-карточка сохранена!');
+    };
+
+    document.querySelectorAll('[data-story-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentMode = btn.dataset.storyMode;
+        document.querySelectorAll('[data-story-mode]').forEach(b => b.classList.toggle('active', b === btn));
+        haptic('selection');
+        redraw();
+      });
+    });
+
+    document.querySelectorAll('[data-story-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTheme = btn.dataset.storyTheme;
+        document.querySelectorAll('[data-story-theme]').forEach(b => b.classList.toggle('active', b === btn));
+        haptic('selection');
+        redraw();
+      });
+    });
+
+    document.getElementById('btn-story-download')?.addEventListener('click', () => {
+      downloadPng();
+    });
+
+    document.getElementById('btn-story-share')?.addEventListener('click', async () => {
+      const blob = await getPngBlob();
+      if (!blob) { showToast('Карточка ещё рисуется, попробуй через секунду.'); return; }
+      const filename = `sytyi-bag-${currentMode}-${getTodayYmd()}.png`;
+      if (typeof File !== 'undefined' && typeof navigator.canShare === 'function') {
+        try {
+          const file = new File([blob], filename, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'Мой рацион в «Сытом Бэге»',
+              text: `Собрал меню и корзину в @${TG_BOT_USERNAME}`,
+            });
+            haptic('success');
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      await downloadPng();
+    });
+
+    openRecipeModalShell({ compact: true });
+    redraw();
   }
 
   function openResetAllConfirmModal() {
