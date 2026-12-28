@@ -401,7 +401,7 @@
     return state._diaryStripRange;
   };
 
-  const renderSingleDiaryDatePill = (ymd, plan, summary, activeYmd, relMult, mIdx) => {
+  const renderSingleDiaryDatePill = (ymd, plan, summary, activeYmd, relMult, mIdx, mode = 'menu') => {
     const meta = getDateMeta(ymd);
     const planIdx = findPlanDayIndexByYmd(plan, ymd);
     const hasPlan = planIdx >= 0 && Boolean(summary?.daySummaries?.[planIdx]);
@@ -414,7 +414,29 @@
     const loggedExtrasKcal = extras.reduce((s, ex) => s + Math.round(Number(ex.kcal) || 0), 0);
 
     let metaHtml;
-    if (hasPlan) {
+    let hasLogged = loggedExtrasKcal > 0;
+    if (mode === 'diary') {
+      const rawDay = hasPlan ? plan.days[planIdx] : null;
+      const scaledPillDay = !rawDay ? null : (relMult === 1 ? rawDay : {
+        ...rawDay,
+        meals: Object.fromEntries(
+          Object.entries(rawDay.meals).map(([k, v]) => [k, { ...v, calScale: (v.calScale || 1) * relMult }])
+        ),
+      });
+      const pillFact = window.RationEngine.calcDayFact(scaledPillDay, dKey, plan?.targets || { kcal: 2000, p: 100, f: 70, c: 200 }, {
+        customRecipes: state.customRecipes,
+        recipeEdits: state.recipeEdits,
+        dayLogs: state.dayLogs,
+        dayExtras: state.dayExtras,
+      });
+      const eatenKcal = Math.round(pillFact.eaten.kcal || 0);
+      if (eatenKcal > 0) hasLogged = true;
+      if (eatenKcal > 0 || hasPlan) {
+        metaHtml = `<strong>${eatenKcal}</strong> ккал`;
+      } else {
+        metaHtml = `<strong class="day-pill-empty-dash">—</strong> пусто`;
+      }
+    } else if (hasPlan) {
       metaHtml = `<strong>${Math.round(summary.daySummaries[planIdx].dKcal * relMult)}</strong> ккал`;
     } else if (loggedExtrasKcal > 0) {
       metaHtml = `<strong>${loggedExtrasKcal}</strong> ккал`;
@@ -423,7 +445,7 @@
     }
 
     return `
-      <button class="day-pill day-card ${ymd === activeYmd ? 'active is-active' : ''} ${meta.isToday ? 'is-today' : ''} ${hasPlan ? 'has-plan' : 'is-unplanned'} ${loggedExtrasKcal > 0 ? 'has-logged' : ''}" data-diary-ymd="${ymd}" aria-label="${meta.dayName}, ${meta.dateStr}${hasPlan ? '' : ', меню не рассчитывалось'}" title="${hasPlan ? (isShopDay ? 'День закупки на следующий цикл' : meta.dayName) : 'Меню не рассчитывалось — можно добавлять свою еду'}">
+      <button class="day-pill day-card ${ymd === activeYmd ? 'active is-active' : ''} ${meta.isToday ? 'is-today' : ''} ${hasPlan ? 'has-plan' : 'is-unplanned'} ${hasLogged ? 'has-logged' : ''}" data-diary-ymd="${ymd}" aria-label="${meta.dayName}, ${meta.dateStr}${hasPlan ? '' : ', меню не рассчитывалось'}" title="${hasPlan ? (isShopDay ? 'День закупки на следующий цикл' : meta.dayName) : 'Меню не рассчитывалось — можно добавлять свою еду'}">
         ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
         <span class="day-dow">${meta.dayShort}</span>
         <span class="day-num tabular">${meta.dayNum}</span>
@@ -433,13 +455,13 @@
     `;
   };
 
-  const renderDiaryDatePills = (plan, summary, activeYmd, relMult, mIdx) => {
+  const renderDiaryDatePills = (plan, summary, activeYmd, relMult, mIdx, mode = 'menu') => {
     const range = ensureDiaryStripRange(activeYmd);
     const total = Math.max(1, diffDaysYmd(range.startYmd, range.endYmd) + 1);
     const pills = [];
     for (let i = 0; i < total; i++) {
       const ymd = addDaysYmd(range.startYmd, i);
-      pills.push(renderSingleDiaryDatePill(ymd, plan, summary, activeYmd, relMult, mIdx));
+      pills.push(renderSingleDiaryDatePill(ymd, plan, summary, activeYmd, relMult, mIdx, mode));
     }
     return `
       <div class="day-pills day-strip is-diary-strip" data-diary-strip="1">
@@ -4255,7 +4277,7 @@
     };
 
     return `
-      ${renderDiaryDatePills(plan, summary, activeYmd, relMult, mIdx)}
+      ${renderDiaryDatePills(plan, summary, activeYmd, relMult, mIdx, 'diary')}
       <div class="diary-carousel-viewport">
       <div id="diary-swipe-area" class="menu-swipe-area ${diarySlideCls}">
 
@@ -6653,7 +6675,7 @@
             const newStart = addDaysYmd(oldStart, -batch);
             const htmlParts = [];
             for (let i = 0; i < batch; i++) {
-              htmlParts.push(renderSingleDiaryDatePill(addDaysYmd(newStart, i), state.plan, summary, activeYmd, relMult, mIdx));
+              htmlParts.push(renderSingleDiaryDatePill(addDaysYmd(newStart, i), state.plan, summary, activeYmd, relMult, mIdx, state.activeTab === 'diary' ? 'diary' : 'menu'));
             }
             tmp.innerHTML = htmlParts.join('');
             const prevScrollWidth = diaryStripEl.scrollWidth;
@@ -6672,7 +6694,7 @@
             const oldEnd = state._diaryStripRange.endYmd;
             const htmlParts = [];
             for (let i = 1; i <= batch; i++) {
-              htmlParts.push(renderSingleDiaryDatePill(addDaysYmd(oldEnd, i), state.plan, summary, activeYmd, relMult, mIdx));
+              htmlParts.push(renderSingleDiaryDatePill(addDaysYmd(oldEnd, i), state.plan, summary, activeYmd, relMult, mIdx, state.activeTab === 'diary' ? 'diary' : 'menu'));
             }
             tmp.innerHTML = htmlParts.join('');
             const frag = document.createDocumentFragment();
