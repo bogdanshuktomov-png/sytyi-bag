@@ -11206,6 +11206,7 @@ html.theme-dark .stories-cta-card {
 }
 
 .stories-cta-btn {
+  width: auto;
   flex-shrink: 0;
   min-height: 38px;
   padding: 8px 14px;
