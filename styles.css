@@ -133,6 +133,7 @@ img {
   display: inline-block;
   vertical-align: -2px;
   flex-shrink: 0;
+  outline: none;
 }
 
 .leftover-table {
@@ -1619,6 +1620,7 @@ html.theme-dark .wizard-brand-banner::after {
   height: 17px;
   object-fit: contain;
   display: block;
+  outline: none;
 }
 
 .dash-hero-action-btn .dash-settings-icon {
