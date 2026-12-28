@@ -1299,6 +1299,7 @@
       usePromos: state.usePromos,
       themeMode: state.themeMode || 'auto',
       hideDashHero: Boolean(state.hideDashHero),
+      hideMiniHeader: Boolean(state.hideMiniHeader),
       tourDone: Boolean(state.tourDone),
       reminderHour: state.reminderHour,
       reminders: state.reminders,
@@ -3843,15 +3844,26 @@
               </div>
             </div>
           </div>
-        ` : !isStoreFocus ? `
+        ` : !isStoreFocus && !state.hideMiniHeader ? `
           <div class="dash-mini-header">
             <div class="dash-mini-brand">
               <img class="dash-mini-logo" src="brand_logo.png" alt="Сытый Бэг" decoding="async" />
               <span class="dash-mini-title">Сытый Бэг</span>
               <span class="dash-mini-pill">Цикл ${state.weekNumber} · ${summary.periodMeta.short}</span>
             </div>
-            <button id="btn-header-settings" class="dash-mini-settings-btn dash-settings-trigger ${state.activeTab === 'settings' ? 'active' : ''}" type="button" data-tab="settings" aria-label="Настройки" title="Настройки">
-              <img class="dash-settings-icon" src="tab_settings.png" alt="" decoding="async" />
+            <div class="dash-mini-actions">
+              <button id="btn-header-settings" class="dash-mini-settings-btn dash-settings-trigger ${state.activeTab === 'settings' ? 'active' : ''}" type="button" data-tab="settings" aria-label="Настройки" title="Настройки">
+                <img class="dash-settings-icon" src="tab_settings.png" alt="" decoding="async" />
+              </button>
+              <button id="btn-hide-mini-header" class="dash-mini-close-btn" type="button" aria-label="Скрыть верхнюю шапку" title="Скрыть шапку">
+                ${window.Visuals.icon('x', 14)}
+              </button>
+            </div>
+          </div>
+        ` : !isStoreFocus ? `
+          <div class="dash-mini-restore-wrap">
+            <button id="btn-show-mini-header" class="dash-mini-restore-btn" type="button" aria-label="Показать шапку и настройки" title="Показать шапку и настройки">
+              <span class="dash-mini-restore-handle" aria-hidden="true"></span>
             </button>
           </div>
         ` : ''}
@@ -4594,11 +4606,11 @@
         ${fact.suggestions.length > 0 ? `
           <div class="extras-suggest">
             <div class="extras-suggest-label">Быстрый добор ${deficitName} (в 1 клик):</div>
-            <div class="extras-suggest-chips">
+            <div class="extras-suggest-chips extras-suggest-quick-grid">
               ${fact.suggestions.map(s => {
                 const mult = s.unit === 'шт' ? s.defaultQty : (s.defaultQty / 100);
                 const k = Math.round(s.kcal * mult);
-                return `<button type="button" class="suggest-chip tabular" data-quick-extra="${s.id}" data-diary-ymd="${activeYmd}">${s.emoji} ${s.name.split(' (')[0]} ${s.defaultQty}${s.unit} (+${k})</button>`;
+                return `<button type="button" class="suggest-chip suggest-chip-quick tabular" data-quick-extra="${s.id}" data-diary-ymd="${activeYmd}"><span class="suggest-chip-name">${s.emoji} ${escapeHtml(s.name.split(' (')[0])}</span><span class="suggest-chip-meta">${s.defaultQty} ${s.unit} · +${k} ккал</span></button>`;
               }).join('')}
             </div>
           </div>
@@ -6156,8 +6168,24 @@
       showToast('Плашка скрыта. Вернуть можно в «Настроить».');
     });
 
+    document.getElementById('btn-hide-mini-header')?.addEventListener('click', () => {
+      state.hideMiniHeader = true;
+      saveState();
+      haptic('light');
+      render();
+      showToast('Шапка скрыта — нажми полоску сверху, чтобы вернуть.');
+    });
+
+    document.getElementById('btn-show-mini-header')?.addEventListener('click', () => {
+      state.hideMiniHeader = false;
+      saveState();
+      haptic('light');
+      render();
+    });
+
     document.getElementById('show-dash-hero-toggle')?.addEventListener('change', e => {
       state.hideDashHero = !e.target.checked;
+      if (!state.hideDashHero) state.hideMiniHeader = false;
       saveState();
       haptic('light');
       render();
@@ -8913,6 +8941,11 @@
     const renderBook = () => {
       const list = Array.isArray(state.customRecipes) ? state.customRecipes : [];
       document.getElementById('modal-body').innerHTML = `
+        ${opts.returnToExtra ? `
+          <button type="button" id="btn-book-back-to-extra" class="btn-secondary" style="width:100%; justify-content:center; min-height:38px; font-weight:700; margin-bottom:8px;">
+            ← Назад к добавлению продукта
+          </button>
+        ` : ''}
         <button type="button" id="btn-book-new-recipe" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-weight:800; margin-bottom:12px;">
           ➕ Создать свой рецепт
         </button>
@@ -8974,6 +9007,11 @@
         `}
       `;
 
+      document.getElementById('btn-book-back-to-extra')?.addEventListener('click', () => {
+        if (opts.returnToExtra) {
+          openExtraModal(opts.returnToExtra.dayIdx, { diaryMealKey: opts.returnToExtra.diaryMealKey });
+        }
+      });
       document.getElementById('btn-book-new-recipe')?.addEventListener('click', () => {
         openExtraModal(targetDay, { initialMode: 'recipe', targetMeal, recipeSubView: 'builder' });
       });
@@ -9648,7 +9686,7 @@
 
       // 4. Экономия / Запас дома
       if (metrics.storeSavings > 0) {
-        drawStatTile(1, 1, 'ВЫГОДА СЕТИ', `−${fmtMoney(metrics.storeSavings)}`, 'vs дорогие сети города', pal.brand);
+        drawStatTile(1, 1, 'ЭКОНОМИЯ НА СЕТИ', `${fmtMoney(metrics.storeSavings)}`, 'vs дорогие сети города', pal.brand);
       } else {
         drawStatTile(1, 1, 'ЗАПАС В ХОЛОДИЛЬНИКЕ', `≈ ${fmtMoney(summary.leftoverValue)}`, 'перенесётся на след. цикл', pal.ink);
       }
@@ -10394,6 +10432,12 @@
     let crCustomDraft = { name: '', qty: 100, unit: 'г', kcal: '', p: '', f: '', c: '', saveToMine: true };
     let crCookedG = editingRec && editingRec.cookedG ? String(editingRec.cookedG) : '';
     let crEatenG = editingRec && editingRec.eatenG ? Number(editingRec.eatenG) : 250;
+    let crEatenTouched = Boolean(editingRec && editingRec.eatenG);
+    const syncDefaultCrEaten = () => {
+      if (crEatenTouched || crItems.length === 0) return;
+      const calc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
+      crEatenG = Math.max(10, Math.min(250, calc.finalCookedG));
+    };
     let recipeSubView = opts.recipeSubView || ((!editingRec && (state.customRecipes || []).length > 0) ? 'list' : 'builder');
 
     const compressRecipePhotoFile = (file) => new Promise((resolve, reject) => {
@@ -10598,6 +10642,7 @@
         f: Number(item.f) || 0,
         c: Number(item.c) || 0,
       });
+      syncDefaultCrEaten();
       recordRecentFood(item, qty);
       saveState();
     };
@@ -11041,6 +11086,10 @@
 
       document.getElementById('modal-body').innerHTML = `
         ${mode !== 'recipe' ? `
+          <div class="compact-sheet-topbar">
+            <span class="compact-sheet-title">Добавить продукт</span>
+            <button type="button" id="btn-compact-sheet-close" class="compact-sheet-close" aria-label="Закрыть">${window.Visuals.icon('x', 15)}</button>
+          </div>
           ${sessionAdded.length > 0 ? (() => {
             const sKcal = sessionAdded.reduce((s, x) => s + (x.kcal || 0), 0);
             return `
@@ -11052,11 +11101,11 @@
               </div>
             `;
           })() : ''}
-          <div class="pill-group modal-tabs-3" style="margin-bottom:10px; gap:4px; grid-template-columns:repeat(4, 1fr); display:grid;">
-            <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('search_cart')} База</button>
-            <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('globe')} Онлайн</button>
-            <button type="button" class="pill-btn" id="ex-tab-my-recipes" style="justify-content:center; padding:8px 4px; font-size:12px;">📖 Рецепты</button>
-            <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom" style="justify-content:center; padding:8px 4px; font-size:12px;">${uiIcon('custom_note')} Своё</button>
+          <div class="pill-group modal-tabs-4" style="margin-bottom:10px;">
+            <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
+            <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
+            <button type="button" class="pill-btn" id="ex-tab-my-recipes">📖 Рецепты</button>
+            <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
           </div>
           ${(() => {
             const targetDayMeals = (resolvedPlanIdx >= 0 ? state.plan?.days?.[resolvedPlanIdx]?.meals : null)
@@ -11212,7 +11261,7 @@
           </div>
           <div class="stat-field" style="margin-bottom:10px;">
             <label for="cf-name">Название продукта</label>
-            <input id="cf-name" type="text" enterkeyhint="next" placeholder="Например: Мармелад Haribo или Батончик Bombbar" value="${escapeHtml(cfDraft.name)}" />
+            <input id="cf-name" type="text" enterkeyhint="next" placeholder="Например: Батончик Bombbar" value="${escapeHtml(cfDraft.name)}" />
           </div>
           <div class="stats-grid" style="margin-top:0; margin-bottom:10px;">
             <div class="stat-field">
@@ -11422,7 +11471,7 @@
             })() : ''}
             <div style="display:flex; gap:6px; margin-bottom:8px;">
               <div class="search-scan-wrap">
-                <input id="cr-ing-search" class="text-input" type="text" placeholder="Поиск продукта, бренда или штрихкода..." value="${escapeHtml(crIngQuery)}" />
+                <input id="cr-ing-search" class="text-input" type="text" placeholder="Продукт, бренд или штрихкод..." value="${escapeHtml(crIngQuery)}" />
                 <button type="button" id="btn-cr-scan-barcode" class="search-scan-inline-btn ${scannerOpen && scannerTarget === 'recipe' ? 'active' : ''}" title="Сканировать штрихкод упаковки в рецепт" aria-label="Сканировать штрихкод">${BARCODE_SVG}</button>
               </div>
               <button type="button" id="btn-cr-online-search" class="btn-secondary" style="width:auto; min-height:42px; padding:8px 11px; flex-shrink:0; font-weight:800;" title="Искать в онлайн-базе 77 800+" ${crOnlineLoading ? 'disabled' : ''}>${crOnlineLoading ? '…' : uiIcon('globe')}</button>
@@ -11512,7 +11561,7 @@
 
           <div class="cr-steps-box">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">3. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
+              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">${crItems.length > 0 ? '3' : '2'}. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
               <button type="button" id="btn-cr-add-step" class="cr-photo-btn">+ Добавить шаг</button>
             </div>
             ${crSteps.length > 0 ? `
@@ -11657,6 +11706,10 @@
         });
       });
 
+      document.getElementById('btn-compact-sheet-close')?.addEventListener('click', () => {
+        closeRecipeModal();
+      });
+
       document.getElementById('btn-extra-session-done')?.addEventListener('click', () => {
         closeRecipeModal();
       });
@@ -11673,7 +11726,11 @@
       document.getElementById('ex-tab-my-recipes')?.addEventListener('click', () => {
         stopScanner();
         scannerOpen = false;
-        openMyRecipesBookModal({ defaultDay: dayIdx, defaultDiaryMeal: diaryMealKey });
+        openMyRecipesBookModal({
+          defaultDay: dayIdx,
+          defaultDiaryMeal: diaryMealKey,
+          returnToExtra: { dayIdx, diaryMealKey },
+        });
       });
       document.getElementById('ex-tab-custom')?.addEventListener('click', () => { stopScanner(); scannerOpen = false; mode = 'custom'; renderModalBody(); });
 
@@ -11915,32 +11972,42 @@
       document.querySelectorAll('[data-cr-del-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
           crItems.splice(Number(btn.dataset.crDelIdx), 1);
+          syncDefaultCrEaten();
           renderModalBody();
         });
       });
       document.getElementById('cr-cooked-g')?.addEventListener('input', e => {
         crCookedG = e.target.value;
+        syncDefaultCrEaten();
+        const eatenInp = document.getElementById('cr-eaten-g');
+        if (!crEatenTouched && eatenInp) eatenInp.value = String(crEatenG);
         updateCrMacrosUI();
       });
       document.getElementById('cr-cooked-g')?.addEventListener('change', e => {
         crCookedG = e.target.value;
+        syncDefaultCrEaten();
+        const eatenInp = document.getElementById('cr-eaten-g');
+        if (!crEatenTouched && eatenInp) eatenInp.value = String(crEatenG);
         updateCrMacrosUI();
       });
       document.getElementById('cr-eaten-g')?.addEventListener('input', e => {
         const val = Number(e.target.value);
         if (val > 0) {
+          crEatenTouched = true;
           crEatenG = val;
           updateCrMacrosUI();
         }
       });
       document.getElementById('cr-eaten-g')?.addEventListener('change', e => {
         const norm = Math.max(10, Number(e.target.value) || 250);
+        crEatenTouched = true;
         crEatenG = norm;
         e.target.value = String(norm);
         updateCrMacrosUI();
       });
       document.querySelectorAll('[data-cr-eaten-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
+          crEatenTouched = true;
           crEatenG = Math.max(10, Number(btn.dataset.crEatenPreset) || 250);
           const eatenInp = document.getElementById('cr-eaten-g');
           if (eatenInp) eatenInp.value = String(crEatenG);
