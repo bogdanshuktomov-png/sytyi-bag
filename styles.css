@@ -2222,19 +2222,32 @@ html.theme-dark .day-strip,
 .shop-badge,
 .day-pill-shop-badge {
   position: absolute;
-  top: -4px;
-  right: -2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+  top: -7px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
-  font-size: 10px;
-  line-height: 1;
-  background: var(--accent, #E67E22);
-  color: #FFFFFF;
-  border: 2px solid var(--bg-page);
+  background: transparent;
+  color: #F4956A;
+  border: none;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgba(24, 32, 28, 0.16));
   z-index: 2;
+}
+
+.shop-badge svg,
+.day-pill-shop-badge svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+html.theme-dark .shop-badge,
+html.theme-dark .day-pill-shop-badge,
+.day-pill.active .shop-badge,
+.day-card.is-active .shop-badge {
+  color: #FFAE85;
 }
 
 /* Нерассчитанные дни в бесконечной рулетке Дневника */
@@ -10129,7 +10142,7 @@ html.theme-dark .donate-stars-badge {
 
 /* Мягкий fade-край у горизонтальной рулетки дней */
 .day-pills {
-  padding-top: 8px;
+  padding-top: 10px;
   padding-right: 18px;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 22px), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 22px), transparent 100%);

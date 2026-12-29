@@ -380,6 +380,7 @@
   }
 
   const MINI_CAL_SVG = `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 6.5h12"/><circle cx="5.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="8" cy="9.5" r="0.8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.8" fill="currentColor" stroke="none"/></svg>`;
+  const SHOP_CART_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h2.6l2.1 10.2a1.8 1.8 0 0 0 1.76 1.44h8.68a1.8 1.8 0 0 0 1.75-1.38L21 7.2H5.8"/><circle cx="9.2" cy="19.6" r="1.7" fill="currentColor" stroke="none"/><circle cx="17.6" cy="19.6" r="1.7" fill="currentColor" stroke="none"/></svg>`;
 
   const ensureDiaryStripRange = (activeYmd) => {
     const padBefore = 14;
@@ -446,7 +447,7 @@
 
     return `
       <button class="day-pill day-card ${ymd === activeYmd ? 'active is-active' : ''} ${meta.isToday ? 'is-today' : ''} ${hasPlan ? 'has-plan' : 'is-unplanned'} ${hasLogged ? 'has-logged' : ''}" data-diary-ymd="${ymd}" aria-label="${meta.dayName}, ${meta.dateStr}${hasPlan ? '' : ', меню не рассчитывалось'}" title="${hasPlan ? (isShopDay ? 'День закупки на следующий цикл' : meta.dayName) : 'Меню не рассчитывалось — можно добавлять свою еду'}">
-        ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
+        ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">${SHOP_CART_SVG}</span>` : ''}
         <span class="day-dow">${meta.dayShort}</span>
         <span class="day-num tabular">${meta.dayNum}</span>
         <span class="day-date">${meta.isToday ? 'сегодня' : meta.monthShort}</span>
@@ -480,7 +481,7 @@
           const isShopDay = idx === shopDayIdx;
           return `
             <button class="day-pill day-card ${idx === dayIdx ? 'active is-active' : ''} ${info.isToday ? 'is-today' : ''}" data-day="${idx}" aria-label="${d.dayName}, ${info.dateStr}${isShopDay ? ', день закупки на следующий цикл' : ''}" title="${isShopDay ? 'День закупки на следующий цикл' : ''}">
-              ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">🛒</span>` : ''}
+              ${isShopDay ? `<span class="shop-badge day-pill-shop-badge" aria-hidden="true">${SHOP_CART_SVG}</span>` : ''}
               <span class="day-dow">${d.dayShort}</span>
               <span class="day-num tabular">${info.dayNum}</span>
               <span class="day-date">${info.isToday ? 'сегодня' : info.monthShort}</span>
