@@ -3709,101 +3709,164 @@
   function renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount }) {
     const isSplit = Boolean(state.cartSplitMode && summary.multiStoreSplit);
     const store = summary.store;
+    const allItems = summary.shoppingList || [];
+    const totalCount = allItems.length;
+    const boughtCount = allItems.filter(i => i.owned).length;
+    const progressPct = totalCount > 0 ? Math.round((boughtCount / totalCount) * 100) : 0;
     const checkoutTotal = isSplit ? summary.multiStoreSplit.remainingTotal : summary.remainingToBuyTotal;
+    const purchasedSum = Math.max(0, Math.round((summary.totalCost || 0) - checkoutTotal));
+    const storeAccent = store.color || 'var(--brand)';
+    const storeAccentSoft = store.bg || 'var(--brand-soft)';
 
     const storeBadgesHtml = isSplit
       ? `<div class="receipt-store-stack">${summary.multiStoreSplit.groups.slice(0, 3).map(g =>
           `<span class="receipt-store-logo" style="background:${g.store.bg || 'var(--brand-soft)'}; color:${g.store.color || 'var(--brand)'};">${escapeHtml(g.store.short || g.store.name[0])}</span>`
         ).join('')}</div>`
-      : `<span class="receipt-store-logo" style="background:${store.bg || 'var(--brand-soft)'}; color:${store.color || 'var(--brand)'};">${escapeHtml(store.short || store.name[0])}</span>`;
+      : `<div class="sc-store-badge-lg" style="background:${storeAccentSoft};">${window.Visuals.getStoreLogoSvg(store.id)}</div>`;
 
     const storeTitle = isSplit
       ? `Выгодно по ${summary.multiStoreSplit.groups.length} маг.`
       : store.name;
 
-    const savingsLine = ownedSavings > 0
-      ? `Уже дома: −${window.RationEngine.formatRub(ownedSavings)}`
-      : (summary.promoSavings > 0 ? `Скидки: −${window.RationEngine.formatRub(summary.promoSavings)}` : '');
+    // Сравнение с базовой/дорогой сетью или скидки/экономия дома
+    const savingsAmount = isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
+      ? summary.multiStoreSplit.savingsVsCurrent
+      : (ownedSavings > 0 ? ownedSavings : (summary.promoSavings > 0 ? summary.promoSavings : 0));
+    const savingsLabel = isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
+      ? `Сплит −${window.RationEngine.formatRub(savingsAmount)}`
+      : (ownedSavings > 0
+        ? `Дома −${window.RationEngine.formatRub(ownedSavings)}`
+        : (summary.promoSavings > 0
+          ? `Скидки −${window.RationEngine.formatRub(summary.promoSavings)}`
+          : summary.periodMeta.short));
 
-    const totalFormatted = window.RationEngine.formatRub(checkoutTotal);
-    const zigzagTopPts = '0,8 10,1 20,8 30,1 40,8 50,1 60,8 70,1 80,8 90,1 100,8 110,1 120,8 130,1 140,8 150,1 160,8 170,1 180,8 190,1 200,8 210,1 220,8 230,1 240,8 250,1 260,8 270,1 280,8 290,1 300,8';
-    const zigzagBotPts = '300,8 290,1 280,8 270,1 260,8 250,1 240,8 230,1 220,8 210,1 200,8 190,1 180,8 170,1 160,8 150,1 140,8 130,1 120,8 110,1 100,8 90,1 80,8 70,1 60,8 50,1 40,8 30,1 20,8 10,1 0,8';
+    // Разбивка по категориям для раскрывающегося блока «Детали чека»
+    const catMap = {};
+    allItems.forEach(it => {
+      const c = it.cat || 'Другое';
+      if (!catMap[c]) catMap[c] = { name: c, total: 0, count: 0, done: 0 };
+      catMap[c].total += Number(it.price) || 0;
+      catMap[c].count += 1;
+      if (it.owned) catMap[c].done += 1;
+    });
+    const catRowsHtml = Object.values(catMap).map(c => `
+      <div class="sc-cat-breakdown-row">
+        <span>${escapeHtml(c.name)}<span class="sc-cat-count tabular">(${c.done}/${c.count})</span></span>
+        <span class="sc-leader-line"></span>
+        <span class="sc-receipt-val tabular">${window.RationEngine.formatRub(c.total)}</span>
+      </div>
+    `).join('');
+
+    // Детерминированный SVG-штрихкод + серийник
+    const serialCode = String(store.id || 'BAG').toUpperCase().slice(0, 3);
+    const serial = `SB-W${state.weekNumber}-${serialCode}-${String(totalCount).padStart(3, '0')}`;
+    let seed = 0;
+    const seedStr = `${serial}-${Math.round(checkoutTotal)}`;
+    for (let i = 0; i < seedStr.length; i++) seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
+    let bx = 2;
+    const barRects = [];
+    while (bx < 244) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const bw = (seed % 3) + 1;
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const bgap = (seed % 2) + 1.5;
+      barRects.push(`<rect x="${bx.toFixed(1)}" y="0" width="${bw}" height="28" rx="0.4" fill="currentColor"/>`);
+      bx += bw + bgap;
+    }
+
+    // Зигзаг-перфорация снизу
+    const teeth = 22, zw = 360, zh = 11, zstep = zw / teeth;
+    let zigzagD = `M 0 0 L ${zw} 0 `;
+    for (let i = teeth; i > 0; i--) {
+      zigzagD += `L ${((i - 0.5) * zstep).toFixed(1)} ${zh} L ${((i - 1) * zstep).toFixed(1)} 0 `;
+    }
+    zigzagD += 'Z';
+
+    const detailsOpen = Boolean(state.cartDetailsOpen);
+    const packDiff = Math.round((summary.eatenCost + summary.leftoverValue) - summary.totalCost);
 
     return `
-      <div class="receipt-checkout-card ${isOver ? 'is-over' : ''}">
-        <div class="receipt-paper">
-          <svg class="receipt-zigzag-svg" viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <polygon points="0,10 ${zigzagTopPts} 300,10" fill="var(--receipt-paper)"/>
-            <polyline points="1,10 1,8 10,1 20,8 30,1 40,8 50,1 60,8 70,1 80,8 90,1 100,8 110,1 120,8 130,1 140,8 150,1 160,8 170,1 180,8 190,1 200,8 210,1 220,8 230,1 240,8 250,1 260,8 270,1 280,8 290,1 299,8 299,10" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          </svg>
+      <section class="sc-receipt-wrapper ${isOver ? 'is-over' : ''}" style="--sc-store-accent:${storeAccent};" aria-label="Чек корзины">
+        <div class="sc-receipt-tape" aria-hidden="true"></div>
+        <div class="sc-receipt-card">
+          <div class="sc-receipt-accent-strip" aria-hidden="true"></div>
+          <span class="sc-receipt-notch left" aria-hidden="true"></span>
+          <span class="sc-receipt-notch right" aria-hidden="true"></span>
 
-          <div class="receipt-body">
-            <div class="receipt-header">
-              <div class="receipt-store-row">
-                ${storeBadgesHtml}
-                <div class="receipt-store-meta">
-                  <div class="receipt-store-name">${escapeHtml(storeTitle)}</div>
-                  <div class="receipt-store-sub">${toBuyCount > 0 ? `${toBuyCount} поз. к покупке` : 'всё в тележке'}</div>
+          <div class="sc-receipt-head">
+            <div class="sc-receipt-store-info">
+              ${storeBadgesHtml}
+              <div style="min-width:0;">
+                <div class="sc-receipt-store-name">${escapeHtml(storeTitle)}</div>
+                <div class="sc-receipt-meta tabular">
+                  <span>${summary.periodMeta.short}</span>
+                  <span>·</span>
+                  <span>${totalCount} поз.</span>
                 </div>
               </div>
-              <div class="receipt-period-badge">${summary.periodMeta.short}</div>
             </div>
-
-            <div class="receipt-meta-lines tabular">
-              <div class="receipt-meta-row">
-                <span>Весь набор: <strong>${window.RationEngine.formatRub(summary.totalCost)}</strong></span>
-                <span>съедим ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}</span>
-              </div>
-              ${(() => {
-                const packDiff = Math.round((summary.eatenCost + summary.leftoverValue) - summary.totalCost);
-                if (Math.abs(packDiff) < 15) return '';
-                return `
-                  <div class="receipt-meta-row" style="font-size:11.5px; color:var(--ink-muted);">
-                    <span>Разница за счёт целых упаковок и скидок</span>
-                    <span>${packDiff > 0 ? '−' : '+'}${window.RationEngine.formatRub(Math.abs(packDiff))}</span>
-                  </div>
-                `;
-              })()}
-              ${(ownedSavings > 0 || summary.promoSavings > 0 || (isSplit && summary.multiStoreSplit.savingsVsCurrent > 0)) ? `
-                <div class="receipt-meta-row receipt-meta-accent">
-                  <span>${savingsLine || 'Сплит по сетям'}</span>
-                  ${summary.promoSavings > 0 && ownedSavings > 0
-                    ? `<span>скидки −${window.RationEngine.formatRub(summary.promoSavings)}</span>`
-                    : (isSplit && summary.multiStoreSplit.savingsVsCurrent > 0
-                      ? `<span>экономия −${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}</span>`
-                      : '')}
-                </div>
-              ` : ''}
-            </div>
-
-            <div class="receipt-divider" aria-hidden="true"></div>
-
-            <div class="receipt-total-label">ИТОГО:</div>
-            <div class="receipt-total-box tabular">
-              <span class="receipt-total-hint">${isOver ? `сверх бюджета на ${window.RationEngine.formatRub(-diff)}` : 'к оплате на кассе'}</span>
-              <span class="receipt-total-amount">${totalFormatted}</span>
-            </div>
-
-            <div class="receipt-footer-row">
-              <svg class="receipt-barcode" viewBox="0 0 120 22" aria-hidden="true">
-                <rect x="0" y="0" width="3" height="22"/><rect x="5" y="0" width="2" height="22"/><rect x="10" y="0" width="5" height="22"/>
-                <rect x="17" y="0" width="2" height="22"/><rect x="22" y="0" width="4" height="22"/><rect x="29" y="0" width="1.5" height="22"/>
-                <rect x="33" y="0" width="5" height="22"/><rect x="41" y="0" width="2" height="22"/><rect x="46" y="0" width="3" height="22"/>
-                <rect x="52" y="0" width="1.5" height="22"/><rect x="56" y="0" width="4" height="22"/><rect x="63" y="0" width="2.5" height="22"/>
-                <rect x="68" y="0" width="5" height="22"/><rect x="76" y="0" width="2" height="22"/><rect x="81" y="0" width="3.5" height="22"/>
-                <rect x="87" y="0" width="1.5" height="22"/><rect x="91" y="0" width="4" height="22"/><rect x="98" y="0" width="2" height="22"/>
-                <rect x="103" y="0" width="5" height="22"/><rect x="111" y="0" width="2.5" height="22"/><rect x="116" y="0" width="4" height="22"/>
-              </svg>
-              <span class="receipt-footer-note">целые упаковки</span>
+            <div class="sc-savings-pill tabular ${isOver ? 'is-higher' : (savingsAmount > 0 ? '' : 'is-base')}">
+              ${isOver
+                ? `<span>+${window.RationEngine.formatRub(-diff)} сверх</span>`
+                : `<span>${savingsLabel}</span>`}
             </div>
           </div>
 
-          <svg class="receipt-zigzag-svg" viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <polygon points="0,0 300,0 ${zigzagBotPts}" fill="var(--receipt-paper)"/>
-            <polyline points="1,0 1,8 10,1 20,8 30,1 40,8 50,1 60,8 70,1 80,8 90,1 100,8 110,1 120,8 130,1 140,8 150,1 160,8 170,1 180,8 190,1 200,8 210,1 220,8 230,1 240,8 250,1 260,8 270,1 280,8 290,1 299,8 299,0" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          </svg>
+          <div class="sc-receipt-tear-divider"></div>
+
+          <div class="sc-receipt-row main">
+            <span class="sc-receipt-label">${isOver ? 'На кассе (сверх бюджета)' : 'Осталось на кассе'}</span>
+            <span class="sc-leader-line"></span>
+            <span class="sc-receipt-total-big tabular">${window.RationEngine.formatRub(checkoutTotal)}</span>
+          </div>
+
+          <div class="sc-receipt-row">
+            <span class="sc-receipt-label">Уже дома / в корзине</span>
+            <span class="sc-leader-line"></span>
+            <span class="sc-receipt-val accent tabular">${window.RationEngine.formatRub(purchasedSum)}</span>
+          </div>
+
+          <div class="sc-receipt-row" style="margin-bottom:0;">
+            <span class="sc-receipt-label">Весь набор (${summary.periodMeta.short})</span>
+            <span class="sc-leader-line"></span>
+            <span class="sc-receipt-val muted tabular">${window.RationEngine.formatRub(summary.totalCost)}</span>
+          </div>
+
+          <div class="sc-receipt-subnote tabular">
+            съедим ${window.RationEngine.formatRub(summary.eatenCost)} · запас ${window.RationEngine.formatRub(summary.leftoverValue)}${Math.abs(packDiff) >= 15 ? ` · упаковки ${packDiff > 0 ? '−' : '+'}${window.RationEngine.formatRub(Math.abs(packDiff))}` : ''}
+          </div>
+
+          <div class="sc-receipt-progress-wrap">
+            <div class="sc-receipt-progress-head">
+              <span>Прогресс закупки</span>
+              <strong class="tabular">${boughtCount} / ${totalCount} отмечено</strong>
+            </div>
+            <div class="sc-progress-track">
+              <div class="sc-progress-fill" style="width:${progressPct}%;"></div>
+            </div>
+          </div>
+
+          <button type="button" class="sc-receipt-details-toggle" id="sc-details-toggle" aria-expanded="${detailsOpen}" aria-controls="sc-details-panel">
+            <span>Детали чека по категориям</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+
+          <div class="sc-receipt-details-panel ${detailsOpen ? 'open' : ''}" id="sc-details-panel">
+            <div class="sc-receipt-details-inner">
+              <div class="sc-receipt-details-list">${catRowsHtml}</div>
+            </div>
+          </div>
+
+          <div class="sc-receipt-barcode-wrap">
+            <svg class="sc-barcode-svg" viewBox="0 0 248 28" preserveAspectRatio="none" aria-hidden="true">${barRects.join('')}</svg>
+            <div class="sc-barcode-serial tabular">${serial} · целые упаковки</div>
+          </div>
         </div>
-      </div>
+
+        <div class="sc-receipt-zigzag" aria-hidden="true">
+          <svg viewBox="0 0 360 11" preserveAspectRatio="none"><path fill="var(--sc-receipt-bg)" d="${zigzagD}"></path></svg>
+        </div>
+      </section>
     `;
   }
 
@@ -3903,14 +3966,10 @@
         ` : ''}
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
-          <button type="button" id="btn-toggle-store-mode" class="btn-primary shopping-go-btn">
-            ${uiIcon('search_cart', 'ui-icon-md')} За покупками
-          </button>
-
           ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
 
           ${isOver ? `
-            <div class="callout warn" style="margin-top:0; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+            <div class="callout warn" style="margin-top:0; margin-bottom:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
               <div>
                 <strong>Чек выше бюджета на ${window.RationEngine.formatRub(-diff)}</strong><br/>
                 <span style="font-size:13.5px;">Заменим самые дорогие блюда на более выгодные или вычеркни то, что уже есть дома.</span>
@@ -3918,6 +3977,18 @@
               <button id="btn-optimize-budget" class="btn-accent">Уложить в бюджет</button>
             </div>
           ` : ''}
+
+          <div class="sc-floating-cta-wrap">
+            <button type="button" id="btn-toggle-store-mode" class="sc-floating-cta">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="9" cy="20" r="1.4"/>
+                <circle cx="18" cy="20" r="1.4"/>
+                <path d="M2.5 3.5H5l2.4 11a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.5l1.5-7H6.2"/>
+              </svg>
+              <span>За покупками</span>
+              <span class="sc-cta-badge tabular">${toBuyCount}</span>
+            </button>
+          </div>
         ` : state.activeTab === 'analytics' ? `
           <div class="dash-summary-strip dash-summary-2 tabular">
             <div class="kpi-card">
@@ -4785,9 +4856,23 @@
     const allItems = summary.shoppingList || [];
     const totalCount = allItems.length;
     const boughtCount = allItems.filter(i => i.owned).length;
-    const pct = totalCount > 0 ? Math.round((boughtCount / totalCount) * 100) : 0;
+    const toBuyTotalCount = totalCount - boughtCount;
 
-    // 🛍️ РЕЖИМ «Я В МАГАЗИНЕ» - чистый крупный чек-лист для одной руки (с поддержкой мульти-магазинов)
+    const getCatSvg = (catName) => {
+      const c = String(catName || '').toLowerCase();
+      if (c.includes('овощ') || c.includes('фрукт') || c.includes('зелен')) {
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c4.4 0 8-3.1 8-7.2C20 8 16 5 12 5S4 8 4 12.8C4 16.9 7.6 20 12 20Z"/><path d="M12 5c0-1.8 1.2-3 3-3"/></svg>';
+      }
+      if (c.includes('молоч') || c.includes('яйц') || c.includes('сыр')) {
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8v3l2 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9l2-4V2Z"/><line x1="6" y1="13" x2="18" y2="13"/></svg>';
+      }
+      if (c.includes('мяс') || c.includes('птиц') || c.includes('рыб') || c.includes('море')) {
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6a5 5 0 0 0-8.5-3.5C6.5 5.5 4 9.5 4 13a6 6 0 0 0 9.5 4.8L18 13.5a5 5 0 0 0 0-7.5Z"/><circle cx="15" cy="9" r="1.5"/></svg>';
+      }
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8Z"/><path d="M9 10h6"/></svg>';
+    };
+
+    // 🛍️ ПОЛНОЭКРАННЫЙ РЕЖИМ «ЗА ПОКУПКАМИ» — удобные крупные строки для одной руки + все функции (мульти-магазины, замены «Нет?», правка цен)
     if (state.storeMode) {
       const splitGroups = (summary.multiStoreSplit && summary.multiStoreSplit.groups.length >= 2)
         ? summary.multiStoreSplit.groups
@@ -4798,26 +4883,21 @@
       const activeItems = (splitGroups && activeStoreFilter !== 'all')
         ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.items || [])
         : allItems;
-      const smTotalCount = activeItems.length;
-      const smBoughtCount = activeItems.filter(i => i.owned).length;
-      const smPct = smTotalCount > 0 ? Math.round((smBoughtCount / smTotalCount) * 100) : 0;
       const smTotalCost = (splitGroups && activeStoreFilter !== 'all')
         ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.items || []).filter(i => !i.owned).reduce((s, i) => s + (i.price || 0), 0)
         : summary.remainingToBuyTotal;
-      const smTitle = (splitGroups && activeStoreFilter !== 'all')
-        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.store?.name || summary.store.name)
-        : summary.store.name;
+      const smStoreObj = (splitGroups && activeStoreFilter !== 'all')
+        ? (splitGroups.find(g => g.store.id === activeStoreFilter)?.store || summary.store)
+        : summary.store;
+      const smTitle = smStoreObj.name;
 
       const toBuyGrouped = {};
       const boughtInStore = [];
       const atHomeItems = [];
       activeItems.forEach(item => {
         if (item.owned) {
-          if (item.fromFridge || item.coveredByCarryover) {
-            atHomeItems.push(item);
-          } else {
-            boughtInStore.push(item);
-          }
+          if (item.fromFridge || item.coveredByCarryover) atHomeItems.push(item);
+          else boughtInStore.push(item);
         } else {
           if (!toBuyGrouped[item.cat]) toBuyGrouped[item.cat] = [];
           toBuyGrouped[item.cat].push(item);
@@ -4829,290 +4909,483 @@
       const smShopPct = smShopTotal > 0 ? Math.round((smShopBought / smShopTotal) * 100) : 100;
 
       return `
-        <div class="store-mode-bar">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
-            <div>
-              <div style="font-weight:800; font-size:15px;">🛍️ В магазине · ${smTitle}</div>
-              <div style="font-size:12.5px; color:var(--ink-muted);" class="tabular">
-                В тележке <strong>${smShopBought} из ${smShopTotal}</strong> · к оплате ≈ <strong>${window.RationEngine.formatRub(smTotalCost)}</strong>
+        <div class="sc-shop-mode">
+          <div class="sc-shop-top">
+            <div class="sc-shop-top-row">
+              <div class="sc-shop-title-group">
+                <div class="sc-store-badge-lg" style="width:36px; height:36px; background:${smStoreObj.bg || 'var(--brand-soft)'};">${window.Visuals.getStoreLogoSvg(smStoreObj.id)}</div>
+                <div>
+                  <div class="sc-shop-title">Режим покупок</div>
+                  <div class="sc-shop-sub">${escapeHtml(smTitle)} · удобно одной рукой</div>
+                </div>
               </div>
+              <button type="button" class="sc-shop-close-top" data-exit-store-mode="1" aria-label="Закрыть режим покупок">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
             </div>
-            <button type="button" id="btn-toggle-store-mode" class="btn-secondary" style="padding:7px 12px; font-size:12.5px;">Выйти</button>
-          </div>
-          ${splitGroups ? `
-            <div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:8px; padding-bottom:2px; -webkit-overflow-scrolling:touch;">
-              <button type="button" class="custom-period-chip ${activeStoreFilter === 'all' ? 'active' : ''}" data-store-mode-filter="all" style="white-space:nowrap; flex-shrink:0;">Все (${allItems.length})</button>
-              ${splitGroups.map(g => `
-                <button type="button" class="custom-period-chip ${activeStoreFilter === g.store.id ? 'active' : ''}" data-store-mode-filter="${g.store.id}" style="white-space:nowrap; flex-shrink:0;">🏪 ${g.store.name} (${g.items.length})</button>
-              `).join('')}
+            ${splitGroups ? `
+              <div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:10px; padding-bottom:2px; -webkit-overflow-scrolling:touch;">
+                <button type="button" class="custom-period-chip ${activeStoreFilter === 'all' ? 'active' : ''}" data-store-mode-filter="all" style="white-space:nowrap; flex-shrink:0;">Все (${allItems.length})</button>
+                ${splitGroups.map(g => `
+                  <button type="button" class="custom-period-chip ${activeStoreFilter === g.store.id ? 'active' : ''}" data-store-mode-filter="${g.store.id}" style="white-space:nowrap; flex-shrink:0;">🏪 ${g.store.name} (${g.items.length})</button>
+                `).join('')}
+              </div>
+            ` : ''}
+            <div class="sc-shop-progress-meta">
+              <span class="tabular">${smShopBought} из ${smShopTotal} в тележке</span>
+              <strong class="tabular">${smShopPct}%</strong>
             </div>
-          ` : ''}
-          <div class="store-progress-track">
-            <div class="store-progress-fill ${smShopPct >= 100 ? 'is-complete' : ''}" style="width:${smShopPct}%;"></div>
+            <div class="sc-progress-track">
+              <div class="sc-progress-fill" style="width:${smShopPct}%;"></div>
+            </div>
           </div>
-        </div>
 
-        ${Object.keys(toBuyGrouped).length === 0 ? `
-          <div class="panel" style="text-align:center; padding:24px 16px;">
-            <div style="font-size:32px; margin-bottom:6px;">🎉</div>
-            <div style="font-weight:800; font-size:17px;">Всё в тележке!</div>
-            <div style="font-size:13.5px; color:var(--ink-muted); margin-top:4px;">Все ${smShopTotal} позиций к покупке отмечены - можно на кассу.</div>
-          </div>
-        ` : Object.entries(toBuyGrouped).map(([cat, items]) => `
-          <div class="shop-cat-card">
-            <div class="shop-cat-title">${cat}</div>
-            ${items.map(item => {
-              const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
-              const subOpen = state.storeSubOpenId === item.id;
-              const subs = subOpen ? window.RationEngine.getStoreSubOptions(item.id, state.profile.allergies) : [];
-              const customSubName = state.storeSubNotes?.[item.id];
-              return `
-                <div class="store-item-wrap">
-                  <div class="shop-item store-row" data-toggle-owned="${item.id}">
-                    <div class="shop-item-left">
-                      <div class="check-box store-check"></div>
-                      <div>
-                        <div style="font-weight:800; font-size:15.5px;">
-                          ${customSubName ? `${escapeHtml(customSubName)} <span style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">(вместо ${item.name})</span>` : item.name}
+          <div class="sc-shop-body">
+            ${Object.keys(toBuyGrouped).length === 0 ? `
+              <div class="sc-shop-all-done">
+                <div class="sc-done-circle">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <h3>Всё в тележке!</h3>
+                <p>Все ${smShopTotal} позиций к покупке отмечены — можно на кассу.</p>
+              </div>
+            ` : Object.entries(toBuyGrouped).map(([cat, items]) => `
+              <div class="sc-aisle-group">
+                <div class="sc-aisle-header">
+                  <div class="sc-aisle-title">${getCatSvg(cat)}<span>${escapeHtml(cat)}</span></div>
+                  <span class="sc-aisle-subtotal tabular">${items.length} поз.</span>
+                </div>
+                ${items.map(item => {
+                  const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
+                  const subOpen = state.storeSubOpenId === item.id;
+                  const subs = subOpen ? window.RationEngine.getStoreSubOptions(item.id, state.profile.allergies) : [];
+                  const customSubName = state.storeSubNotes?.[item.id];
+                  return `
+                    <div class="store-item-wrap sc-shop-item-wrap">
+                      <div class="sc-shop-row" data-toggle-owned="${item.id}">
+                        <span class="sc-shop-check-lg">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <div style="min-width:0; flex:1;">
+                          <div class="sc-shop-item-title">
+                            ${customSubName ? `${escapeHtml(customSubName)} <span style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">(вместо ${escapeHtml(item.name)})</span>` : escapeHtml(item.name)}
+                          </div>
+                          <div class="sc-shop-item-meta tabular">${escapeHtml(buyLabel)}</div>
                         </div>
-                        <div style="font-size:12.5px; color:var(--ink-muted);">${buyLabel}</div>
+                        <div class="sc-shop-row-actions">
+                          <button type="button" class="store-sub-btn ${subOpen ? 'active' : ''}" data-store-sub-toggle="${item.id}" title="Нет в магазине - чем заменить">⇄ Нет?</button>
+                          <button type="button" class="shop-price sc-price-btn tabular" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену">
+                            ${(item.price === 0 && item.boughtQty > 0)
+                              ? `<span style="color:var(--brand); font-size:12.5px;">+ цена</span><span style="display:inline-flex; opacity:0.75;">${window.Visuals.icon('edit', 12)}</span>`
+                              : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>`}
+                          </button>
+                        </div>
                       </div>
+                      ${subOpen ? `
+                        <div class="store-sub-drawer">
+                          <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">Нет на полке? Возьми:</span>
+                          ${subs.length > 0 ? subs.map(s => `
+                            <button type="button" class="store-sub-chip" data-store-sub-pick="${item.id}" data-sub-name="${escapeHtml(s.name)}">${escapeHtml(s.name)}</button>
+                          `).join('') : '<span style="font-size:12px; color:var(--ink-muted);">Любой аналог из этого отдела</span>'}
+                        </div>
+                      ` : ''}
                     </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                      <button type="button" class="store-sub-btn ${subOpen ? 'active' : ''}" data-store-sub-toggle="${item.id}" title="Нет в магазине - чем заменить">⇄ Нет?</button>
-                      <button type="button" class="shop-price tabular" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену" style="background:none; border:none; padding:4px 2px; cursor:pointer; font-weight:800; font-size:14.5px; color:inherit; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
-                        ${(item.price === 0 && item.boughtQty > 0)
-                          ? `<span style="color:var(--brand); font-size:12.5px;">+ цена</span><span style="display:inline-flex; opacity:0.75;">${window.Visuals.icon('edit', 12)}</span>`
-                          : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>`}
+                  `;
+                }).join('')}
+              </div>
+            `).join('')}
+
+            ${boughtInStore.length > 0 ? `
+              <details class="store-bought-box" style="margin-top:8px;">
+                <summary>✓ В тележке (${boughtInStore.length})</summary>
+                <div style="margin-top:8px;">
+                  ${boughtInStore.map(item => {
+                    const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
+                    return `
+                    <div class="sc-shop-row checked" data-toggle-owned="${item.id}">
+                      <span class="sc-shop-check-lg">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                      </span>
+                      <span class="sc-shop-item-title" style="flex:1; min-width:0;">${escapeHtml(item.name)}</span>
+                      <button type="button" class="shop-price sc-price-btn tabular" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену" style="font-size:13.5px; color:var(--ink-muted);">
+                        <span style="${item.hasCustomPrice ? 'color:var(--brand-hover); font-weight:700;' : ''}">${window.RationEngine.formatRub(item.price)}</span>
+                        <span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>
                       </button>
                     </div>
-                  </div>
-                  ${subOpen ? `
-                    <div class="store-sub-drawer">
-                      <span style="font-size:12px; font-weight:700; color:var(--ink-muted);">Нет на полке? Возьми:</span>
-                      ${subs.length > 0 ? subs.map(s => `
-                        <button type="button" class="store-sub-chip" data-store-sub-pick="${item.id}" data-sub-name="${escapeHtml(s.name)}">${s.name}</button>
-                      `).join('') : '<span style="font-size:12px; color:var(--ink-muted);">Любой аналог из этого отдела</span>'}
+                  `;
+                  }).join('')}
+                </div>
+              </details>
+            ` : ''}
+
+            ${atHomeItems.length > 0 ? `
+              <details class="store-bought-box" style="margin-top:8px;">
+                <summary>🏠 Уже дома (${atHomeItems.length})</summary>
+                <div style="margin-top:8px;">
+                  ${atHomeItems.map(item => `
+                    <div class="sc-shop-row checked" data-toggle-owned="${item.id}">
+                      <span class="sc-shop-check-lg">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                      </span>
+                      <span class="sc-shop-item-title" style="flex:1; min-width:0;">${escapeHtml(item.name)} <span class="fridge-pill">дома</span></span>
+                      <span class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</span>
                     </div>
-                  ` : ''}
+                  `).join('')}
                 </div>
-              `;
-            }).join('')}
+              </details>
+            ` : ''}
           </div>
-        `).join('')}
 
-        ${boughtInStore.length > 0 ? `
-          <details class="store-bought-box">
-            <summary>✓ В тележке (${boughtInStore.length})</summary>
-            <div style="margin-top:8px;">
-              ${boughtInStore.map(item => {
-                const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
-                return `
-                <div class="shop-item owned" data-toggle-owned="${item.id}">
-                  <div class="shop-item-left">
-                    <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
-                    <span style="font-weight:700; font-size:14px;">${item.name}</span>
-                  </div>
-                  <button type="button" class="shop-price tabular" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену" style="background:none; border:none; padding:4px 2px; cursor:pointer; font-size:13px; color:var(--ink-muted); white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
-                    <span style="${item.hasCustomPrice ? 'color:var(--brand-hover); font-weight:700;' : ''}">${window.RationEngine.formatRub(item.price)}</span>
-                    <span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>
-                  </button>
-                </div>
-              `;
-              }).join('')}
+          <div class="sc-shop-bottom">
+            <div>
+              <div class="sc-shop-total-label">Осталось на кассе</div>
+              <div class="sc-shop-total-value tabular">${window.RationEngine.formatRub(smTotalCost)}</div>
             </div>
-          </details>
-        ` : ''}
-
-        ${atHomeItems.length > 0 ? `
-          <details class="store-bought-box" style="margin-top:8px;">
-            <summary>🏠 Уже дома (${atHomeItems.length})</summary>
-            <div style="margin-top:8px;">
-              ${atHomeItems.map(item => `
-                <div class="shop-item owned" data-toggle-owned="${item.id}">
-                  <div class="shop-item-left">
-                    <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
-                    <span style="font-weight:700; font-size:14px;">${item.name} <span class="fridge-pill">дома</span></span>
-                  </div>
-                  <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
-                </div>
-              `).join('')}
-            </div>
-          </details>
-        ` : ''}
+            <button type="button" class="sc-finish-btn" id="btn-toggle-store-mode" data-exit-store-mode="1">Завершить</button>
+          </div>
+        </div>
       `;
     }
+
+    // === ОСНОВНОЙ ВИД ВКЛАДКИ «КОРЗИНА» ===
+    const subTab = ['list', 'share', 'spices'].includes(state.cartSubTab) ? state.cartSubTab : 'list';
+    const subTabIdx = ['list', 'share', 'spices'].indexOf(subTab);
+    const hidePurchased = Boolean(state.cartHidePurchased);
+
+    // Сравнение по сетям (горизонтальная лента)
+    const compStores = Array.isArray(summary.storeComparison) ? summary.storeComparison : [];
+    const baseStore = compStores.find(s => s.id === 'pyaterochka') || compStores.find(s => s.isCurrent) || compStores[0];
+    const basePrice = baseStore ? Number(baseStore.price) || 0 : 0;
+
+    // Список специй/масел для вкладки «Специи»
+    const pantryBaseIds = ['olive_oil', 'sunflower_oil', 'spices', 'soy_sauce', 'mustard', 'sesame', 'tomato_paste_conc'];
+    const planSpiceIds = allItems
+      .filter(i => pantryBaseIds.includes(i.id) || String(i.cat || '').toLowerCase().includes('спец') || String(i.cat || '').toLowerCase().includes('соус'))
+      .map(i => i.id);
+    const spiceIdSet = new Set([...planSpiceIds, ...pantryBaseIds]);
+    const spicesList = [...spiceIdSet]
+      .filter(id => window.INGREDIENTS_DB[id])
+      .map(id => {
+        const db = window.INGREDIENTS_DB[id];
+        const inPlan = allItems.find(i => i.id === id);
+        const isOwned = Boolean(state.ownedIngredients?.[id]) || Boolean(inPlan?.owned);
+        return { id, name: db.name, inPlan, isOwned };
+      });
+    const spicesToBuyCount = spicesList.filter(s => s.inPlan && !s.isOwned).length;
 
     const grouped = {};
     const collapsedOwned = [];
     allItems.forEach(item => {
       if (item.owned) {
         collapsedOwned.push(item);
-        return;
+        if (hidePurchased) return;
       }
       if (!grouped[item.cat]) grouped[item.cat] = [];
       grouped[item.cat].push(item);
     });
 
     const homeSelected = new Set(state.profile.fridgeIds || []);
+    const remainingItems = allItems.filter(i => !i.owned);
+    const sharePreviewTags = remainingItems.slice(0, 6);
+    const shareExtraCnt = Math.max(0, remainingItems.length - sharePreviewTags.length);
+    const shareUrlPreview = `${location.origin}${location.pathname}#s=…`;
+
+    const buildCartItemRow = (item) => {
+      const buyLabel = item.coveredByCarryover
+        ? 'Покупать не нужно'
+        : (item.packsCount
+          ? `${item.packsCount} × ${item.packLabel}`
+          : `на развес · ${window.RationEngine.formatQty(item.boughtQty, item.unit)}`);
+
+      let usageLine = '';
+      if (item.coveredByCarryover) {
+        usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · закрыто остатком` +
+          (item.leftoverQty > 0 ? ` (останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)})` : '');
+      } else if (item.usedFromCarry > 0) {
+        usageLine = item.shortfallQty > 0
+          ? `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка)`
+          : `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · запас ${window.RationEngine.formatQty(item.leftoverQty, item.unit)}`;
+      } else if (item.shortfallQty > 0) {
+        usageLine = `берём ${window.RationEngine.formatQty(item.boughtQty, item.unit)} (−${window.RationEngine.formatQty(item.shortfallQty, item.unit)}, без лишней пачки)`;
+      } else if (item.leftoverQty > 0) {
+        usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · в запас ${window.RationEngine.formatQty(item.leftoverQty, item.unit)}`;
+      } else {
+        usageLine = `уйдёт полностью (${window.RationEngine.formatQty(item.qty, item.unit)})`;
+      }
+
+      return `
+        <div class="sc-item-row ${item.owned ? 'checked' : ''}" data-toggle-owned="${item.id}">
+          <span class="sc-item-check ${item.owned ? 'checked' : ''}" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+          <div class="sc-item-main">
+            <div>
+              <span class="sc-item-name">${escapeHtml(item.name)}</span>
+              ${item.discountPct > 0 ? `<span class="promo-pill">−${item.discountPct}%</span>` : ''}
+              ${item.coveredByCarryover ? `<span class="carry-pill">Остаток нед. ${state.weekNumber - 1}</span>` : ''}
+              ${item.fromFridge && !item.coveredByCarryover ? `<span class="fridge-pill-soft">дома</span>` : ''}
+            </div>
+            <div class="sc-item-sub tabular">${escapeHtml(usageLine)}</div>
+          </div>
+          <div class="sc-item-right tabular">
+            <button type="button" class="shop-price sc-price-btn" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену из чека">
+              ${item.discountPct > 0 ? `<span class="old-price">${window.RationEngine.formatRub(item.oldPrice)}</span>` : ''}
+              ${(item.price === 0 && !item.owned && item.boughtQty > 0)
+                ? `<span style="color:var(--brand); font-weight:800; font-size:12.5px;">+ цена</span><span style="display:inline-flex; opacity:0.75;">${window.Visuals.icon('edit', 11)}</span>`
+                : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>`}
+            </button>
+            <div class="sc-item-qty">${escapeHtml(buyLabel)}</div>
+          </div>
+        </div>
+      `;
+    };
 
     return `
-      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:8px;">
-        <button type="button" id="btn-copy-tg" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('checklist')} Список</button>
-        <button type="button" id="btn-share-family" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('link')} Ссылка</button>
-        <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:38px; padding:7px 6px; font-size:12px; justify-content:center; gap:5px;">${uiIcon('spices')} Специи</button>
-      </div>
-      <button type="button" id="btn-open-live-cart" class="btn-secondary" style="width:100%; min-height:40px; padding:8px 12px; font-size:13px; font-weight:800; justify-content:center; gap:6px; margin-bottom:12px; border-color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--border)'}; color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--ink)'};">
-        👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Общая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать общую корзину'}
-      </button>
-
-      <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left;">
-        <img class="cart-home-fridge-img" src="tab_fridge.png" alt="" decoding="async" />
-        <div style="min-width:0; flex:1; display:flex; flex-direction:column; justify-content:center;">
-          <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap; line-height:1.25;">
-            <span>Уже есть дома</span>
-            ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
-            ${summary.fridgeSavings > 0 ? `<span class="carry-pill" style="background:var(--brand-soft); color:var(--brand);">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
+      <div class="sc-root">
+        ${compStores.length > 1 ? `
+          <div class="sc-section-eyebrow">
+            <span>Сравнение по сетям</span>
+            <span style="text-transform:none; letter-spacing:0; font-weight:500;">vs ${escapeHtml(baseStore?.name || '')}</span>
           </div>
-          <div style="font-size:12.5px; color:var(--ink-muted); margin-top:3px; line-height:1.35;">
-            ${homeSelected.size > 0
-              ? 'Нажми, чтобы изменить список или перенести остатки во вкладке «Остатки»'
-              : 'Отметь продукты, которые есть дома, чтобы пересобрать меню и вычеркнуть их из чека'}
-          </div>
-        </div>
-        <span style="display:inline-flex; align-items:center; align-self:center; gap:4px; font-size:13px; font-weight:700; color:var(--brand); white-space:nowrap; flex-shrink:0;">
-          ${homeSelected.size > 0 ? 'Изменить' : 'Выбрать'} ${window.Visuals.icon('arrowRight', 15)}
-        </span>
-      </button>
-
-      ${summary.multiStoreSplit ? `
-        <div style="margin-bottom:10px;">
-          <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; padding:9px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
-            ${uiIcon('promo_tag')} Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
-          </button>
-          ${state.cartSplitMode ? `
-            <div style="font-size:12px; color:var(--brand-hover); font-weight:700; margin-top:6px; padding:0 2px;" class="tabular">
-              ✨ Корзина разложена по лучшим ценам среди твоих магазинов${summary.multiStoreSplit.savingsVsCurrent > 0 ? ` · экономия ${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}` : ''}
-            </div>
-          ` : ''}
-        </div>
-      ` : ''}
-
-      ${summary.periodDays > 7 ? `
-        <div class="callout good" style="margin-top:0; margin-bottom:12px;">
-          <span><img class="ui-icon-md" src="tab_menu.png" alt="" decoding="async" /></span>
-          <div class="tabular">
-            <strong>Умный график закупки на ${summary.periodMeta.genitive} (${summary.periodDays} дн.)</strong><br/>
-            <span style="font-size:13px; color:var(--ink-muted);">
-              Впрок 1 раз (крупы, бакалея, масла, заморозка): <strong>${window.RationEngine.formatRub(summary.pantryTotal)}</strong> ·
-              Свежее (докупать раз в неделю - овощи, молочка, мясо): <strong>${window.RationEngine.formatRub(summary.freshTotal)}</strong>
-              (≈ ${window.RationEngine.formatRub(summary.freshTotal / (summary.periodDays / 7))} / нед.)
-            </span>
-          </div>
-        </div>
-      ` : ''}
-
-      <div style="font-size:12.5px; color:var(--ink-muted); margin-bottom:10px;">
-        Считаем <strong>целыми упаковками</strong>, как на кассе. Нажми на товар, если он уже дома.
-      </div>
-
-      ${(state.cartSplitMode && summary.multiStoreSplit)
-        ? summary.multiStoreSplit.groups.map(grp => `
-          <div class="shop-cat-card">
-            <div class="shop-cat-title" style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="display:inline-flex; align-items:center; gap:6px;">${uiIcon('store_pin')} ${grp.store.name} (${grp.items.length})</span>
-              <span class="tabular" style="color:var(--brand-hover); font-weight:800;">${window.RationEngine.formatRub(grp.remainingSubtotal)}</span>
-            </div>
-            ${grp.items.map(item => `
-              <div class="shop-item ${item.owned ? 'owned' : ''}" data-toggle-owned="${item.id}">
-                <div class="shop-item-left">
-                  <div class="check-box" style="${item.owned ? 'background:var(--brand); border-color:var(--brand);' : ''}">${item.owned ? window.Visuals.icon('check', 13) : ''}</div>
-                  <div>
-                    <div>
-                      <span style="font-weight:700; font-size:14.5px;">${item.name}</span>
-                      ${item.splitDiscountPct > 0 ? `<span class="promo-pill">−${item.splitDiscountPct}%</span>` : ''}
-                      ${item.fromFridge && !item.coveredByCarryover ? `<span class="fridge-pill-soft">дома</span>` : ''}
-                    </div>
-                    <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;" class="tabular">${item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit)}</div>
+          <div class="sc-store-strip" role="tablist" aria-label="Выбор магазина">
+            ${compStores.map(st => {
+              const diffSt = Math.round((Number(st.price) || 0) - basePrice);
+              const isBase = baseStore && st.id === baseStore.id;
+              const deltaCls = isBase ? 'base' : (diffSt < 0 ? 'neg' : 'pos');
+              const deltaLbl = isBase ? 'база' : (diffSt < 0 ? `−${window.RationEngine.formatRub(Math.abs(diffSt))}` : `+${window.RationEngine.formatRub(diffSt)}`);
+              return `
+                <button type="button" class="sc-store-chip ${st.isCurrent && !state.cartSplitMode ? 'active' : ''}" data-switch-store="${st.id}" role="tab" aria-selected="${Boolean(st.isCurrent)}">
+                  <div class="sc-store-chip-top">
+                    <div class="sc-store-dot-badge" style="background:${st.bg || 'var(--brand-soft)'};">${window.Visuals.getStoreLogoSvg(st.id)}</div>
+                    <span class="sc-store-chip-name">${escapeHtml(st.name)}</span>
                   </div>
-                </div>
-                <div class="shop-item-right tabular">
-                  <div class="shop-price">${window.RationEngine.formatRub(item.splitPrice)}</div>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        `).join('')
-        : Object.entries(grouped).map(([cat, items]) => `
-        <div class="shop-cat-card">
-          <div class="shop-cat-title">${cat}</div>
-          ${items.map(item => {
-            const buyLabel = item.coveredByCarryover
-              ? 'Покупать не нужно'
-              : (item.packsCount
-                ? `${item.packsCount} × ${item.packLabel}`
-                : `на развес · ${window.RationEngine.formatQty(item.boughtQty, item.unit)}`);
-
-            let usageLine = '';
-            if (item.coveredByCarryover) {
-              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · закрыто остатком с прошлой недели` +
-                (item.leftoverQty > 0 ? ` (ещё останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)})` : '');
-            } else if (item.usedFromCarry > 0) {
-              usageLine = item.shortfallQty > 0
-                ? `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · без лишней пачки (−${window.RationEngine.formatQty(item.shortfallQty, item.unit)})`
-                : `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} (${window.RationEngine.formatQty(item.usedFromCarry, item.unit)} из остатка) · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)}`;
-            } else if (item.shortfallQty > 0) {
-              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · берём ${window.RationEngine.formatQty(item.boughtQty, item.unit)} (−${window.RationEngine.formatQty(item.shortfallQty, item.unit)}, без лишней пачки)`;
-            } else if (item.leftoverQty > 0) {
-              usageLine = `нужно ${window.RationEngine.formatQty(item.qty, item.unit)} · останется ${window.RationEngine.formatQty(item.leftoverQty, item.unit)} в запас`;
-            } else {
-              usageLine = `уйдёт полностью (${window.RationEngine.formatQty(item.qty, item.unit)})`;
-            }
-
-            return `
-            <div class="shop-item ${item.owned ? 'owned' : ''}" data-toggle-owned="${item.id}">
-              <div class="shop-item-left">
-                <div class="check-box" style="${item.owned ? 'background:var(--brand); border-color:var(--brand);' : ''}">${item.owned ? window.Visuals.icon('check', 13) : ''}</div>
-                <div>
-                  <div>
-                    <span style="font-weight:700; font-size:14.5px;">${item.name}</span>
-                    ${item.discountPct > 0 ? `<span class="promo-pill">−${item.discountPct}%</span>` : ''}
-                    ${item.coveredByCarryover ? `<span class="carry-pill">Остаток нед. ${state.weekNumber - 1}</span>` : ''}
-                    ${item.fromFridge && !item.coveredByCarryover ? `<span class="fridge-pill-soft">дома</span>` : ''}
+                  <div class="sc-store-chip-bottom">
+                    <span class="sc-store-chip-delta tabular ${deltaCls}">${deltaLbl}</span>
+                    <span class="sc-store-chip-sum tabular">${window.RationEngine.formatRub(st.price)}</span>
                   </div>
-                  <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;" class="tabular">${usageLine}</div>
-                </div>
-              </div>
-              <div class="shop-item-right tabular">
-                <button type="button" class="shop-price" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену из чека" style="background:none; border:none; padding:0; cursor:pointer; font:inherit; color:inherit; display:inline-flex; align-items:center; gap:4px;">
-                  ${item.discountPct > 0 ? `<span class="old-price">${window.RationEngine.formatRub(item.oldPrice)}</span>` : ''}
-                  ${(item.price === 0 && !item.owned && item.boughtQty > 0)
-                    ? `<span style="color:var(--brand); font-weight:800; font-size:12.5px;">+ цена</span><span style="display:inline-flex; opacity:0.75;">${window.Visuals.icon('edit', 11)}</span>`
-                    : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>`}
                 </button>
-                <div class="shop-qty">${buyLabel}</div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+
+        ${summary.multiStoreSplit ? `
+          <div style="margin-bottom:12px;">
+            <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; padding:9px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
+              ${uiIcon('promo_tag')} Выгодно по ${summary.multiStoreSplit.groups.length} маг. · <strong>${window.RationEngine.formatRub(summary.multiStoreSplit.total)}</strong>
+            </button>
+            ${state.cartSplitMode ? `
+              <div style="font-size:12px; color:var(--brand-hover); font-weight:700; margin-top:6px; padding:0 2px;" class="tabular">
+                ✨ Корзина разложена по лучшим ценам среди твоих магазинов${summary.multiStoreSplit.savingsVsCurrent > 0 ? ` · экономия ${window.RationEngine.formatRub(summary.multiStoreSplit.savingsVsCurrent)}` : ''}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        <div class="sc-segmented-wrap" role="tablist" aria-label="Режимы корзины">
+          <div class="sc-segmented-pill" style="transform:translateX(${subTabIdx * 100}%);" aria-hidden="true"></div>
+          <button type="button" class="sc-seg-btn ${subTab === 'list' ? 'active' : ''}" data-cart-subtab="list" role="tab" aria-selected="${subTab === 'list'}">
+            <span>Список</span>
+            <span class="sc-seg-count tabular">${toBuyTotalCount}</span>
+          </button>
+          <button type="button" class="sc-seg-btn ${subTab === 'share' ? 'active' : ''}" data-cart-subtab="share" role="tab" aria-selected="${subTab === 'share'}">
+            <span>Ссылка</span>
+          </button>
+          <button type="button" class="sc-seg-btn ${subTab === 'spices' ? 'active' : ''}" data-cart-subtab="spices" role="tab" aria-selected="${subTab === 'spices'}">
+            <span>Специи</span>
+            <span class="sc-seg-count tabular">${spicesToBuyCount}</span>
+          </button>
+        </div>
+
+        ${subTab === 'list' ? `
+          <div class="sc-tab-panel active">
+            <div class="sc-list-toolbar">
+              <span class="sc-list-toolbar-text tabular">
+                ${toBuyTotalCount === 0 ? 'Все позиции отмечены' : `Осталось ${toBuyTotalCount} из ${totalCount} поз.`}
+              </span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" id="btn-copy-tg" class="sc-toolbar-pill" title="Скопировать список текстом">
+                  ${uiIcon('checklist')} Копия
+                </button>
+                <button type="button" id="btn-cart-toggle-purchased" class="sc-toolbar-pill is-brand">
+                  ${hidePurchased ? 'Показать купл.' : 'Скрыть купл.'}
+                </button>
               </div>
             </div>
-          `;
-          }).join('')}
-        </div>
-      `).join('')}
-      ${collapsedOwned.length > 0 && !(state.cartSplitMode && summary.multiStoreSplit) ? `
-        <details class="store-bought-box" style="margin-top:8px;">
-          <summary>✓ Уже дома / отмечено (${collapsedOwned.length})</summary>
-          <div style="margin-top:8px;">
-            ${collapsedOwned.map(item => `
-              <div class="shop-item owned" data-toggle-owned="${item.id}">
-                <div class="shop-item-left">
-                  <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
-                  <span style="font-weight:700; font-size:14px;">${item.name} ${item.fromFridge ? '<span class="fridge-pill-soft">дома</span>' : ''}</span>
+
+            <button type="button" id="btn-open-live-cart" class="btn-secondary" style="width:100%; min-height:40px; padding:8px 12px; font-size:13px; font-weight:800; justify-content:center; gap:6px; margin-bottom:10px; border-color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--border)'}; color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--ink)'};">
+              👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Общая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать общую корзину'}
+            </button>
+
+            <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left; margin-bottom:12px;">
+              <img class="cart-home-fridge-img" src="tab_fridge.png" alt="" decoding="async" />
+              <div style="min-width:0; flex:1; display:flex; flex-direction:column; justify-content:center;">
+                <div style="font-weight:800; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; flex-wrap:wrap; line-height:1.25;">
+                  <span>Уже есть дома</span>
+                  ${homeSelected.size > 0 ? `<span class="carry-pill">${homeSelected.size}</span>` : ''}
+                  ${summary.fridgeSavings > 0 ? `<span class="carry-pill" style="background:var(--brand-soft); color:var(--brand);">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
                 </div>
-                <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
+                <div style="font-size:12.5px; color:var(--ink-muted); margin-top:3px; line-height:1.35;">
+                  ${homeSelected.size > 0
+                    ? 'Нажми, чтобы изменить список или перенести остатки во вкладке «Остатки»'
+                    : 'Отметь продукты, которые есть дома, чтобы пересобрать меню и вычеркнуть их из чека'}
+                </div>
               </div>
-            `).join('')}
+              <span style="display:inline-flex; align-items:center; align-self:center; gap:4px; font-size:13px; font-weight:700; color:var(--brand); white-space:nowrap; flex-shrink:0;">
+                ${homeSelected.size > 0 ? 'Изменить' : 'Выбрать'} ${window.Visuals.icon('arrowRight', 15)}
+              </span>
+            </button>
+
+            ${summary.periodDays > 7 ? `
+              <div class="callout good" style="margin-top:0; margin-bottom:12px;">
+                <span><img class="ui-icon-md" src="tab_menu.png" alt="" decoding="async" /></span>
+                <div class="tabular">
+                  <strong>Умный график закупки на ${summary.periodMeta.genitive} (${summary.periodDays} дн.)</strong><br/>
+                  <span style="font-size:13px; color:var(--ink-muted);">
+                    Впрок 1 раз (крупы, бакалея, масла, заморозка): <strong>${window.RationEngine.formatRub(summary.pantryTotal)}</strong> ·
+                    Свежее (докупать раз в неделю - овощи, молочка, мясо): <strong>${window.RationEngine.formatRub(summary.freshTotal)}</strong>
+                    (≈ ${window.RationEngine.formatRub(summary.freshTotal / (summary.periodDays / 7))} / нед.)
+                  </span>
+                </div>
+              </div>
+            ` : ''}
+
+            ${(state.cartSplitMode && summary.multiStoreSplit)
+              ? summary.multiStoreSplit.groups.map(grp => `
+                <div class="sc-aisle-group">
+                  <div class="sc-aisle-header">
+                    <div class="sc-aisle-title">${uiIcon('store_pin')}<span>${escapeHtml(grp.store.name)} (${grp.items.length})</span></div>
+                    <span class="sc-aisle-subtotal tabular" style="color:var(--brand-hover); font-weight:700;">${window.RationEngine.formatRub(grp.remainingSubtotal)}</span>
+                  </div>
+                  <div class="sc-aisle-card">
+                    ${grp.items.map(item => `
+                      <div class="sc-item-row ${item.owned ? 'checked' : ''}" data-toggle-owned="${item.id}">
+                        <span class="sc-item-check ${item.owned ? 'checked' : ''}" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <div class="sc-item-main">
+                          <div>
+                            <span class="sc-item-name">${escapeHtml(item.name)}</span>
+                            ${item.splitDiscountPct > 0 ? `<span class="promo-pill">−${item.splitDiscountPct}%</span>` : ''}
+                            ${item.fromFridge && !item.coveredByCarryover ? `<span class="fridge-pill-soft">дома</span>` : ''}
+                          </div>
+                          <div class="sc-item-sub tabular">${item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit)}</div>
+                        </div>
+                        <div class="sc-item-right tabular">
+                          <div class="sc-item-price-total">${window.RationEngine.formatRub(item.splitPrice)}</div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')
+              : Object.entries(grouped).map(([cat, items]) => {
+                const catSum = items.reduce((acc, i) => acc + (Number(i.price) || 0), 0);
+                return `
+                  <div class="sc-aisle-group">
+                    <div class="sc-aisle-header">
+                      <div class="sc-aisle-title">${getCatSvg(cat)}<span>${escapeHtml(cat)}</span></div>
+                      <span class="sc-aisle-subtotal tabular">${window.RationEngine.formatRub(catSum)}</span>
+                    </div>
+                    <div class="sc-aisle-card">
+                      ${items.map(buildCartItemRow).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+
+            ${hidePurchased && collapsedOwned.length > 0 && !(state.cartSplitMode && summary.multiStoreSplit) ? `
+              <details class="store-bought-box" style="margin-top:8px;">
+                <summary>✓ Уже дома / отмечено (${collapsedOwned.length})</summary>
+                <div style="margin-top:8px;">
+                  ${collapsedOwned.map(buildCartItemRow).join('')}
+                </div>
+              </details>
+            ` : ''}
           </div>
-        </details>
-      ` : ''}
+        ` : subTab === 'share' ? `
+          <div class="sc-tab-panel active">
+            <div class="sc-share-card">
+              <div class="sc-share-preview">
+                <div class="sc-share-preview-head">
+                  <div class="sc-store-badge-lg" style="width:34px; height:34px; border-radius:10px; background:${summary.store.bg || 'var(--brand-soft)'};">${window.Visuals.getStoreLogoSvg(summary.store.id)}</div>
+                  <div style="min-width:0;">
+                    <div class="sc-share-preview-title">Список на ${summary.periodMeta.genitive} · ${escapeHtml(summary.store.name)}</div>
+                    <div class="sc-share-preview-sub tabular">${remainingItems.length} осталось · ${window.RationEngine.formatRub(summary.remainingToBuyTotal)} на кассе</div>
+                  </div>
+                </div>
+                <div class="sc-share-preview-items">
+                  ${sharePreviewTags.map(i => `<span class="sc-preview-tag">${escapeHtml(i.name)}</span>`).join('')}
+                  ${shareExtraCnt > 0 ? `<span class="sc-preview-tag">+ ещё ${shareExtraCnt}</span>` : ''}
+                </div>
+              </div>
+
+              <div class="sc-link-box">
+                <span class="sc-link-text">${escapeHtml(shareUrlPreview)}</span>
+                <button type="button" id="btn-share-family" class="sc-copy-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Копировать</span>
+                </button>
+              </div>
+
+              <div class="sc-share-actions-grid">
+                <button type="button" id="btn-copy-tg" class="sc-messenger-btn tg">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                  <span>Текст списка</span>
+                </button>
+                <button type="button" id="btn-download-txt" class="sc-messenger-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Скачать .txt</span>
+                </button>
+              </div>
+
+              <button type="button" id="btn-open-live-cart" class="btn-secondary" style="width:100%; min-height:42px; font-size:13px; font-weight:800; justify-content:center; gap:6px; border-color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--border)'}; color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--ink)'};">
+                👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Общая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать общую корзину (онлайн-синхронизация)'}
+              </button>
+
+              <div class="sc-share-note">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                <span>Ссылка откроется в браузере без регистрации — удобно отправить партнёру или семье перед походом в магазин.</span>
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div class="sc-tab-panel active">
+            <div class="sc-spices-header">
+              <span>Базовые масла, соусы и специи</span>
+              <strong class="tabular" style="color:${spicesToBuyCount === 0 ? 'var(--brand)' : 'var(--accent)'};">
+                ${spicesToBuyCount === 0 ? 'Всё есть дома' : `${spicesToBuyCount} докупить`}
+              </strong>
+            </div>
+
+            <button type="button" id="btn-mark-pantry" class="btn-secondary" style="width:100%; min-height:40px; margin-bottom:10px; justify-content:center; gap:6px; font-size:13px;">
+              ${uiIcon('spices')} Вычеркнуть все масла, соусы и специи из чека
+            </button>
+
+            <div class="sc-spices-card">
+              ${spicesList.map(sp => `
+                <div class="sc-spice-row">
+                  <div class="sc-spice-info">
+                    <div class="sc-spice-icon ${sp.isOwned ? 'has-it' : ''}">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        ${sp.isOwned ? '<polyline points="20 6 9 17 4 12"/>' : '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0Z"/>'}
+                      </svg>
+                    </div>
+                    <div style="min-width:0;">
+                      <div class="sc-spice-name">${escapeHtml(sp.name)}</div>
+                      <div class="sc-spice-note tabular">${sp.inPlan ? `${window.RationEngine.formatQty(sp.inPlan.qty, sp.inPlan.unit)} · ${window.RationEngine.formatRub(sp.inPlan.price)}` : 'Не требуется в этом меню'}</div>
+                    </div>
+                  </div>
+                  <div class="sc-spice-toggle" role="group" aria-label="${escapeHtml(sp.name)}">
+                    <button type="button" class="sc-spice-opt ${sp.isOwned ? 'active-home' : ''}" data-spice-set="${sp.id}" data-spice-owned="1">Есть</button>
+                    <button type="button" class="sc-spice-opt ${!sp.isOwned ? 'active-buy' : ''}" data-spice-set="${sp.id}" data-spice-owned="0">Докупить</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `}
+      </div>
     `;
   }
 
@@ -6209,6 +6482,46 @@
       state.storeSubOpenId = null;
       if (!state.storeMode) state.storeModeFilterId = 'all';
       render();
+    });
+    document.querySelectorAll('[data-exit-store-mode]').forEach(btn => {
+      if (btn.id === 'btn-toggle-store-mode') return;
+      btn.addEventListener('click', () => {
+        state.storeMode = false;
+        state.storeSubOpenId = null;
+        state.storeModeFilterId = 'all';
+        render();
+      });
+    });
+    document.getElementById('sc-details-toggle')?.addEventListener('click', () => {
+      state.cartDetailsOpen = !state.cartDetailsOpen;
+      const btn = document.getElementById('sc-details-toggle');
+      const panel = document.getElementById('sc-details-panel');
+      if (btn) btn.setAttribute('aria-expanded', String(state.cartDetailsOpen));
+      if (panel) panel.classList.toggle('open', state.cartDetailsOpen);
+    });
+    document.querySelectorAll('[data-cart-subtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.cartSubtab || 'list';
+        if (state.cartSubTab === nextTab) return;
+        haptic('light');
+        state.cartSubTab = nextTab;
+        render();
+      });
+    });
+    document.getElementById('btn-cart-toggle-purchased')?.addEventListener('click', () => {
+      haptic('light');
+      state.cartHidePurchased = !state.cartHidePurchased;
+      render();
+    });
+    document.querySelectorAll('[data-spice-set]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.spiceSet;
+        const ownedVal = btn.dataset.spiceOwned === '1';
+        if (Boolean(state.ownedIngredients[id]) === ownedVal) return;
+        haptic('light');
+        state.ownedIngredients[id] = ownedVal;
+        render();
+      });
     });
 
     document.querySelectorAll('[data-store-mode-filter]').forEach(btn => {
