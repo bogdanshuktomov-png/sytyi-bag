@@ -336,8 +336,64 @@ window.Visuals = (() => {
     return 'lunch_chicken.jpg';
   }
 
-  // Строгие квадратные SVG-логотипы сетей (без скруглений)
+  // Официальные логотипы сетей (45 из 59 магазинов; для остальных — SVG-фолбэк ниже)
+  const STORE_LOGO_MAP = {
+    // Россия (19/19)
+    pyaterochka: 'store_pyaterochka.svg',
+    magnit: 'store_magnit.svg',
+    diksi: 'store_diksi.svg',
+    chizhik: 'store_chizhik.png',
+    svetofor: 'store_svetofor.png',
+    perekrestok: 'store_perekrestok.svg',
+    lenta: 'store_lenta.svg',
+    auchan: 'store_auchan.svg',
+    metro: 'store_metro.svg',
+    vkusvill: 'store_vkusvill.svg',
+    azbuka: 'store_azbuka.png',
+    lavka: 'store_lavka.svg',
+    samokat: 'store_samokat.png',
+    vernyi: 'store_vernyi.png',
+    okey: 'store_okey.png',
+    kb: 'store_kb.svg',
+    monetka: 'store_monetka.png',
+    spar: 'store_spar.svg',
+    yarche: 'store_yarche.png',
+    // Сербия (10/13)
+    lidl_rs: 'store_lidl_rs.svg',
+    maxi_rs: 'store_maxi_rs.svg',
+    idea_rs: 'store_idea_rs.svg',
+    univerexport_rs: 'store_univerexport_rs.svg',
+    dis_rs: 'store_dis_rs.png',
+    roda_rs: 'store_roda_rs.svg',
+    aroma_rs: 'store_aroma_rs.png',
+    aman_rs: 'store_aman_rs.png',
+    mercator_rs: 'store_mercator_rs.svg',
+    svetofor_rs: 'store_svetofor.png',
+    // Черногория (6/12)
+    voli_me: 'store_voli_me.svg',
+    conto_me: 'store_conto_me.png',
+    megapromet_me: 'store_megapromet_me.svg',
+    idea_me: 'store_idea_rs.svg',
+    citymarket_me: 'store_citymarket_me.png',
+    aroma_me: 'store_aroma_rs.png',
+    // США (10/15)
+    walmart_us: 'store_walmart_us.svg',
+    winco_us: 'store_winco_us.svg',
+    costco_us: 'store_costco_us.svg',
+    traderjoes_us: 'store_traderjoes_us.svg',
+    safeway_us: 'store_safeway_us.svg',
+    target_us: 'store_target_us.svg',
+    wholefoods_us: 'store_wholefoods_us.svg',
+    aldi_us: 'store_aldi_us.svg',
+    kroger_us: 'store_kroger_us.svg',
+    publix_us: 'store_publix_us.svg',
+  };
+
+  // Логотипы сетей: реальный бренд-файл или строгий квадратный SVG-фолбэк
   function getStoreLogoSvg(storeId) {
+    if (STORE_LOGO_MAP[storeId]) {
+      return `<img class="store-logo-img" src="${STORE_LOGO_MAP[storeId]}" alt="" loading="lazy" decoding="async">`;
+    }
     const logos = {
       pyaterochka: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#239B43"/><circle cx="22" cy="23" r="13" fill="#E52322"/><path d="M22 6c3.5 0 6.5 2 7.5 5.2-3 .5-6.2-.7-7.5-5.2Z" fill="#7ED321"/><text x="22" y="29" text-anchor="middle" fill="#fff" font-family="Rubik,sans-serif" font-weight="700" font-size="17">5</text></svg>`,
       magnit: `<svg viewBox="0 0 44 44" fill="none"><rect width="44" height="44" fill="#E30613"/><path d="M12 31V14h4.5l5.5 9 5.5-9H32v17h-4.2V21l-5.8 9-5.8-9v10H12Z" fill="#fff"/></svg>`,
