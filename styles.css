@@ -13690,3 +13690,186 @@ html.theme-dark .theme-thumb {
 .theme-icon.sun { color: var(--ink); }
 html.theme-dark .theme-icon.sun { color: var(--ink-muted); }
 html.theme-dark .theme-icon.moon { color: var(--ink); }
+
+/* ===== Тактильный объём для плашек, карточек и кнопок (форма и цвета без изменений) ===== */
+:root {
+  --depth-card:
+    0 1px 2px rgba(24, 32, 28, 0.06),
+    0 6px 16px -6px rgba(24, 32, 28, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(24, 32, 28, 0.04);
+  --depth-card-selected:
+    0 2px 4px rgba(18, 115, 71, 0.12),
+    0 8px 18px -6px rgba(18, 115, 71, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --depth-btn-primary:
+    0 2px 4px rgba(18, 115, 71, 0.18),
+    0 6px 14px -4px rgba(18, 115, 71, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+  --depth-btn-primary-active:
+    0 1px 2px rgba(18, 115, 71, 0.16),
+    inset 0 2px 3px rgba(0, 0, 0, 0.18);
+  --depth-btn-secondary:
+    0 1px 2px rgba(24, 32, 28, 0.06),
+    0 3px 8px -3px rgba(24, 32, 28, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1.5px 0 rgba(24, 32, 28, 0.06);
+  --depth-btn-secondary-active:
+    0 1px 1px rgba(24, 32, 28, 0.05),
+    inset 0 1.5px 3px rgba(24, 32, 28, 0.1);
+  --depth-well:
+    inset 0 1.5px 3px rgba(24, 32, 28, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+html.theme-dark {
+  --depth-card:
+    0 2px 4px rgba(0, 0, 0, 0.3),
+    0 10px 22px -8px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  --depth-card-selected:
+    0 2px 6px rgba(0, 0, 0, 0.34),
+    0 8px 20px -6px rgba(21, 128, 79, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --depth-btn-primary:
+    0 2px 5px rgba(0, 0, 0, 0.34),
+    0 7px 16px -4px rgba(21, 128, 79, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+  --depth-btn-primary-active:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  --depth-btn-secondary:
+    0 1px 3px rgba(0, 0, 0, 0.28),
+    0 4px 10px -4px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.28);
+  --depth-btn-secondary-active:
+    0 1px 1px rgba(0, 0, 0, 0.25),
+    inset 0 2px 3px rgba(0, 0, 0, 0.35);
+  --depth-well:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.42),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Плашки и карточки */
+.select-card,
+.meal-card,
+.diary-meal-card,
+.dw-card,
+.geo-bar,
+.country-select-row,
+.compare-row,
+.fridge-collapse-card,
+.sc-aisle-card,
+.sc-share-card,
+.sc-spices-card,
+.stories-cta-card,
+.swap-picker-card {
+  box-shadow: var(--depth-card);
+}
+
+.select-card.selected,
+.compare-row.current {
+  box-shadow: var(--depth-card-selected);
+}
+
+/* Главные акцентные кнопки */
+.btn-primary,
+.sc-cta-btn,
+.sc-finish-btn,
+.dw-save-weight-btn,
+.stories-cta-btn,
+.diary-eaten-btn.active {
+  box-shadow: var(--depth-btn-primary);
+}
+
+.btn-primary:hover,
+.sc-cta-btn:hover,
+.sc-finish-btn:hover {
+  box-shadow: var(--depth-btn-primary);
+}
+
+.btn-primary:active,
+.sc-cta-btn:active,
+.sc-finish-btn:active,
+.dw-save-weight-btn:active,
+.stories-cta-btn:active,
+.diary-eaten-btn.active:active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: var(--depth-btn-primary-active);
+}
+
+/* Вторичные кнопки, чипы, переключатели и пилюли */
+.btn-secondary,
+.btn-accent,
+.btn-shopping-hero,
+.diary-eaten-btn,
+.country-select-wrap.country-flag-only,
+.sc-store-chip,
+.sc-toolbar-pill,
+.sc-copy-btn,
+.sc-messenger-btn,
+.sc-price-btn,
+.day-pill,
+.dw-circle-btn,
+.dw-step-btn,
+.dw-unit-chip,
+.backup-action-btn,
+.story-action-btn,
+.swap-picker-random-btn,
+.pill-btn {
+  box-shadow: var(--depth-btn-secondary);
+}
+
+.btn-secondary:active,
+.btn-accent:active,
+.btn-shopping-hero:active,
+.diary-eaten-btn:active,
+.country-select-wrap.country-flag-only:active,
+.sc-store-chip:active,
+.sc-toolbar-pill:active,
+.sc-copy-btn:active,
+.sc-messenger-btn:active,
+.sc-price-btn:active,
+.day-pill:active,
+.dw-circle-btn:active,
+.dw-step-btn:active,
+.dw-unit-chip:active,
+.backup-action-btn:active,
+.story-action-btn:active,
+.swap-picker-random-btn:active,
+.pill-btn:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: var(--depth-btn-secondary-active);
+}
+
+.day-pill.active,
+.sc-store-chip.active {
+  box-shadow: var(--depth-btn-primary);
+}
+
+.sc-seg-thumb,
+.tab-active-pill {
+  box-shadow: var(--depth-btn-secondary);
+}
+
+/* Вдавленный лоток у сегментных переключателей и тоггла темы */
+.sc-segmented-pill,
+.theme-toggle {
+  box-shadow: var(--depth-well);
+}
+
+.theme-thumb {
+  box-shadow:
+    0 2px 6px rgba(24, 30, 27, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html.theme-dark .theme-thumb {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
