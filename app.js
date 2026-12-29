@@ -2517,7 +2517,7 @@
         <div class="country-select-row">
           <label for="country-select" class="country-select-label">Страна</label>
           <div class="country-select-wrap country-flag-only">
-            <span class="country-flag-display" aria-hidden="true">${window.RationEngine.getCountryMeta(country).flag}</span>
+            <span class="country-flag-display" aria-hidden="true">${window.Visuals.getCountryFlagSvg(country)}</span>
             <span class="country-select-chevron" aria-hidden="true">▾</span>
             <select id="country-select" class="country-select-overlay" aria-label="Выбор страны">
               ${Object.values(window.COUNTRIES).map(c => `

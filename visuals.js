@@ -498,5 +498,16 @@ window.Visuals = (() => {
     return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   }
 
-  return { getRecipePhoto, getStoreLogoSvg, icon };
+  // Векторные флаги стран (работают на Windows, Android, iOS и Telegram без зависимости от шрифтов эмодзи)
+  function getCountryFlagSvg(countryId) {
+    const flags = {
+      ru: `<svg class="country-flag-svg" viewBox="0 0 24 16" fill="none" aria-hidden="true"><rect width="24" height="5.34" fill="#FFFFFF"/><rect y="5.33" width="24" height="5.34" fill="#0039A6"/><rect y="10.66" width="24" height="5.34" fill="#D52B1E"/></svg>`,
+      rs: `<svg class="country-flag-svg" viewBox="0 0 24 16" fill="none" aria-hidden="true"><rect width="24" height="5.34" fill="#C6363C"/><rect y="5.33" width="24" height="5.34" fill="#0C4076"/><rect y="10.66" width="24" height="5.34" fill="#FFFFFF"/><path d="M5.5 4.2h3.4v4.4c0 1.4-1.7 2.2-1.7 2.2s-1.7-.8-1.7-2.2V4.2Z" fill="#C6363C" stroke="#E5B73B" stroke-width="0.7"/><circle cx="7.2" cy="7.2" r="0.9" fill="#FFFFFF"/></svg>`,
+      me: `<svg class="country-flag-svg" viewBox="0 0 24 16" fill="none" aria-hidden="true"><rect width="24" height="16" fill="#D4AF37"/><rect x="1.5" y="1.5" width="21" height="13" fill="#C40308"/><path d="M12 4.2l1.2 1.6h1.8l-1 1.6 1 2.4-2-.8-1 1.8-1-1.8-2 .8 1-2.4-1-1.6h1.8L12 4.2Z" fill="#D4AF37"/><rect x="10.8" y="6.6" width="2.4" height="2.6" rx="0.4" fill="#1D5B9B"/></svg>`,
+      us: `<svg class="country-flag-svg" viewBox="0 0 24 16" fill="none" aria-hidden="true"><rect width="24" height="16" fill="#FFFFFF"/><rect width="24" height="1.23" fill="#B22234"/><rect y="2.46" width="24" height="1.23" fill="#B22234"/><rect y="4.92" width="24" height="1.23" fill="#B22234"/><rect y="7.38" width="24" height="1.23" fill="#B22234"/><rect y="9.84" width="24" height="1.23" fill="#B22234"/><rect y="12.3" width="24" height="1.23" fill="#B22234"/><rect y="14.77" width="24" height="1.23" fill="#B22234"/><rect width="10.2" height="8.61" fill="#3C3B6E"/><g fill="#FFFFFF"><circle cx="2" cy="1.8" r="0.55"/><circle cx="4.4" cy="1.8" r="0.55"/><circle cx="6.8" cy="1.8" r="0.55"/><circle cx="9" cy="1.8" r="0.55"/><circle cx="3.2" cy="3.6" r="0.55"/><circle cx="5.6" cy="3.6" r="0.55"/><circle cx="8" cy="3.6" r="0.55"/><circle cx="2" cy="5.4" r="0.55"/><circle cx="4.4" cy="5.4" r="0.55"/><circle cx="6.8" cy="5.4" r="0.55"/><circle cx="9" cy="5.4" r="0.55"/><circle cx="3.2" cy="7.1" r="0.55"/><circle cx="5.6" cy="7.1" r="0.55"/><circle cx="8" cy="7.1" r="0.55"/></g></svg>`,
+    };
+    return flags[countryId] || (window.COUNTRIES && window.COUNTRIES[countryId]?.flag) || '🌍';
+  }
+
+  return { getRecipePhoto, getStoreLogoSvg, getCountryFlagSvg, icon };
 })();
