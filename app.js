@@ -4097,7 +4097,11 @@
         </div>
 
         <div class="meals-grid">
-        ${Object.entries(day.meals).map(([mealKey, entry]) => {
+        ${Object.keys(day.meals || {}).length === 0 ? `
+          <div class="panel" style="text-align:center; padding:18px 14px; color:var(--ink-muted); font-size:13.5px;">
+            В этом дне пока нет блюд. Нажми «Добавить приём пищи» ниже, чтобы собрать день с нуля.
+          </div>
+        ` : Object.entries(day.meals).map(([mealKey, entry]) => {
           if (entry.skipped) {
             return `
               <div class="meal-skipped-row">
@@ -4266,6 +4270,8 @@
 
       ${(() => {
         const myRecipesCount = Array.isArray(state.customRecipes) ? state.customRecipes.length : 0;
+        const activeDayObj = hasActivePlanDay ? plan.days[planDayIdx] : null;
+        const activeMealsCount = activeDayObj?.meals ? Object.keys(activeDayObj.meals).length : 0;
         return `
           <div class="menu-custom-recipes-actions">
             <button type="button" id="btn-menu-create-recipe" class="menu-cr-card-btn">
@@ -4277,6 +4283,13 @@
               <span class="menu-cr-card-label">Мои рецепты${myRecipesCount > 0 ? ` <span class="menu-cr-count">${myRecipesCount}</span>` : ''}</span>
             </button>
           </div>
+          ${hasActivePlanDay && activeMealsCount > 0 ? `
+            <div class="menu-clear-day-wrap">
+              <button type="button" id="btn-menu-clear-day" class="btn-secondary menu-clear-day-btn" data-day-idx="${planDayIdx}">
+                🗑️ Очистить день
+              </button>
+            </div>
+          ` : ''}
         `;
       })()}
     `;
@@ -6125,7 +6138,7 @@
           <span class="settings-v2-icon is-blue">💡</span>
           <div class="settings-v2-body">
             <div class="settings-v2-title">Показать подсказки по приложению</div>
-            <div class="settings-v2-sub">Короткий гид из 9 шагов по главным фишкам</div>
+            <div class="settings-v2-sub">Короткий гид из ${TOUR_STEPS.length} шагов по главным фишкам</div>
           </div>
           <span class="settings-v2-chev">›</span>
         </button>
@@ -6464,6 +6477,10 @@
       openExtraModal(state.activeDay || 0, { initialMode: 'recipe', recipeSubView: 'builder' });
     });
     document.getElementById('btn-open-my-recipes')?.addEventListener('click', openMyRecipesBookModal);
+    document.getElementById('btn-menu-clear-day')?.addEventListener('click', (ev) => {
+      const idx = Number(ev.currentTarget?.dataset?.dayIdx);
+      openClearDayConfirmModal(Number.isFinite(idx) ? idx : (state.activeDay || 0));
+    });
 
     // 🆘 Кнопка «Устал - быстрый ужин до 12 мин» (в Настройках)
     document.getElementById('btn-lazy-day')?.addEventListener('click', () => {
@@ -8393,47 +8410,52 @@
     {
       selector: '.tab-bar-5',
       title: 'Главные разделы',
-      text: 'Внизу 5 главных вкладок: 📅 Меню, 🔥 Дневник КБЖУ, 🛒 Корзина, 🧊 Остатки дома и 📊 Итоги. А ⚙️ Настройки всегда под рукой в шапке сверху.',
+      text: 'Внизу 5 вкладок: Меню, Дневник, Корзина, Остатки и Итоги. В шапке сверху всегда под рукой переключатель темы и Настройки.',
     },
     {
       selector: '.day-pills',
       title: 'Дни недели и свайп',
-      text: 'Переключай дни нажатием или просто смахивай экран влево/вправо. Если в семье 2+ человека - ниже можно переключать КБЖУ между людьми.',
+      text: 'Переключай дни нажатием или свайпом влево и вправо — значок корзинки отмечает день закупки. Если в семье 2+ человека, ниже можно переключать КБЖУ между людьми.',
     },
     {
-      selector: '#btn-open-craving',
-      title: '✨ Хочу конкретное блюдо',
-      text: 'Захотелось борща, шаурмы или сырников? Нажми сюда - выбери блюдо из 270+ рецептов, и оно само встроится в меню и корзину.',
+      selector: '.menu-day-header-actions',
+      title: '«Из дома» и «Хочу блюдо»',
+      text: '«Хочу блюдо» подберёт рецепт из 270+ блюд с фото — на один день или на весь цикл с автоподгоном КБЖУ. «Из дома» найдёт, что приготовить из того, что уже есть в холодильнике.',
     },
     {
       selector: '.btn-recipe-highlight',
-      title: '👨‍🍳 Умный рецепт и стоп-лист',
-      text: 'Меняй граммовки («− / +»), заменяй продукты или жми «🚫 Не ем» прямо на ингредиенте - блюдо сразу заменится, а КБЖУ на 100 г и корзина пересчитаются сами.',
+      title: 'Умный рецепт и замены',
+      text: 'Меняй граммовки («− / +»), заменяй продукты или жми «Не ем» прямо на ингредиенте — блюдо заменится, а КБЖУ и корзина пересчитаются сами. Внутри есть шаги готовки со встроенными таймерами.',
     },
     {
       selector: '.menu-custom-recipes-actions',
-      title: '📝 Свой рецепт и книга блюд',
-      text: 'Нажми «Создать рецепт», чтобы собрать своё блюдо из любых продуктов с расчётом ужарки/разварки и добавить его прямо в меню или в «Мои рецепты».',
+      title: 'Свои рецепты',
+      text: 'Нажми «Создать рецепт», чтобы собрать своё блюдо из любых продуктов с учётом ужарки и разварки — оно сохранится в «Мои рецепты» и его можно добавить в меню или дневник.',
     },
     {
       selector: '[data-tab="diary"]',
-      title: '🔥 Дневник и «Мои рецепты»',
-      text: 'Ищи еду в базе 77 800+ продуктов, сканируй штрихкод с фото, распознавай тарелку по фото через ИИ и сохраняй свои рецепты с расчётом ужарки и разварки.',
-    },
-    {
-      selector: '[data-tab="fridge"]',
-      title: '🧊 Остатки дома',
-      text: 'Отмечай продукты, которые уже есть в холодильнике - их стоимость сразу вычтется из чека на кассе.',
+      title: 'Дневник, вода и вес',
+      text: 'Отмечай съеденное, веди учёт воды и веса в интерактивных виджетах, ищи еду в базе 77 800+ продуктов, сканируй штрихкод и распознавай тарелку по фото через ИИ.',
     },
     {
       selector: '[data-tab="shopping"]',
-      title: '🛒 Корзина и режим «В магазине»',
-      text: 'Сравнивай цены по сетям, правь цену прямо по чеку, копируй список одним нажатием или открой чек-лист «Я в магазине» и короткую ссылку для семьи.',
+      title: 'Корзина, чек и «За покупками»',
+      text: 'Сравнивай чек по сетям магазинов, переключай расчёт по упаковкам или граммам, открывай режим «За покупками» с правкой цен у полки и делись списком с семьёй.',
+    },
+    {
+      selector: '[data-tab="fridge"]',
+      title: 'Остатки дома',
+      text: 'Отмечай продукты, которые уже есть дома — их стоимость сразу вычтется из чека. Здесь же сроки годности, морозилка и остатки на следующий цикл.',
+    },
+    {
+      selector: '[data-tab="analytics"]',
+      title: 'Итоги и динамика',
+      text: 'График веса с подсказками по коррекции калорий, среднее КБЖУ за цикл и сравнение реального чека в разных торговых сетях.',
     },
     {
       selector: '[data-tab="settings"]',
-      title: '⚙️ Настройки, стоп-лист и сброс',
-      text: 'Быстрый «🚫 Стоп-лист продуктов и аллергии», рулетка периода (1-60 дней), тёмная/светлая тема и кнопка полного сброса, чтобы начать с чистого листа.',
+      title: 'Настройки и стоп-лист',
+      text: 'Быстрый «Стоп-лист и аллергии», режим цен (упаковки или граммы), период 1–60 дней, резервная копия и полный сброс, чтобы начать заново.',
     },
   ];
 
@@ -8497,9 +8519,11 @@
           </div>
           <div class="tour-text">${step.text}</div>
           <div class="tour-actions">
-            <button type="button" id="tour-skip-btn" class="link-btn" style="font-size:13px; color:var(--ink-muted);">Пропустить</button>
+            ${stepIdx > 0
+              ? '<button type="button" id="tour-prev-btn" class="link-btn" style="font-size:13px; color:var(--ink-muted);">← Назад</button>'
+              : '<button type="button" id="tour-skip-btn" class="link-btn" style="font-size:13px; color:var(--ink-muted);">Пропустить</button>'}
             <button type="button" id="tour-next-btn" class="btn-primary" style="width:auto; min-height:38px; padding:8px 16px; font-size:13.5px;">
-              ${stepIdx + 1 < steps.length ? 'Далее →' : 'Понятно, поехали! 🚀'}
+              ${stepIdx + 1 < steps.length ? 'Далее →' : 'Понятно, поехали!'}
             </button>
           </div>
         </div>
@@ -8508,6 +8532,10 @@
 
       document.getElementById('tour-skip-x')?.addEventListener('click', closeOnboardingTour);
       document.getElementById('tour-skip-btn')?.addEventListener('click', closeOnboardingTour);
+      document.getElementById('tour-prev-btn')?.addEventListener('click', () => {
+        try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
+        startOnboardingTour(stepIdx - 1);
+      });
       document.getElementById('tour-next-btn')?.addEventListener('click', () => {
         try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch (_) {}
         if (stepIdx + 1 < steps.length) startOnboardingTour(stepIdx + 1);
@@ -11028,6 +11056,51 @@
 
     openRecipeModalShell({ compact: true });
     redraw();
+  }
+
+  function openClearDayConfirmModal(dayIdx) {
+    const day = state.plan?.days?.[dayIdx];
+    if (!day) return;
+
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '🗑️';
+    document.getElementById('modal-title').textContent = 'Очистить день?';
+    document.getElementById('modal-subtitle').textContent = `${day.dayName} — удаление всех блюд`;
+
+    document.getElementById('modal-body').innerHTML = `
+      <div style="font-size:13.5px; color:var(--ink-muted); line-height:1.48; margin-bottom:16px;">
+        Все приёмы пищи из «<strong>${escapeHtml(day.dayName)}</strong>» будут удалены из меню, а продукты и КБЖУ пересчитаются. Потом можно добавить нужные блюда вручную.
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button type="button" id="btn-confirm-clear-day-cancel" class="btn-secondary" style="justify-content:center; min-height:44px; font-weight:800;">
+          Отмена
+        </button>
+        <button type="button" id="btn-confirm-clear-day-yes" class="btn-primary" style="justify-content:center; min-height:44px; font-weight:800; background:#DC2626; border-color:#DC2626;">
+          Да, очистить
+        </button>
+      </div>
+    `;
+
+    document.getElementById('btn-confirm-clear-day-cancel')?.addEventListener('click', () => {
+      closeRecipeModal();
+    });
+
+    document.getElementById('btn-confirm-clear-day-yes')?.addEventListener('click', () => {
+      day.meals = {};
+      const ymd = getDayDateInfo(dayIdx, state.plan)?.ymd;
+      if (ymd && state.dayLogs && typeof state.dayLogs === 'object') {
+        Object.keys(state.dayLogs).forEach(k => {
+          if (k === ymd || k.startsWith(`${ymd}_m`)) delete state.dayLogs[k];
+        });
+      }
+      try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('warning'); } catch (_) {}
+      closeRecipeModal();
+      render();
+      showToast('🗑️ День очищен — корзина и КБЖУ пересчитаны.');
+    });
+
+    openRecipeModalShell();
   }
 
   function openResetAllConfirmModal() {

@@ -6996,6 +6996,24 @@ html.theme-dark .menu-cr-card-btn {
   border-color: var(--brand);
 }
 
+.menu-clear-day-wrap {
+  margin-top: 10px;
+}
+
+.menu-clear-day-btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 42px;
+  font-weight: 800;
+  color: #DC2626;
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+html.theme-dark .menu-clear-day-btn {
+  color: #F87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
 /* ===== iOS-style рулетка выбора периода (1–60 дней) ===== */
 .period-roulette-wrap {
   margin-top: 4px;
