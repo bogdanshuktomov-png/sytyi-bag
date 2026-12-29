@@ -2346,8 +2346,8 @@
         <div class="top-bar">
           <button id="btn-back" class="icon-btn ${state.step === 1 ? 'invisible' : ''}" aria-label="Назад">‹</button>
           <div class="brand-mark">
-            <img class="brand-logo-img" src="brand_logo.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
-            <span>Сытый Бэг</span>
+            <img class="brand-wordmark brand-wordmark-light" src="brand_wordmark_light.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
+            <img class="brand-wordmark brand-wordmark-dark" src="brand_wordmark_dark.png" alt="Сытый Бэг" decoding="async" fetchpriority="high" />
             <span class="brand-badge">FREE</span>
           </div>
           <button id="btn-jump-plan" class="icon-btn ${state.plan ? '' : 'invisible'}" title="К готовому плану" aria-label="К плану">📋</button>
@@ -3869,10 +3869,10 @@
           </div>
         ` : !isStoreFocus && !state.hideMiniHeader ? `
           <div class="dash-mini-header">
-            <div class="dash-mini-brand">
-              <img class="dash-mini-logo" src="brand_logo.png" alt="Сытый Бэг" decoding="async" />
-              <span class="dash-mini-title">Сытый Бэг</span>
-              <span class="dash-mini-pill">Цикл ${state.weekNumber} · ${summary.periodMeta.short}</span>
+            <span class="dash-mini-pill">Цикл ${state.weekNumber} · ${summary.periodMeta.short}</span>
+            <div class="dash-mini-brand is-centered">
+              <img class="brand-wordmark brand-wordmark-light" src="brand_wordmark_light.png" alt="Сытый Бэг" decoding="async" />
+              <img class="brand-wordmark brand-wordmark-dark" src="brand_wordmark_dark.png" alt="Сытый Бэг" decoding="async" />
             </div>
             <div class="dash-mini-actions">
               <button id="btn-header-settings" class="dash-mini-settings-btn dash-settings-trigger ${state.activeTab === 'settings' ? 'active' : ''}" type="button" data-tab="settings" aria-label="Настройки" title="Настройки">
