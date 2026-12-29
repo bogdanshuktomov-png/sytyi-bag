@@ -561,6 +561,7 @@
       appliances: ['stove', 'oven', 'microwave'],
       maxCookTime: 35,
       batchCooking: true,
+      priceCalcMode: 'packs', // 'packs' | 'grams'
       fridgeIds: [],
       carryoverStock: {}, // { ingredientId: remainingQty } с прошлой недели
       fridgeFreshness: {}, // { ingredientId: 'urgent' | 'soon' | 'fresh' }
@@ -3861,7 +3862,7 @@
 
           <div class="sc-receipt-barcode-wrap">
             <svg class="sc-barcode-svg" viewBox="0 0 248 28" preserveAspectRatio="none" aria-hidden="true">${barRects.join('')}</svg>
-            <div class="sc-barcode-serial tabular">${serial} · целые упаковки</div>
+            <div class="sc-barcode-serial tabular">${serial} · ${summary.priceCalcMode === 'grams' ? 'весовые по граммам' : 'целые упаковки'}</div>
           </div>
         </div>
 
@@ -5110,7 +5111,9 @@
         ? 'Покупать не нужно'
         : (item.packsCount
           ? `${item.packsCount} × ${item.packLabel}`
-          : `на развес · ${window.RationEngine.formatQty(item.boughtQty, item.unit)}`);
+          : (summary.priceCalcMode === 'grams'
+            ? window.RationEngine.formatQty(item.boughtQty, item.unit)
+            : `на развес · ${window.RationEngine.formatQty(item.boughtQty, item.unit)}`));
 
       let usageLine = '';
       if (item.coveredByCarryover) {
@@ -5737,7 +5740,7 @@
         <div class="panel" style="margin-bottom:0;">
           <h3 style="margin:0 0 10px; font-size:17px; font-weight:700;">🏪 Эта же корзина в других сетях</h3>
           <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;">
-            Сравнение реального чека по целым упаковкам. Нажми на сеть, чтобы пересчитать.
+            Сравнение реального чека (${summary.priceCalcMode === 'grams' ? 'весовые по граммам, фасованное упаковками' : 'по целым упаковкам'}). Нажми на сеть, чтобы пересчитать.
           </div>
           ${summary.storeComparison.map(st => `
             <div class="compare-row ${st.isCurrent ? 'current' : ''}" data-switch-store="${st.id}" style="cursor:pointer;">
@@ -6199,6 +6202,24 @@
         </div>
       </div>
 
+      <div class="settings-v2-section-label">Расчёт цен в корзине</div>
+      <div class="panel" style="margin-bottom:4px; padding:12px 14px;">
+        <div class="settings-price-slider ${p.priceCalcMode === 'grams' ? 'is-grams' : 'is-packs'}" role="radiogroup" aria-label="Режим расчёта цен">
+          <span class="settings-price-slider-thumb" aria-hidden="true"></span>
+          <button type="button" class="settings-price-slider-btn ${p.priceCalcMode === 'grams' ? 'active' : ''}" data-price-calc-mode="grams" role="radio" aria-checked="${p.priceCalcMode === 'grams' ? 'true' : 'false'}">
+            ⚖️ Граммы / шт
+          </button>
+          <button type="button" class="settings-price-slider-btn ${p.priceCalcMode !== 'grams' ? 'active' : ''}" data-price-calc-mode="packs" role="radio" aria-checked="${p.priceCalcMode !== 'grams' ? 'true' : 'false'}">
+            📦 Упаковки
+          </button>
+        </div>
+        <div style="font-size:12px; color:var(--ink-muted); margin-top:8px; line-height:1.38;">
+          ${p.priceCalcMode === 'grams'
+            ? 'Весовые (мясо, рыба, овощи, сыр, орехи) — точно по граммам, а фасованное (крупы, молочка, консервы) — упаковками.'
+            : 'Все продукты округляются до целых упаковок и лотков, а остатки переносятся в запас.'}
+        </div>
+      </div>
+
       <div class="settings-v2-section-label">Тема оформления</div>
       <div class="settings-v2-seg">
         ${[
@@ -6385,6 +6406,19 @@
       showToast(e.target.checked
         ? '🔁 Повторы блюд разрешены - меню может повторять выгодные блюда.'
         : '✨ Все блюда на неделе теперь уникальные (без повторов).');
+    });
+
+    document.querySelectorAll('[data-price-calc-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.priceCalcMode === 'grams' ? 'grams' : 'packs';
+        if ((state.profile.priceCalcMode || 'packs') === nextMode) return;
+        state.profile.priceCalcMode = nextMode;
+        haptic('selection');
+        render();
+        showToast(nextMode === 'grams'
+          ? '⚖️ Весовые продукты считаются по граммам, фасованное — упаковками.'
+          : '📦 Все продукты считаются по целым упаковкам.');
+      });
     });
 
     document.getElementById('btn-open-craving')?.addEventListener('click', openCravingModal);

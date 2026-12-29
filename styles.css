@@ -10078,6 +10078,57 @@ html.theme-dark .settings-v2-seg .pill-btn.active {
   color: #fff !important;
 }
 
+.settings-price-slider {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.settings-price-slider-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.settings-price-slider.is-packs .settings-price-slider-thumb {
+  transform: translateX(100%);
+}
+.settings-price-slider-btn {
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.settings-price-slider-btn.active {
+  color: var(--ink);
+  font-weight: 800;
+}
+html.theme-dark .settings-price-slider-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+html.theme-dark .settings-price-slider-btn.active {
+  color: #fff;
+}
+
 .settings-v2-stores-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));

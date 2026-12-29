@@ -2062,6 +2062,27 @@ window.RationEngine = (() => {
       .map(([id, item]) => ({ id, name: item.name }));
   }
 
+  // Продукты, которые реально продаются на развес / поштучно (мясо, рыба, свежие овощи/фрукты, сыр, орехи).
+  // Фасованное (крупы, молочка, консервы, масла, хлеб) всегда считается упаковками.
+  const WEIGHT_OR_PIECE_IDS = new Set([
+    // Мясо, птица, фарш, рыба, гастрономия (кроме консервов)
+    'chicken_breast', 'chicken_thigh', 'chicken_drumstick', 'chicken_liver',
+    'turkey_fillet', 'beef', 'beef_mince', 'chicken_mince',
+    'pork_loin', 'pork_neck', 'pork_mince',
+    'salmon', 'pollock', 'shrimp', 'mackerel', 'cod', 'herring', 'ham', 'sausages',
+    // Свежие овощи и фрукты (в дополнение к db.soldByWeight)
+    'sweet_potato', 'garlic', 'cabbage', 'broccoli', 'cauliflower',
+    'zucchini', 'eggplant', 'mushrooms', 'greens', 'avocado',
+    'lemon', 'chinese_cabbage', 'radish', 'pumpkin', 'celery',
+    // Весовые сыры и орехи/семена
+    'cheese', 'cheese_light', 'feta', 'parmesan', 'nuts', 'seeds',
+  ]);
+
+  function canBuyByWeightOrPiece(ingId, db) {
+    if (!db) return true;
+    return Boolean(db.soldByWeight) || WEIGHT_OR_PIECE_IDS.has(ingId);
+  }
+
   function optimizePlanForBudget(plan, profile, { usePromos = true, customRecipes = [], ownedIds = null } = {}) {
     const store = getStore(profile.storeId);
     const storeCid = store.country || profile.country || 'ru';
@@ -2086,15 +2107,18 @@ window.RationEngine = (() => {
     const periodFactor = periodDays / 7;
     const userCountryPrices = (profile.priceOverrides && profile.priceOverrides[storeCid]) || null;
 
+    const byGramsMode = profile.priceCalcMode === 'grams';
     const estimateIngPackCost = (ingId, needQty) => {
       if (!needQty || needQty <= 0) return 0;
       const db = window.INGREDIENTS_DB[ingId];
       if (!db) return 0;
       let boughtQty = needQty;
-      if (db.packQty && !db.soldByWeight) {
-        boughtQty = Math.max(1, Math.ceil(needQty / db.packQty)) * db.packQty;
-      } else if (db.soldByWeight) {
-        boughtQty = Math.max(100, Math.ceil(needQty / 50) * 50);
+      if (!(byGramsMode && canBuyByWeightOrPiece(ingId, db))) {
+        if (db.packQty && !db.soldByWeight) {
+          boughtQty = Math.max(1, Math.ceil(needQty / db.packQty)) * db.packQty;
+        } else if (db.soldByWeight) {
+          boughtQty = Math.max(100, Math.ceil(needQty / 50) * 50);
+        }
       }
       const isPerUnit = db.pricePerUnit != null;
       const crowdP = getCrowdPrice(storeCid, store.id, ingId);
@@ -2482,6 +2506,7 @@ window.RationEngine = (() => {
     const periodDays = Number(profile.periodDays) || 7;
     const periodFactor = periodDays / 7;
     const periodMeta = getPeriodMeta(periodDays);
+    const byGramsMode = profile.priceCalcMode === 'grams';
     const freshCats = new Set(['Овощи и фрукты', 'Молочка и яйца', 'Хлеб и выпечка', 'Мясо и рыба']);
 
     const shoppingList = Object.values(ingredientsMap).map(item => {
@@ -2504,7 +2529,9 @@ window.RationEngine = (() => {
       const coveredByCarryover = netNeededQty === 0 && usedFromCarry > 0;
 
       if (netNeededQty > 0) {
-        if (db && db.packQty && !db.soldByWeight) {
+        if (byGramsMode && canBuyByWeightOrPiece(item.id, db)) {
+          boughtQty = netNeededQty;
+        } else if (db && db.packQty && !db.soldByWeight) {
           const floorPacks = Math.floor(netNeededQty / db.packQty);
           const remainder = netNeededQty - floorPacks * db.packQty;
           const skipExtraPack = item.unit !== 'шт' &&
@@ -2666,6 +2693,7 @@ window.RationEngine = (() => {
         store,
         periodDays,
         periodMeta,
+        priceCalcMode: byGramsMode ? 'grams' : 'packs',
         freshTotal,
         pantryTotal,
         promos: promos || {},
@@ -2834,6 +2862,7 @@ window.RationEngine = (() => {
       store,
       periodDays,
       periodMeta,
+      priceCalcMode: byGramsMode ? 'grams' : 'packs',
       freshTotal,
       pantryTotal,
       promos: promos || {},
