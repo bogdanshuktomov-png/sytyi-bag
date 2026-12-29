@@ -597,6 +597,8 @@
       else isDark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
     document.documentElement.classList.toggle('theme-dark', isDark);
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    document.getElementById('btn-header-theme-toggle')?.setAttribute('aria-checked', String(isDark));
     const bgHex = isDark ? '#111613' : '#FAF8F4';
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', bgHex);
@@ -3932,7 +3934,20 @@
           </div>
         ` : !isStoreFocus && !state.hideMiniHeader ? `
           <div class="dash-mini-header">
-            <span class="dash-mini-pill">Цикл ${state.weekNumber} · ${summary.periodMeta.short}</span>
+            <button id="btn-header-theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="${document.documentElement.classList.contains('theme-dark') ? 'true' : 'false'}" aria-label="Переключить тему" title="Переключить тему">
+              <span class="theme-thumb" aria-hidden="true"></span>
+              <span class="theme-icon moon" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                  <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7Z" fill="currentColor"/>
+                </svg>
+              </span>
+              <span class="theme-icon sun" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="4.5" fill="currentColor"/>
+                  <path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </span>
+            </button>
             <div class="dash-mini-brand is-centered">
               <img class="brand-wordmark brand-wordmark-light" src="brand_wordmark_light.png" alt="Сытый Бэг" decoding="async" />
               <img class="brand-wordmark brand-wordmark-dark" src="brand_wordmark_dark.png" alt="Сытый Бэг" decoding="async" />
@@ -6894,6 +6909,16 @@
         syncWeightFront(false);
       }
     })();
+
+    // 🌓 Переключатель темы в верхней шапке (без перерисовки DOM ради плавного поворота иконки)
+    document.getElementById('btn-header-theme-toggle')?.addEventListener('click', () => {
+      const currentlyDark = document.documentElement.classList.contains('theme-dark');
+      state.themeMode = currentlyDark ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+      haptic('light');
+      if (state.activeTab === 'settings') render();
+    });
 
     // 🌓 Переключатель темы оформления в Настройках
     document.querySelectorAll('[data-theme-mode]').forEach(btn => {

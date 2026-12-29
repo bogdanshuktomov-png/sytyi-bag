@@ -13530,3 +13530,62 @@ html.theme-dark .sc-messenger-btn.tg { color: #38BDF8; }
   cursor: pointer;
 }
 .sc-finish-btn:active { transform: scale(0.95); }
+
+/* ===== Слайдер-переключатель темы (луна / солнце) в верхней шапке ===== */
+.theme-toggle {
+  position: relative;
+  z-index: 2;
+  width: 58px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #EAE8E0;
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+}
+
+html.theme-dark .theme-toggle {
+  background: #151B18;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.theme-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(24, 30, 27, 0.14);
+  transform: translateX(26px);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease, box-shadow 0.3s ease;
+  pointer-events: none;
+}
+
+html.theme-dark .theme-thumb {
+  transform: translateX(0);
+  background: #242E29;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.theme-icon {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+  transition: color 0.25s ease;
+  pointer-events: none;
+}
+
+.theme-icon.sun { color: var(--ink); }
+html.theme-dark .theme-icon.sun { color: var(--ink-muted); }
+html.theme-dark .theme-icon.moon { color: var(--ink); }
