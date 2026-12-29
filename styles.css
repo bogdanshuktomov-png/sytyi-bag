@@ -12000,6 +12000,25 @@ html.theme-dark .meal-card {
   overflow: hidden;
 }
 
+.diary-meal-card.diary-meal-card-empty {
+  padding: 11px 12px;
+}
+
+.diary-meal-card.diary-meal-card-empty .diary-meal-top {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.diary-meal-card.diary-meal-card-empty .diary-meal-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.diary-meal-card.diary-meal-card-empty > details[data-diary-extras-key] {
+  padding: 8px 0 0 !important;
+}
+
 .diary-meal-top {
   display: flex;
   align-items: stretch;
