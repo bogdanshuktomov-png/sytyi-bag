@@ -11973,7 +11973,10 @@ html.theme-dark .meal-card {
 /* ===== Стилизованный логотип-надпись «Сытый Бэг» в шапке (светлая / тёмная тема) ===== */
 .dash-mini-header {
   position: relative;
-  min-height: 54px;
+  min-height: 58px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
 }
 
 .dash-mini-brand.is-centered {
@@ -11986,7 +11989,7 @@ html.theme-dark .meal-card {
 }
 
 .brand-wordmark {
-  height: 48px;
+  height: 60px;
   width: auto;
   aspect-ratio: 362 / 120;
   object-fit: contain;
@@ -12009,4 +12012,685 @@ html.theme-dark .brand-wordmark-light {
 
 html.theme-dark .brand-wordmark-dark {
   display: block;
+}
+
+/* ===== Нижняя панель вкладок: плотнее между кнопками, крупнее иконки и текст ===== */
+.tab-bar-5 {
+  gap: 0 !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
+.tab-bar-5 .tab-btn {
+  padding: 6px 2px !important;
+  gap: 3px !important;
+  font-size: 12px !important;
+  line-height: 1.15;
+}
+
+.tab-bar-5 .tab-icon-img {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+/* ===== Дневник: квадратные виджеты «Вода» и «Вес» ===== */
+.dw-widgets-grid {
+  --dw-emerald: #0E6E46;
+  --dw-emerald-bright: #168A56;
+  --dw-emerald-glow: rgba(22, 138, 86, 0.35);
+  --dw-water-1: #38BDF8;
+  --dw-card-bg: #FFFFFF;
+  --dw-card-border: rgba(16, 20, 18, 0.06);
+  --dw-card-border-strong: rgba(16, 20, 18, 0.11);
+  --dw-card-shadow: 0 8px 24px rgba(45, 40, 28, 0.07), 0 1px 3px rgba(45, 40, 28, 0.04);
+  --dw-text-primary: #141916;
+  --dw-text-secondary: #5E6A63;
+  --dw-text-muted: #8A958E;
+  --dw-control-bg: rgba(16, 20, 18, 0.05);
+  --dw-control-bg-hover: rgba(16, 20, 18, 0.09);
+  --dw-control-border: rgba(16, 20, 18, 0.08);
+  --dw-water-wave-front: rgba(14, 165, 233, 0.24);
+  --dw-water-wave-back: rgba(56, 189, 248, 0.18);
+  --dw-water-border-active: rgba(14, 165, 233, 0.34);
+  --dw-water-goal-glow: 0 0 0 1px rgba(14, 165, 233, 0.35), 0 10px 26px rgba(14, 165, 233, 0.18);
+  --dw-water-chip-bg: rgba(14, 165, 233, 0.11);
+  --dw-water-chip-text: #0284C7;
+  --dw-emerald-pill-bg: rgba(14, 110, 70, 0.11);
+  --dw-emerald-pill-text: #0E6E46;
+  --dw-orange-pill-bg: rgba(230, 126, 34, 0.12);
+  --dw-orange-pill-text: #C46312;
+  --dw-neutral-pill-bg: rgba(16, 20, 18, 0.06);
+  --dw-neutral-pill-text: #5E6A63;
+  --dw-divider: rgba(16, 20, 18, 0.06);
+  --dw-track-bg: rgba(16, 20, 18, 0.08);
+  --dw-water-plus-color: #0284C7;
+
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+html.theme-dark .dw-widgets-grid {
+  --dw-card-bg: #181E1B;
+  --dw-card-border: rgba(255, 255, 255, 0.08);
+  --dw-card-border-strong: rgba(255, 255, 255, 0.14);
+  --dw-card-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --dw-text-primary: #F2F5F3;
+  --dw-text-secondary: #98A59E;
+  --dw-text-muted: #6C7872;
+  --dw-control-bg: rgba(255, 255, 255, 0.07);
+  --dw-control-bg-hover: rgba(255, 255, 255, 0.13);
+  --dw-control-border: rgba(255, 255, 255, 0.1);
+  --dw-water-wave-front: rgba(56, 189, 248, 0.34);
+  --dw-water-wave-back: rgba(14, 165, 233, 0.22);
+  --dw-water-border-active: rgba(56, 189, 248, 0.38);
+  --dw-water-goal-glow: 0 0 0 1px rgba(56, 189, 248, 0.42), 0 8px 26px rgba(14, 165, 233, 0.24);
+  --dw-water-chip-bg: rgba(56, 189, 248, 0.14);
+  --dw-water-chip-text: #7DD3FC;
+  --dw-emerald-pill-bg: rgba(22, 138, 86, 0.18);
+  --dw-emerald-pill-text: #4ADE80;
+  --dw-orange-pill-bg: rgba(230, 126, 34, 0.16);
+  --dw-orange-pill-text: #F5A352;
+  --dw-neutral-pill-bg: rgba(255, 255, 255, 0.08);
+  --dw-neutral-pill-text: #B8C4BE;
+  --dw-divider: rgba(255, 255, 255, 0.06);
+  --dw-track-bg: rgba(255, 255, 255, 0.09);
+  --dw-water-plus-color: #38BDF8;
+}
+
+.dw-card {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  background: var(--dw-card-bg);
+  border: 1px solid var(--dw-card-border);
+  box-shadow: var(--dw-card-shadow);
+  overflow: hidden;
+  user-select: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s ease,
+              box-shadow 0.35s ease,
+              background 0.3s ease;
+}
+
+.dw-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Water widget */
+.dw-water-card { cursor: pointer; }
+.dw-water-card.goal-reached {
+  border-color: var(--dw-water-border-active);
+  box-shadow: var(--dw-water-goal-glow);
+}
+.dw-water-card.splash-pop { transform: scale(0.965); }
+
+.dw-water-liquid-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 23px;
+}
+
+.dw-water-level-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  transform: translateY(97%);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.dw-water-fill-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16px;
+  bottom: -24px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.20) 0%, rgba(14, 165, 233, 0.26) 100%);
+}
+
+html.theme-dark .dw-water-fill-body {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.28) 0%, rgba(14, 165, 233, 0.34) 100%);
+}
+
+.dw-water-wave-svg {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 200%;
+  height: 22px;
+  display: block;
+}
+
+.dw-wave-back {
+  opacity: 0.72;
+  animation: dwWaveDriftBack 7.5s linear infinite;
+}
+
+.dw-wave-front {
+  top: 0;
+  animation: dwWaveDriftFront 5.2s linear infinite;
+}
+
+@keyframes dwWaveDriftFront {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes dwWaveDriftBack {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+.dw-tap-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.16);
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+  z-index: 1;
+  animation: dwRippleBurst 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes dwRippleBurst {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(5.6); opacity: 0; }
+}
+
+.dw-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dw-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dw-water-ring-wrap {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.dw-water-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 28px;
+  height: 28px;
+  transform: rotate(-90deg);
+}
+
+.dw-ring-seg {
+  fill: none;
+  stroke: var(--dw-control-bg-hover);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  transition: stroke 0.35s ease;
+}
+
+.dw-ring-seg.filled { stroke: var(--dw-water-1); }
+.dw-water-card.goal-reached .dw-ring-seg.filled { stroke: #34D399; }
+
+.dw-water-icon-center {
+  width: 14px;
+  height: 14px;
+  color: var(--dw-water-1);
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease;
+}
+
+.dw-water-card.goal-reached .dw-water-icon-center { color: #34D399; }
+.dw-water-card.splash-pop .dw-water-icon-center { transform: scale(1.22); }
+
+.dw-card-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dw-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dw-unit-chip {
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  background: var(--dw-water-chip-bg);
+  color: var(--dw-water-chip-text);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+}
+
+.dw-unit-chip:active { transform: scale(0.92); }
+
+.dw-water-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: 2px 0;
+  gap: 4px;
+}
+
+.dw-water-value-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1;
+}
+
+.dw-water-main-num {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--dw-text-primary);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dw-water-main-num.bump { transform: scale(1.13); }
+
+.dw-water-goal-num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dw-text-secondary);
+}
+
+.dw-water-sub-status {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dw-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 14px;
+}
+
+.dw-water-card.goal-reached .dw-water-sub-status { color: var(--dw-emerald-pill-text); }
+
+.dw-water-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dw-circle-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--dw-control-border);
+  background: var(--dw-control-bg);
+  color: var(--dw-text-primary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  flex-shrink: 0;
+  transition: background 0.18s ease, transform 0.14s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.dw-circle-btn:active:not(:disabled) { transform: scale(0.9); }
+.dw-circle-btn:disabled { opacity: 0.36; cursor: default; }
+
+.dw-circle-btn-plus {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: var(--dw-water-plus-color);
+}
+
+.dw-water-pct-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dw-text-secondary);
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--dw-control-bg);
+  border: 1px solid var(--dw-divider);
+  line-height: 1;
+}
+
+.dw-water-card.goal-reached .dw-water-pct-pill {
+  background: var(--dw-emerald-pill-bg);
+  color: var(--dw-emerald-pill-text);
+  border-color: rgba(22, 138, 86, 0.25);
+}
+
+/* Weight widget */
+.dw-weight-card { perspective: 900px; }
+
+.dw-weight-face {
+  position: absolute;
+  inset: 0;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: opacity 0.26s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  backface-visibility: hidden;
+}
+
+.dw-weight-view-face {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  cursor: pointer;
+}
+
+.dw-weight-card.is-editing .dw-weight-view-face {
+  opacity: 0;
+  transform: scale(0.94) translateY(-6px);
+  pointer-events: none;
+}
+
+.dw-weight-edit-face {
+  opacity: 0;
+  transform: scale(1.04) translateY(8px);
+  pointer-events: none;
+  background: var(--dw-card-bg);
+  z-index: 4;
+}
+
+.dw-weight-card.is-editing .dw-weight-edit-face {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+.dw-weight-card.is-editing {
+  border-color: rgba(22, 138, 86, 0.45);
+  box-shadow: 0 0 0 1px rgba(22, 138, 86, 0.28), var(--dw-card-shadow);
+}
+
+.dw-scale-icon-box {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: var(--dw-emerald-pill-bg);
+  color: var(--dw-emerald-pill-text);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dw-edit-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--dw-card-border);
+  background: var(--dw-control-bg);
+  color: var(--dw-text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.dw-edit-icon-btn:active { transform: scale(0.9); }
+
+.dw-weight-readout-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 2px;
+  z-index: 2;
+}
+
+.dw-weight-value-line {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  line-height: 1;
+}
+
+.dw-weight-main-num {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--dw-text-primary);
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dw-weight-main-num.bump { transform: scale(1.1); }
+
+.dw-weight-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dw-text-secondary);
+}
+
+.dw-trend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.dw-trend-badge.down { background: var(--dw-emerald-pill-bg); color: var(--dw-emerald-pill-text); }
+.dw-trend-badge.up { background: var(--dw-orange-pill-bg); color: var(--dw-orange-pill-text); }
+.dw-trend-badge.flat { background: var(--dw-neutral-pill-bg); color: var(--dw-neutral-pill-text); }
+
+.dw-sparkline-wrap {
+  margin: 0 -13px -13px;
+  height: 58px;
+  position: relative;
+  pointer-events: none;
+}
+
+.dw-sparkline-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.dw-spark-days {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--dw-text-muted);
+}
+
+.dw-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dw-editor-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dw-text-secondary);
+}
+
+.dw-editor-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--dw-card-border);
+  background: var(--dw-control-bg);
+  color: var(--dw-text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.dw-editor-stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.dw-step-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--dw-control-border);
+  background: var(--dw-control-bg);
+  color: var(--dw-text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.dw-step-btn:active { transform: scale(0.9); }
+
+.dw-weight-input-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dw-weight-input {
+  width: 58px;
+  border: 0;
+  border-bottom: 1.5px solid var(--dw-card-border-strong);
+  background: transparent;
+  color: var(--dw-text-primary);
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  padding: 2px 0;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.dw-weight-input:focus { border-bottom-color: var(--dw-emerald-bright); }
+.dw-weight-input::-webkit-outer-spin-button,
+.dw-weight-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.dw-editor-input-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dw-text-muted);
+}
+
+.dw-editor-slider-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dw-weight-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dw-track-bg);
+  outline: none;
+  cursor: pointer;
+}
+
+.dw-weight-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--dw-emerald-bright);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.dw-weight-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--dw-emerald-bright);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.dw-editor-delta-hint {
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--dw-text-muted);
+  line-height: 1;
+}
+
+.dw-save-weight-btn {
+  width: 100%;
+  height: 34px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--dw-emerald-bright), var(--dw-emerald));
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: 0 4px 12px var(--dw-emerald-glow);
+}
+
+.dw-save-weight-btn:active { transform: scale(0.96); }
+
+@media (max-width: 360px) {
+  .dw-widgets-grid { gap: 9px; }
+  .dw-inner, .dw-weight-face { padding: 11px; }
+  .dw-water-main-num, .dw-weight-main-num { font-size: 27px; }
+  .dw-circle-btn { width: 34px; height: 34px; }
 }

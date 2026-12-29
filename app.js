@@ -4414,34 +4414,169 @@
       </div>
 
       ${(() => {
-        const wCups = Math.max(0, Number(state.waterLogs?.[activeYmd]) || 0);
+        const wCups = Math.max(0, Math.min(12, Number(state.waterLogs?.[activeYmd]) || 0));
         const wGoal = 8;
+        const wUnit = state.waterUnit === 'liters' ? 'liters' : 'glasses';
+        const wGoalMet = wCups >= wGoal;
+        const wPct = Math.round((wCups / wGoal) * 100);
+        const wFillPct = Math.min(100, (wCups / wGoal) * 100);
+        const wTranslateY = wCups === 0 ? 97 : Math.max(8, 92 - (wFillPct / 100) * 80);
+        const wMainText = wUnit === 'liters' ? (wCups * 0.25).toFixed(wCups % 2 === 0 ? 1 : 2) : String(wCups);
+        const wGoalText = wUnit === 'liters' ? '/ 2.0 л' : `/ ${wGoal}`;
+        const wMod10 = wCups % 10;
+        const wMod100 = wCups % 100;
+        const wPlural = (wMod10 === 1 && wMod100 !== 11) ? 'стакан' : (wMod10 >= 2 && wMod10 <= 4 && (wMod100 < 12 || wMod100 > 14) ? 'стакана' : 'стаканов');
+        const wSubHtml = wUnit === 'liters'
+          ? (wGoalMet
+            ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>норма выполнена</span>`
+            : `<span>${wCups} из ${wGoal} ст.</span>`)
+          : (wGoalMet
+            ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>${wCups > wGoal ? 'сверх нормы' : 'цель 8/8'}</span>`
+            : `<span>${wPlural} · +1 тап</span>`);
+
+        // 8-segment micro-progress ring SVG paths
+        let ringPaths = '';
+        const rCx = 18, rCy = 18, rRad = 14.5, rGap = 12;
+        const rSeg = (360 - wGoal * rGap) / wGoal;
+        for (let i = 0; i < wGoal; i++) {
+          const sDeg = i * (rSeg + rGap);
+          const eDeg = sDeg + rSeg;
+          const x1 = rCx + rRad * Math.cos((sDeg * Math.PI) / 180);
+          const y1 = rCy + rRad * Math.sin((sDeg * Math.PI) / 180);
+          const x2 = rCx + rRad * Math.cos((eDeg * Math.PI) / 180);
+          const y2 = rCy + rRad * Math.sin((eDeg * Math.PI) / 180);
+          ringPaths += `<path class="dw-ring-seg ${i < Math.min(wCups, wGoal) ? 'filled' : ''}" data-seg="${i}" d="M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${rRad} ${rRad} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}" />`;
+        }
+
         const wHist = Array.isArray(state.weightHistory) ? state.weightHistory : [];
-        const latestW = wHist.length > 0 ? Number(wHist[wHist.length - 1].kg) : (Number(state.profile.weight) || 0);
-        const firstW = wHist.length > 1 ? Number(wHist[0].kg) : null;
-        const diffW = (firstW != null && latestW) ? Number((latestW - firstW).toFixed(1)) : null;
+        const latestW = wHist.length > 0 ? Number(wHist[wHist.length - 1].kg) : (Number(state.profile.weight) || 70);
+        const prevW = wHist.length > 1 ? Number(wHist[wHist.length - 2].kg) : latestW;
+        const deltaW = Math.round((latestW - prevW) * 10) / 10;
+        const deltaCls = deltaW < -0.04 ? 'down' : (deltaW > 0.04 ? 'up' : 'flat');
+        const deltaSign = Math.abs(deltaW) < 0.05 ? '0.0 кг' : `${deltaW > 0 ? '+' : '−'}${Math.abs(deltaW).toFixed(1)} кг`;
+        const deltaArrowSvg = deltaCls === 'down'
+          ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>'
+          : (deltaCls === 'up'
+            ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'
+            : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>');
+
         return `
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
-            <div class="panel" style="margin:0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
-              <div>
-                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; display:flex; align-items:center; gap:5px;">${uiIcon('water_glass')} Вода</div>
-                <div class="tabular ${state._waterPopAnim ? 'water-pop-anim' : ''}" style="font-size:15px; font-weight:800; color:${wCups >= wGoal ? 'var(--brand)' : 'var(--ink)'};">${wCups} / ${wGoal} <span style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">ст.</span></div>
-              </div>
-              <div style="display:flex; gap:4px;">
-                <button type="button" class="ing-step-btn" data-water-step="-1" data-diary-ymd="${activeYmd}" aria-label="Меньше воды">−</button>
-                <button type="button" class="ing-step-btn" data-water-step="1" data-diary-ymd="${activeYmd}" aria-label="Стакан воды">+</button>
-              </div>
-            </div>
-            <button type="button" id="btn-log-weight" class="panel" style="margin:0; padding:10px 12px; text-align:left; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:6px;">
-              <div>
-                <div style="font-size:11.5px; color:var(--ink-muted); font-weight:700; display:flex; align-items:center; gap:5px;">${uiIcon('scale_weight')} Вес сегодня</div>
-                <div class="tabular" style="font-size:15px; font-weight:800; color:var(--ink);">
-                  ${latestW ? `${latestW} кг` : 'Записать'}
-                  ${diffW != null && diffW !== 0 ? `<span style="font-size:11.5px; font-weight:700; color:${diffW < 0 ? 'var(--brand)' : 'var(--accent)'}; margin-left:3px;">${diffW > 0 ? `+${diffW}` : diffW}</span>` : ''}
+          <div class="dw-widgets-grid">
+            <article class="dw-card dw-water-card ${wGoalMet ? 'goal-reached' : ''}" id="dw-water-card" data-diary-ymd="${activeYmd}" role="button" tabindex="0" aria-label="Вода: нажмите чтобы добавить стакан">
+              <div class="dw-water-liquid-layer" aria-hidden="true">
+                <div class="dw-water-level-track" id="dw-water-level-track" style="transform:translateY(${wTranslateY.toFixed(1)}%);">
+                  <svg class="dw-water-wave-svg dw-wave-back" viewBox="0 0 400 22" preserveAspectRatio="none">
+                    <path d="M0 11 Q 50 2 100 11 T 200 11 T 300 11 T 400 11 L 400 22 L 0 22 Z" fill="var(--dw-water-wave-back)" />
+                  </svg>
+                  <svg class="dw-water-wave-svg dw-wave-front" viewBox="0 0 400 22" preserveAspectRatio="none">
+                    <path d="M0 11 Q 50 20 100 11 T 200 11 T 300 11 T 400 11 L 400 22 L 0 22 Z" fill="var(--dw-water-wave-front)" />
+                  </svg>
+                  <div class="dw-water-fill-body"></div>
                 </div>
               </div>
-              <span style="font-size:13px; color:var(--ink-muted);">✎</span>
-            </button>
+
+              <div class="dw-inner">
+                <div class="dw-card-header">
+                  <div class="dw-card-title-group">
+                    <div class="dw-water-ring-wrap" aria-hidden="true">
+                      <svg class="dw-water-ring-svg" viewBox="0 0 36 36" id="dw-water-ring-svg">${ringPaths}</svg>
+                      <div class="dw-water-icon-center" id="dw-water-icon-center">
+                        ${wGoalMet
+                          ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'
+                          : '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6C8.8 6.8 6 10.6 6 14a6 6 0 0 0 12 0c0-3.4-2.8-7.2-6-11.4z"/></svg>'}
+                      </div>
+                    </div>
+                    <span class="dw-card-label">Вода</span>
+                  </div>
+                  <button class="dw-unit-chip" type="button" id="dw-water-unit-toggle" title="Переключить стаканы / литры">${wUnit === 'liters' ? 'л' : 'ст'}</button>
+                </div>
+
+                <div class="dw-water-center">
+                  <div class="dw-water-value-line tabular">
+                    <span class="dw-water-main-num" id="dw-water-main-num">${wMainText}</span>
+                    <span class="dw-water-goal-num" id="dw-water-goal-num">${wGoalText}</span>
+                  </div>
+                  <div class="dw-water-sub-status" id="dw-water-sub-status">${wSubHtml}</div>
+                </div>
+
+                <div class="dw-water-controls">
+                  <button class="dw-circle-btn" type="button" id="dw-water-minus-btn" aria-label="Убрать стакан воды" ${wCups <= 0 ? 'disabled' : ''}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>
+                  </button>
+                  <span class="dw-water-pct-pill tabular" id="dw-water-pct-pill">${wPct}%</span>
+                  <button class="dw-circle-btn dw-circle-btn-plus" type="button" id="dw-water-plus-btn" aria-label="Добавить стакан воды" ${wCups >= 12 ? 'disabled' : ''}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                </div>
+              </div>
+            </article>
+
+            <article class="dw-card dw-weight-card" id="dw-weight-card" aria-label="Вес сегодня">
+              <div class="dw-weight-face dw-weight-view-face" id="dw-weight-view-face" role="button" tabindex="0" aria-label="Вес сегодня: нажмите для редактирования">
+                <div class="dw-card-header">
+                  <div class="dw-card-title-group">
+                    <div class="dw-scale-icon-box" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="4" />
+                        <path d="M8.5 10.5a4.5 4.5 0 0 1 7 0" />
+                        <path d="M12 10.5l2-2" />
+                      </svg>
+                    </div>
+                    <span class="dw-card-label">Вес</span>
+                  </div>
+                  <button class="dw-edit-icon-btn" type="button" id="dw-weight-edit-btn" aria-label="Изменить вес">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="dw-weight-readout-block">
+                  <div class="dw-weight-value-line tabular">
+                    <span class="dw-weight-main-num" id="dw-weight-main-num">${latestW.toFixed(1)}</span>
+                    <span class="dw-weight-unit">кг</span>
+                  </div>
+                  <span class="dw-trend-badge ${deltaCls} tabular" id="dw-weight-trend-badge">${deltaArrowSvg}<span>${deltaSign}</span></span>
+                </div>
+
+                <div class="dw-sparkline-wrap" aria-hidden="true">
+                  <svg class="dw-sparkline-svg" viewBox="0 0 180 62" preserveAspectRatio="none" id="dw-sparkline-svg"></svg>
+                  <div class="dw-spark-days">
+                    <span>${wHist.length > 1 ? escapeHtml(wHist[Math.max(0, wHist.length - 7)].date || '−6 д') : '−6 д'}</span>
+                    <span>сегодня</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dw-weight-face dw-weight-edit-face" id="dw-weight-edit-face" aria-label="Редактор веса">
+                <div class="dw-editor-header">
+                  <span class="dw-editor-title">Вес сегодня</span>
+                  <button class="dw-editor-close-btn" type="button" id="dw-weight-cancel-btn" aria-label="Отменить">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                  </button>
+                </div>
+
+                <div class="dw-editor-stepper-row">
+                  <button class="dw-step-btn tabular" type="button" id="dw-weight-dec-btn" aria-label="Минус 0.1 кг">−0.1</button>
+                  <div class="dw-weight-input-wrap">
+                    <input class="dw-weight-input tabular" type="number" id="dw-weight-input" step="0.1" min="35" max="220" inputmode="decimal" aria-label="Значение веса в кг" />
+                    <span class="dw-editor-input-unit">кг</span>
+                  </div>
+                  <button class="dw-step-btn tabular" type="button" id="dw-weight-inc-btn" aria-label="Плюс 0.1 кг">+0.1</button>
+                </div>
+
+                <div class="dw-editor-slider-block">
+                  <input class="dw-weight-slider" type="range" id="dw-weight-slider" step="0.1" min="60" max="90" aria-label="Ползунок веса" />
+                  <div class="dw-editor-delta-hint tabular" id="dw-editor-delta-hint">без изменений</div>
+                </div>
+
+                <button class="dw-save-weight-btn" type="button" id="dw-weight-save-btn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                  Сохранить
+                </button>
+              </div>
+            </article>
           </div>
         `;
       })()}
@@ -6095,31 +6230,393 @@
       });
     });
 
-    // 💧 Трекер воды в Дневнике
-    document.querySelectorAll('[data-water-step]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const delta = Number(btn.dataset.waterStep) || 0;
-        const wKey = isYmdString(btn.dataset.diaryYmd)
-          ? btn.dataset.diaryYmd
-          : resolveDiaryYmd(Number(btn.dataset.dayIdx), state.plan);
-        if (!state.waterLogs) state.waterLogs = {};
-        const cur = Math.max(0, Number(state.waterLogs[wKey]) || 0);
-        const next = Math.max(0, Math.min(20, cur + delta));
-        state.waterLogs[wKey] = next;
-        state._waterPopAnim = true;
-        saveState();
-        render();
-        state._waterPopAnim = false;
-        if (next === 8 && cur < 8) {
-          showToast('💧 Норма воды (8 стаканов) выполнена!');
-        }
-      });
-    });
+    // 💧 & ⚖️ Интерактивные квадратные виджеты «Вода» и «Вес» в Дневнике
+    (() => {
+      const waterCard = document.getElementById('dw-water-card');
+      const weightCard = document.getElementById('dw-weight-card');
+      if (!waterCard && !weightCard) return;
 
-    // ⚖️ Трекер веса в Дневнике
-    document.getElementById('btn-log-weight')?.addEventListener('click', () => {
-      openWeightModal();
-    });
+      const WATER_GOAL = 8;
+      const WATER_MAX = 12;
+      const GLASS_LITERS = 0.25;
+      const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const round1 = v => Math.round(v * 10) / 10;
+      const fmtDelta = d => {
+        const r = round1(d);
+        if (Math.abs(r) < 0.05) return '0.0 кг';
+        return `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(1)} кг`;
+      };
+      const pluralGlasses = n => {
+        const m10 = n % 10, m100 = n % 100;
+        if (m10 === 1 && m100 !== 11) return 'стакан';
+        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'стакана';
+        return 'стаканов';
+      };
+
+      // --- 1. Виджет «Вода» ---
+      if (waterCard) {
+        const wKey = waterCard.dataset.diaryYmd || getActiveDiaryYmd(state.plan);
+        const levelTrack = document.getElementById('dw-water-level-track');
+        const ringSvg = document.getElementById('dw-water-ring-svg');
+        const iconCenter = document.getElementById('dw-water-icon-center');
+        const unitToggle = document.getElementById('dw-water-unit-toggle');
+        const mainNum = document.getElementById('dw-water-main-num');
+        const goalNum = document.getElementById('dw-water-goal-num');
+        const subStatus = document.getElementById('dw-water-sub-status');
+        const minusBtn = document.getElementById('dw-water-minus-btn');
+        const plusBtn = document.getElementById('dw-water-plus-btn');
+        const pctPill = document.getElementById('dw-water-pct-pill');
+
+        const spawnRipple = (clientX, clientY) => {
+          const rect = waterCard.getBoundingClientRect();
+          const x = clientX != null ? clientX - rect.left : rect.width / 2;
+          const y = clientY != null ? clientY - rect.top : rect.height * 0.45;
+          const ripple = document.createElement('span');
+          ripple.className = 'dw-tap-ripple';
+          ripple.style.left = `${x}px`;
+          ripple.style.top = `${y}px`;
+          waterCard.appendChild(ripple);
+          ripple.addEventListener('animationend', () => ripple.remove());
+        };
+
+        const pulseWater = () => {
+          waterCard.classList.remove('splash-pop');
+          mainNum?.classList.remove('bump');
+          void waterCard.offsetWidth;
+          waterCard.classList.add('splash-pop');
+          mainNum?.classList.add('bump');
+          setTimeout(() => {
+            waterCard.classList.remove('splash-pop');
+            mainNum?.classList.remove('bump');
+          }, 190);
+        };
+
+        const syncWaterDom = () => {
+          const g = clampNum(Number(state.waterLogs?.[wKey]) || 0, 0, WATER_MAX);
+          const unit = state.waterUnit === 'liters' ? 'liters' : 'glasses';
+          const goalMet = g >= WATER_GOAL;
+          const fillPct = Math.min(100, (g / WATER_GOAL) * 100);
+          const translateY = g === 0 ? 97 : Math.max(8, 92 - (fillPct / 100) * 80);
+
+          if (levelTrack) levelTrack.style.transform = `translateY(${translateY.toFixed(1)}%)`;
+          waterCard.classList.toggle('goal-reached', goalMet);
+
+          ringSvg?.querySelectorAll('.dw-ring-seg').forEach((seg, idx) => {
+            seg.classList.toggle('filled', idx < Math.min(g, WATER_GOAL));
+          });
+
+          if (iconCenter) {
+            iconCenter.innerHTML = goalMet
+              ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'
+              : '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6C8.8 6.8 6 10.6 6 14a6 6 0 0 0 12 0c0-3.4-2.8-7.2-6-11.4z"/></svg>';
+          }
+
+          if (unit === 'glasses') {
+            if (unitToggle) unitToggle.textContent = 'ст';
+            if (mainNum) mainNum.textContent = String(g);
+            if (goalNum) goalNum.textContent = `/ ${WATER_GOAL}`;
+            if (subStatus) {
+              subStatus.innerHTML = goalMet
+                ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>${g > WATER_GOAL ? 'сверх нормы' : 'цель 8/8'}</span>`
+                : `<span>${pluralGlasses(g)} · +1 тап</span>`;
+            }
+          } else {
+            if (unitToggle) unitToggle.textContent = 'л';
+            if (mainNum) mainNum.textContent = (g * GLASS_LITERS).toFixed(g % 2 === 0 ? 1 : 2);
+            if (goalNum) goalNum.textContent = '/ 2.0 л';
+            if (subStatus) {
+              subStatus.innerHTML = goalMet
+                ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>норма выполнена</span>'
+                : `<span>${g} из ${WATER_GOAL} ст.</span>`;
+            }
+          }
+
+          if (pctPill) pctPill.textContent = `${Math.round((g / WATER_GOAL) * 100)}%`;
+          if (minusBtn) minusBtn.disabled = g <= 0;
+          if (plusBtn) plusBtn.disabled = g >= WATER_MAX;
+        };
+
+        const changeWater = (delta, clientX, clientY) => {
+          if (!state.waterLogs) state.waterLogs = {};
+          const prev = clampNum(Number(state.waterLogs[wKey]) || 0, 0, WATER_MAX);
+          const next = clampNum(prev + delta, 0, WATER_MAX);
+          if (next === prev) {
+            if (delta > 0) showToast('💧 Достигнут максимум 12 стаканов.');
+            return;
+          }
+          state.waterLogs[wKey] = next;
+          saveState();
+          syncWaterDom();
+          haptic('light');
+          if (delta > 0) {
+            spawnRipple(clientX, clientY);
+            pulseWater();
+            if (next === WATER_GOAL && prev < WATER_GOAL) {
+              showToast('💧 Цель по воде выполнена — 8/8!');
+            }
+          }
+        };
+
+        waterCard.addEventListener('click', e => {
+          if (e.target.closest('button')) return;
+          changeWater(1, e.clientX, e.clientY);
+        });
+        waterCard.addEventListener('keydown', e => {
+          if (e.target.closest('button')) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            changeWater(1);
+          }
+        });
+        unitToggle?.addEventListener('click', e => {
+          e.stopPropagation();
+          state.waterUnit = state.waterUnit === 'liters' ? 'glasses' : 'liters';
+          saveState();
+          syncWaterDom();
+        });
+        minusBtn?.addEventListener('click', e => {
+          e.stopPropagation();
+          changeWater(-1);
+        });
+        plusBtn?.addEventListener('click', e => {
+          e.stopPropagation();
+          const rect = plusBtn.getBoundingClientRect();
+          changeWater(1, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        });
+      }
+
+      // --- 2. Виджет «Вес» со встроенным редактором и спарклайном ---
+      if (weightCard) {
+        const viewFace = document.getElementById('dw-weight-view-face');
+        const editBtn = document.getElementById('dw-weight-edit-btn');
+        const mainNum = document.getElementById('dw-weight-main-num');
+        const trendBadge = document.getElementById('dw-weight-trend-badge');
+        const sparkSvg = document.getElementById('dw-sparkline-svg');
+        const cancelBtn = document.getElementById('dw-weight-cancel-btn');
+        const decBtn = document.getElementById('dw-weight-dec-btn');
+        const incBtn = document.getElementById('dw-weight-inc-btn');
+        const weightInput = document.getElementById('dw-weight-input');
+        const weightSlider = document.getElementById('dw-weight-slider');
+        const deltaHint = document.getElementById('dw-editor-delta-hint');
+        const saveBtn = document.getElementById('dw-weight-save-btn');
+
+        const getWeightSeries7 = () => {
+          const hist = Array.isArray(state.weightHistory) ? state.weightHistory : [];
+          const vals = hist.map(h => Number(h.kg)).filter(v => Number.isFinite(v) && v > 0);
+          const base = vals.length > 0 ? vals[0] : (Number(state.profile.weight) || 70);
+          const recent = vals.slice(-7);
+          while (recent.length < 7) recent.unshift(base);
+          return recent;
+        };
+
+        const renderSparkline = (series) => {
+          if (!sparkSvg) return;
+          const w = 180, h = 62, padTop = 10, padBottom = 18, padRight = 14;
+          const minVal = Math.min(...series) - 0.15;
+          const maxVal = Math.max(...series) + 0.15;
+          const range = Math.max(0.4, maxVal - minVal);
+          const pts = series.map((val, idx) => ({
+            x: (idx / (series.length - 1)) * (w - padRight),
+            y: padTop + (1 - (val - minVal) / range) * (h - padTop - padBottom),
+            val,
+          }));
+          let lineD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[Math.max(0, i - 1)];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[Math.min(pts.length - 1, i + 2)];
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = p1.y + (p2.y - p0.y) / 6;
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = p2.y - (p3.y - p1.y) / 6;
+            lineD += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+          }
+          const areaD = `${lineD} L ${(w - padRight).toFixed(1)} ${h} L 0 ${h} Z`;
+          const todayPt = pts[pts.length - 1];
+          const prevPt = pts[pts.length - 2];
+          const delta = round1(todayPt.val - prevPt.val);
+          const strokeColor = delta > 0.04 ? '#E67E22' : (delta < -0.04 ? '#168A56' : '#6C7872');
+          const glowColor = delta > 0.04 ? 'rgba(230, 126, 34, 0.36)' : (delta < -0.04 ? 'rgba(22, 138, 86, 0.42)' : 'rgba(148, 163, 184, 0.3)');
+          sparkSvg.innerHTML = `
+            <defs>
+              <linearGradient id="dwWeightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            <path d="${areaD}" fill="url(#dwWeightAreaGrad)" />
+            <path d="${lineD}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="${todayPt.x.toFixed(1)}" cy="${todayPt.y.toFixed(1)}" r="7.5" fill="${glowColor}" />
+            <circle cx="${todayPt.x.toFixed(1)}" cy="${todayPt.y.toFixed(1)}" r="3.4" fill="${strokeColor}" stroke="var(--dw-card-bg)" stroke-width="1.6" />
+          `;
+        };
+
+        let isEditing = false;
+        let draftWeight = getWeightSeries7()[6];
+        let displayedW = draftWeight;
+        let animFrame = null;
+
+        const animateWeightNum = (target) => {
+          if (!mainNum) return;
+          if (animFrame) cancelAnimationFrame(animFrame);
+          const start = displayedW;
+          const diff = target - start;
+          if (Math.abs(diff) < 0.01) {
+            displayedW = target;
+            mainNum.textContent = target.toFixed(1);
+            return;
+          }
+          const startTime = performance.now();
+          mainNum.classList.remove('bump');
+          void mainNum.offsetWidth;
+          mainNum.classList.add('bump');
+          setTimeout(() => mainNum.classList.remove('bump'), 230);
+          const tick = now => {
+            const t = Math.min(1, (now - startTime) / 360);
+            const eased = 1 - Math.pow(1 - t, 3);
+            mainNum.textContent = (start + diff * eased).toFixed(1);
+            if (t < 1) animFrame = requestAnimationFrame(tick);
+            else {
+              displayedW = target;
+              mainNum.textContent = target.toFixed(1);
+            }
+          };
+          animFrame = requestAnimationFrame(tick);
+        };
+
+        const syncWeightFront = (animate = false) => {
+          const series = getWeightSeries7();
+          const todayW = series[6];
+          const prevW = series[5];
+          const delta = round1(todayW - prevW);
+          if (animate) animateWeightNum(todayW);
+          else {
+            displayedW = todayW;
+            if (mainNum) mainNum.textContent = todayW.toFixed(1);
+          }
+          if (trendBadge) {
+            trendBadge.classList.remove('down', 'up', 'flat');
+            if (delta < -0.04) {
+              trendBadge.classList.add('down');
+              trendBadge.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>${fmtDelta(delta)}</span>`;
+            } else if (delta > 0.04) {
+              trendBadge.classList.add('up');
+              trendBadge.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>${fmtDelta(delta)}</span>`;
+            } else {
+              trendBadge.classList.add('flat');
+              trendBadge.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg><span>0.0 кг</span>';
+            }
+          }
+          renderSparkline(series);
+        };
+
+        const updateEditorHint = () => {
+          if (!deltaHint) return;
+          const prevW = getWeightSeries7()[5];
+          const delta = round1(draftWeight - prevW);
+          if (Math.abs(delta) < 0.05) {
+            deltaHint.textContent = 'без изменений';
+            deltaHint.style.color = 'var(--dw-text-muted)';
+          } else if (delta < 0) {
+            deltaHint.textContent = `${fmtDelta(delta)} к прошлому`;
+            deltaHint.style.color = 'var(--dw-emerald-pill-text)';
+          } else {
+            deltaHint.textContent = `${fmtDelta(delta)} к прошлому`;
+            deltaHint.style.color = 'var(--dw-orange-pill-text)';
+          }
+        };
+
+        const openEditor = () => {
+          if (isEditing) return;
+          isEditing = true;
+          draftWeight = getWeightSeries7()[6];
+          const minR = Math.max(35, Math.floor(draftWeight - 6));
+          const maxR = Math.min(220, Math.ceil(draftWeight + 6));
+          if (weightSlider) {
+            weightSlider.min = String(minR);
+            weightSlider.max = String(maxR);
+            weightSlider.value = draftWeight.toFixed(1);
+          }
+          if (weightInput) weightInput.value = draftWeight.toFixed(1);
+          updateEditorHint();
+          weightCard.classList.add('is-editing');
+        };
+
+        const closeEditor = () => {
+          isEditing = false;
+          weightCard.classList.remove('is-editing');
+        };
+
+        const setDraft = val => {
+          const num = Number(val);
+          if (!Number.isFinite(num)) return;
+          draftWeight = round1(clampNum(num, 35, 220));
+          if (weightInput) weightInput.value = draftWeight.toFixed(1);
+          if (weightSlider && draftWeight >= Number(weightSlider.min) && draftWeight <= Number(weightSlider.max)) {
+            weightSlider.value = draftWeight.toFixed(1);
+          }
+          updateEditorHint();
+        };
+
+        const saveWeight = () => {
+          const parsed = Number(String(weightInput?.value || '').replace(',', '.'));
+          if (Number.isFinite(parsed) && parsed >= 30 && parsed <= 250) {
+            draftWeight = round1(parsed);
+          }
+          if (!Array.isArray(state.weightHistory)) state.weightHistory = [];
+          const today = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+          const last = state.weightHistory[state.weightHistory.length - 1];
+          const prevToday = last ? Number(last.kg) : Number(state.profile.weight || 0);
+          if (last && last.date === today) last.kg = draftWeight;
+          else state.weightHistory.push({ date: today, kg: draftWeight });
+          state.profile.weight = draftWeight;
+          saveState();
+          closeEditor();
+          syncWeightFront(true);
+          haptic('light');
+          if (Math.abs(draftWeight - prevToday) >= 0.05 || !last) {
+            showToast(`⚖️ Вес обновлён: ${draftWeight.toFixed(1)} кг`);
+          }
+        };
+
+        viewFace?.addEventListener('click', () => openEditor());
+        viewFace?.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openEditor();
+          }
+        });
+        editBtn?.addEventListener('click', e => {
+          e.stopPropagation();
+          openEditor();
+        });
+        cancelBtn?.addEventListener('click', e => {
+          e.stopPropagation();
+          closeEditor();
+        });
+        decBtn?.addEventListener('click', () => setDraft(draftWeight - 0.1));
+        incBtn?.addEventListener('click', () => setDraft(draftWeight + 0.1));
+        weightSlider?.addEventListener('input', e => setDraft(e.target.value));
+        weightInput?.addEventListener('input', e => {
+          const v = Number(String(e.target.value).replace(',', '.'));
+          if (Number.isFinite(v) && v >= 35 && v <= 220) {
+            draftWeight = round1(v);
+            if (weightSlider && draftWeight >= Number(weightSlider.min) && draftWeight <= Number(weightSlider.max)) {
+              weightSlider.value = draftWeight.toFixed(1);
+            }
+            updateEditorHint();
+          }
+        });
+        weightInput?.addEventListener('keydown', e => {
+          if (e.key === 'Enter') saveWeight();
+          if (e.key === 'Escape') closeEditor();
+        });
+        saveBtn?.addEventListener('click', () => saveWeight());
+
+        syncWeightFront(false);
+      }
+    })();
 
     // 🌓 Переключатель темы оформления в Настройках
     document.querySelectorAll('[data-theme-mode]').forEach(btn => {
