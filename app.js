@@ -4092,7 +4092,7 @@
                     <button class="btn-recipe-highlight" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}">${uiIcon('chef_hat')} Рецепт</button>
                     ${(entry.isExtraMeal || String(mealKey).startsWith('extra_'))
                       ? `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px; color:#DC2626; border-color:rgba(220,38,38,0.3); gap:5px;" data-remove-extra-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('x', 13)} Убрать</button>`
-                      : `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Блюдо</button>`}
+                      : `<button class="btn-secondary" style="padding:7px 11px; font-size:12.5px;" data-swap-meal="${mealKey}" data-day-idx="${day.dayIndex}">${window.Visuals.icon('refresh', 13)} Замена</button>`}
                   </div>
                 </div>
               </div>
@@ -8756,7 +8756,7 @@
     document.getElementById('modal-header-std').classList.remove('hidden');
     document.getElementById('modal-emoji').textContent = '🔄';
     document.getElementById('modal-title').textContent = `Заменить ${mealLabel.toLowerCase()}`;
-    document.getElementById('modal-subtitle').textContent = `${day.dayName} · сейчас: ${currentRecipe?.name || '—'}`;
+    document.getElementById('modal-subtitle').textContent = day.dayName;
 
     const applyPickedRecipe = (recipe) => {
       if (!recipe) return;
@@ -8782,27 +8782,22 @@
       <div class="swap-picker-opts">
         <label class="swap-picker-check">
           <input type="checkbox" id="swap-all-days" />
-          <span class="swap-picker-check-text">
-            <strong>На все дни плана</strong>${planDaysCount > 1 ? ` <span class="swap-picker-muted">(${planDaysCount} дн.)</span>` : ''}
-          </span>
+          <span><strong>На все дни плана</strong>${planDaysCount > 1 ? ` <span class="swap-picker-muted">(${planDaysCount} дн.)</span>` : ''}</span>
         </label>
         <label class="swap-picker-check">
           <input type="checkbox" id="swap-adjust-macros" />
-          <span class="swap-picker-check-text">
-            <strong>Подстроить порции дня под КБЖУ</strong>
-            <span class="swap-picker-hint">Выкл. — остальные приёмы и граммовки не меняются</span>
-          </span>
+          <span><strong>Подстроить КБЖУ дня</strong></span>
         </label>
       </div>
 
       <div class="swap-picker-search-row">
-        <input type="search" id="swap-picker-search" class="text-input swap-picker-search" placeholder="Поиск блюда, например: овсяноблин..." autocomplete="off" />
-        <button type="button" id="swap-picker-random" class="btn-secondary swap-picker-random-btn" title="Подобрать случайную замену">🎲 Случайно</button>
+        <input type="search" id="swap-picker-search" class="text-input swap-picker-search" placeholder="Поиск блюда..." autocomplete="off" />
+        <button type="button" id="swap-picker-random" class="btn-secondary swap-picker-random-btn" title="Подобрать случайную замену">🎲</button>
       </div>
 
       <div class="swap-picker-tabs" id="swap-picker-tabs">
         <button type="button" class="swap-picker-tab active" data-swap-scope="slot">${escapeHtml(mealLabel)} (${slotRecipes.length})</button>
-        <button type="button" class="swap-picker-tab" data-swap-scope="all">Все блюда (${allRecipes.length})</button>
+        <button type="button" class="swap-picker-tab" data-swap-scope="all">Все (${allRecipes.length})</button>
         ${customList.length > 0 ? `<button type="button" class="swap-picker-tab" data-swap-scope="custom">Мои (${customList.length})</button>` : ''}
       </div>
 
@@ -8841,21 +8836,17 @@
         const p = Math.round((r.p || 0) * (isCustom ? 1 : calScale));
         const f = Math.round((r.f || 0) * (isCustom ? 1 : calScale));
         const c = Math.round((r.c || 0) * (isCustom ? 1 : calScale));
-        const mealTag = (q || activeScope === 'all')
-          ? (isCustom ? 'Мой рецепт' : window.RationEngine.getMealLabel(r.meal))
-          : '';
         return `
-          <button type="button" class="swap-picker-item ${isCurrent ? 'is-current' : ''}" data-pick-recipe="${escapeHtml(r.id)}">
-            <img class="cr-list-thumb" src="${escapeHtml(window.Visuals.getRecipePhoto(r))}" alt="" loading="lazy" />
-            <div class="swap-picker-item-body">
-              <div class="swap-picker-item-title">
-                <span>${escapeHtml(r.name)}</span>
-                ${isLiked ? '<span title="Любимое">❤️</span>' : ''}
-                ${isCurrent ? '<span class="swap-picker-badge">Сейчас</span>' : ''}
-              </div>
-              <div class="swap-picker-item-meta tabular">
-                ${kcal} ккал · Б ${p} / Ж ${f} / У ${c}${r.time ? ` · ${r.time} мин` : ''}${mealTag ? ` · ${escapeHtml(mealTag)}` : ''}
-              </div>
+          <button type="button" class="swap-picker-card ${isCurrent ? 'is-current' : ''}" data-pick-recipe="${escapeHtml(r.id)}">
+            <div class="swap-picker-photo-wrap">
+              <img class="swap-picker-photo" src="${escapeHtml(window.Visuals.getRecipePhoto(r))}" alt="" loading="lazy" />
+              ${isCurrent ? '<span class="swap-picker-badge">Сейчас</span>' : ''}
+              ${isLiked ? '<span class="swap-picker-like" title="Любимое">❤️</span>' : ''}
+              <span class="swap-picker-kcal tabular">${kcal} ккал</span>
+            </div>
+            <div class="swap-picker-card-body">
+              <div class="swap-picker-card-title">${escapeHtml(r.name)}</div>
+              <div class="swap-picker-card-meta tabular">Б ${p} · Ж ${f} · У ${c}</div>
             </div>
           </button>
         `;
