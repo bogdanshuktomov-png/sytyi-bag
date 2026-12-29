@@ -5176,14 +5176,9 @@
               <span class="sc-list-toolbar-text tabular">
                 ${toBuyTotalCount === 0 ? 'Все позиции отмечены' : `Осталось ${toBuyTotalCount} из ${totalCount} поз.`}
               </span>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <button type="button" id="btn-copy-tg" class="sc-toolbar-pill" title="Скопировать список текстом">
-                  ${uiIcon('checklist')} Копия
-                </button>
-                <button type="button" id="btn-cart-toggle-purchased" class="sc-toolbar-pill is-brand">
-                  ${hidePurchased ? 'Показать купл.' : 'Скрыть купл.'}
-                </button>
-              </div>
+              <button type="button" id="btn-cart-toggle-purchased" class="sc-toolbar-pill is-brand">
+                ${hidePurchased ? 'Показать купл.' : 'Скрыть купл.'}
+              </button>
             </div>
 
             <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left; margin-bottom:12px;">
@@ -5420,6 +5415,56 @@
         </details>
       ` : ''}
 
+      <details id="fridge-manual-details" class="fridge-collapse-card fridge-v2-manual-collapse" style="margin-bottom:10px;" ${isManualOpen ? 'open' : ''}>
+        <summary class="fridge-collapse-summary tabular">
+          <span class="fridge-collapse-left">
+            <span class="fridge-collapse-titles">
+              <strong class="fridge-collapse-title">Что уже лежит дома</strong>
+              <span class="fridge-collapse-sub">Отметь продукты — пересоберём неделю вокруг них и вычеркнем из чека</span>
+            </span>
+          </span>
+          <span class="fridge-collapse-right">
+            ${selected.size > 0 ? `<span class="carry-pill tabular" style="flex-shrink:0;">${selected.size}</span>` : ''}
+            <span class="fridge-collapse-chev" aria-hidden="true">▾</span>
+          </span>
+        </summary>
+        <div id="fridge-manual-panel" class="fridge-collapse-body">
+          <div class="fridge-v2-search-wrap">
+            <span class="fridge-v2-search-ico">${uiIcon('search')}</span>
+            <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, говядина, творог, овощи..." value="${escapeHtml(state.fridgeSearch)}" />
+          </div>
+          ${!(state.fridgeSearch || '').trim() ? `
+            <div class="fridge-v2-cat-tabs" role="tablist">
+              ${FRIDGE_CAT_TABS.map(t => `
+                <button type="button" class="fridge-v2-cat-tab ${fridgeActiveCat === t.id ? 'active' : ''}" data-fridge-cat="${t.id}" role="tab" aria-selected="${fridgeActiveCat === t.id}">${t.label}</button>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="fridge-chips-grid">
+            ${listIds.length > 0 ? listIds.map(id => {
+              const db = window.INGREDIENTS_DB[id];
+              if (!db) return '';
+              const isSel = selected.has(id);
+              const fr = isSel ? window.RationEngine.getFridgeItemFreshness(id, freshnessMap) : null;
+              const showDot = isSel && fr && (fr.isPerishable || fr.freezable || fr.isManual);
+              return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}${showDot ? ` <span class="freshness-dot is-${fr.level}" aria-hidden="true"></span>` : ''}</button>`;
+            }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:8px 0;">Ничего не найдено — выбери категорию выше.</div>'}
+          </div>
+        </div>
+      </details>
+
+      <div class="fridge-v2-footer-bar fridge-apply-bar">
+        <div class="fridge-v2-summary-stat tabular">
+          Выбрано дома: <strong>${selected.size}</strong>
+          ${summary.fridgeSavings > 0 ? ` · <span class="savings">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
+        </div>
+        <div style="display:flex; gap:8px;">
+          ${selected.size > 0 ? `<button id="btn-fridge-clear" class="btn-secondary" style="min-height:38px; padding:7px 12px; font-size:13px;">Очистить</button>` : ''}
+          <button id="btn-fridge-apply" class="btn-primary" style="width:auto; min-height:38px; padding:7px 14px; font-size:13px;">Встроить в меню</button>
+        </div>
+      </div>
+
       <div class="fridge-v2-hero">
         <div class="fridge-v2-hero-top">
           <div class="fridge-v2-hero-media">
@@ -5498,56 +5543,6 @@
           </details>
         ` : `<div style="font-size:13.5px; color:var(--ink-muted); margin-top:8px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1px dashed var(--border);">Все купленные продукты расходуются полностью.</div>`}
       </div>
-
-      <div class="fridge-v2-footer-bar fridge-apply-bar">
-        <div class="fridge-v2-summary-stat tabular">
-          Выбрано дома: <strong>${selected.size}</strong>
-          ${summary.fridgeSavings > 0 ? ` · <span class="savings">−${window.RationEngine.formatRub(summary.fridgeSavings)}</span>` : ''}
-        </div>
-        <div style="display:flex; gap:8px;">
-          ${selected.size > 0 ? `<button id="btn-fridge-clear" class="btn-secondary" style="min-height:38px; padding:7px 12px; font-size:13px;">Очистить</button>` : ''}
-          <button id="btn-fridge-apply" class="btn-primary" style="width:auto; min-height:38px; padding:7px 14px; font-size:13px;">Встроить в меню</button>
-        </div>
-      </div>
-
-      <details id="fridge-manual-details" class="fridge-collapse-card fridge-v2-manual-collapse" ${isManualOpen ? 'open' : ''}>
-        <summary class="fridge-collapse-summary tabular">
-          <span class="fridge-collapse-left">
-            <span class="fridge-collapse-titles">
-              <strong class="fridge-collapse-title">Что уже лежит дома</strong>
-              <span class="fridge-collapse-sub">Отметь продукты — пересоберём неделю вокруг них и вычеркнем из чека</span>
-            </span>
-          </span>
-          <span class="fridge-collapse-right">
-            ${selected.size > 0 ? `<span class="carry-pill tabular" style="flex-shrink:0;">${selected.size}</span>` : ''}
-            <span class="fridge-collapse-chev" aria-hidden="true">▾</span>
-          </span>
-        </summary>
-        <div id="fridge-manual-panel" class="fridge-collapse-body">
-          <div class="fridge-v2-search-wrap">
-            <span class="fridge-v2-search-ico">${uiIcon('search')}</span>
-            <input id="fridge-search" class="text-input" style="width:100%;" type="text" placeholder="Поиск: курица, говядина, творог, овощи..." value="${escapeHtml(state.fridgeSearch)}" />
-          </div>
-          ${!(state.fridgeSearch || '').trim() ? `
-            <div class="fridge-v2-cat-tabs" role="tablist">
-              ${FRIDGE_CAT_TABS.map(t => `
-                <button type="button" class="fridge-v2-cat-tab ${fridgeActiveCat === t.id ? 'active' : ''}" data-fridge-cat="${t.id}" role="tab" aria-selected="${fridgeActiveCat === t.id}">${t.label}</button>
-              `).join('')}
-            </div>
-          ` : ''}
-
-          <div class="fridge-chips-grid">
-            ${listIds.length > 0 ? listIds.map(id => {
-              const db = window.INGREDIENTS_DB[id];
-              if (!db) return '';
-              const isSel = selected.has(id);
-              const fr = isSel ? window.RationEngine.getFridgeItemFreshness(id, freshnessMap) : null;
-              const showDot = isSel && fr && (fr.isPerishable || fr.freezable || fr.isManual);
-              return `<button class="fridge-chip ${isSel ? 'active' : ''}" data-fridge-id="${id}">${isSel ? '✓ ' : ''}${db.name}${showDot ? ` <span class="freshness-dot is-${fr.level}" aria-hidden="true"></span>` : ''}</button>`;
-            }).join('') : '<div style="font-size:13px; color:var(--ink-muted); padding:8px 0;">Ничего не найдено — выбери категорию выше.</div>'}
-          </div>
-        </div>
-      </details>
     `;
   }
 
