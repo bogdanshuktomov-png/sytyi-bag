@@ -1744,6 +1744,48 @@ window.RationEngine = (() => {
     return plan;
   }
 
+  function replaceMealRecipe(plan, dayIndex, mealKey, recipeId, profile, opts = {}) {
+    if (!plan || !Array.isArray(plan.days) || !recipeId) return { plan, changedDays: 0 };
+    const adjustMacros = Boolean(opts.adjustMacros);
+    const applyAllDays = Boolean(opts.applyAllDays);
+    const customRecipes = Array.isArray(opts.customRecipes) ? opts.customRecipes : [];
+    const targets = plan.targets || calcDailyTargets(profile);
+
+    const targetIndices = applyAllDays
+      ? plan.days.map((_, idx) => idx).filter(idx => Boolean(plan.days[idx]?.meals?.[mealKey]))
+      : (plan.days[dayIndex]?.meals?.[mealKey] ? [dayIndex] : []);
+
+    for (const dIdx of targetIndices) {
+      const prevSlot = plan.days[dIdx].meals[mealKey];
+      // Отвязываем парный день «кастрюли супа», чтобы не оставалось битых ссылок
+      if (prevSlot.isSoupPotCookDay && plan.days[dIdx + 1]?.meals?.[mealKey]?.isSoupPotRepeat) {
+        plan.days[dIdx + 1].meals[mealKey].isSoupPotRepeat = false;
+      }
+      if (prevSlot.isSoupPotRepeat && plan.days[dIdx - 1]?.meals?.[mealKey]?.isSoupPotCookDay) {
+        plan.days[dIdx - 1].meals[mealKey].isSoupPotCookDay = false;
+        plan.days[dIdx - 1].meals[mealKey].soupPotDays = 1;
+      }
+
+      plan.days[dIdx].meals[mealKey] = {
+        ...prevSlot,
+        recipeId,
+        isBatchRepeat: false,
+        isBatchCookDay: false,
+        isSoupPotRepeat: false,
+        isSoupPotCookDay: false,
+        soupPotDays: 1,
+        skipped: false,
+        isLazySwap: false,
+      };
+
+      if (adjustMacros) {
+        recalcDayCalScale(plan.days[dIdx].meals, targets, customRecipes);
+      }
+    }
+
+    return { plan, changedDays: targetIndices.length };
+  }
+
   function replaceStopListMeals(plan, profile, customRecipes = []) {
     if (!plan || !Array.isArray(plan.days)) return { plan, replacedCount: 0 };
     const customStops = (profile.customStops || []).map(s => String(s || '').trim().toLowerCase()).filter(Boolean);
@@ -4103,9 +4145,11 @@ window.RationEngine = (() => {
     countMatchingRecipes,
     filterRecipes,
     getCandidatePool,
+    getSlotPoolKey,
     findRecipesByFridge,
     generateWeekPlan,
     swapMeal,
+    replaceMealRecipe,
     addMealSlotToDay,
     replaceStopListMeals,
     makeLazyDay,

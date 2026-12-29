@@ -3196,7 +3196,7 @@ textarea::placeholder {
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 3px var(--brand), 0 0 0 9999px rgba(15, 24, 20, 0.56);
   pointer-events: none;
-  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tour-tooltip {
@@ -4886,7 +4886,7 @@ html.theme-dark .tab-active-pill {
 
 .tab-btn.active > span:first-child,
 .tab-btn.active .tab-icon-wrap {
-  animation: tabIconPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: tabIconPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes tabIconPop {
@@ -4951,7 +4951,7 @@ html.theme-dark .tab-active-pill {
 .vote-btn.active,
 .shop-item.owned .check-box,
 .recipe-step-item.is-done .recipe-step-num {
-  animation: popCheck 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: popCheck 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes popCheck {
@@ -4985,7 +4985,7 @@ html.theme-dark .tab-active-pill {
   color: var(--brand-hover);
   box-shadow: 0 2px 6px rgba(22, 138, 86, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.65);
   cursor: pointer;
-  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.16s ease;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
 }
 
 html.theme-dark .btn-recipe-highlight {
@@ -5150,7 +5150,7 @@ textarea::placeholder {
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 3px var(--brand), 0 0 0 9999px rgba(15, 24, 20, 0.56);
   pointer-events: none;
-  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tour-tooltip {
@@ -6949,7 +6949,7 @@ html.theme-dark .menu-cr-card-btn {
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
   text-align: center;
 }
 
@@ -7573,8 +7573,8 @@ html.theme-dark .btn-accent.btn-craving:hover {
 #btn-toggle-store-mode.btn-primary {
   background: var(--accent-soft);
   color: var(--accent-hover);
-  border: 1.5px solid var(--accent);
-  box-shadow: 0 3px 10px rgba(230, 126, 34, 0.14);
+  border: 1px solid rgba(230, 126, 34, 0.35);
+  box-shadow: none;
   gap: 8px;
 }
 
@@ -8404,7 +8404,7 @@ html.theme-dark .diary-ring-arc[data-ring-key="c"] {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, transform 140ms ease;
 }
 
 .wiz-fam-chip.active {
@@ -8440,7 +8440,7 @@ html.theme-dark .diary-ring-arc[data-ring-key="c"] {
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
-  transition: all 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, transform 140ms ease;
 }
 
 .wiz-period-chip.active {
@@ -8544,7 +8544,7 @@ html.theme-dark .diary-ring-arc[data-ring-key="c"] {
   gap: 2px;
   text-align: center;
   white-space: normal;
-  transition: all 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, transform 140ms ease;
 }
 
 .wiz-preset-chip strong {
@@ -8954,7 +8954,7 @@ body.modal-open .modal-backdrop:not(.hidden) {
 .btn-secondary,
 .check-box {
   transition:
-    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.18s ease,
     border-color 0.18s ease,
     box-shadow 0.2s ease,
@@ -9119,7 +9119,7 @@ html.theme-dark .receipt-checkout-card {
 .custom-period-chip,
 .family-share-chip {
   transition:
-    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.2s ease,
     border-color 0.2s ease,
     box-shadow 0.22s ease,
@@ -10252,82 +10252,69 @@ html.theme-dark .diary-meal-card {
     0 4px 14px -4px rgba(0, 0, 0, 0.32);
 }
 
-/* Объёмные главные кнопки + ambient glow */
+/* Спокойные главные кнопки (без глянцевого градиента и цветного свечения) */
 .btn-primary {
-  background: linear-gradient(180deg, #1A9E62 0%, #147E4E 100%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    0 6px 16px -4px rgba(22, 138, 86, 0.42),
-    0 2px 4px rgba(22, 138, 86, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: var(--brand);
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(28, 35, 33, 0.08);
   transition:
-    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.2s ease,
-    filter 0.16s ease;
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease;
 }
 
 .btn-primary:hover {
-  filter: brightness(1.04);
-  box-shadow:
-    0 8px 20px -4px rgba(22, 138, 86, 0.48),
-    0 3px 6px rgba(22, 138, 86, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: var(--brand-hover);
+  box-shadow: 0 2px 6px rgba(28, 35, 33, 0.1);
 }
 
 .btn-primary:active {
-  transform: scale(0.965);
-  box-shadow:
-    0 2px 8px -2px rgba(22, 138, 86, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transform: scale(0.98);
+  box-shadow: none;
 }
 
-/* Тёплый стеклянный акцент («Хочу блюдо», «За покупками!») */
+html.theme-dark .btn-primary,
+html.theme-dark .btn-primary:hover {
+  box-shadow: none;
+}
+
+/* Спокойный тёплый акцент («Хочу блюдо», «За покупками») */
 .btn-accent,
 .btn-shopping-hero {
-  background: linear-gradient(180deg, #FFF8EE 0%, #FFF0DC 100%);
-  border-color: rgba(230, 126, 34, 0.38);
-  box-shadow:
-    0 4px 14px -4px rgba(230, 126, 34, 0.24),
-    0 1px 2px rgba(230, 126, 34, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: var(--accent-soft);
+  border-color: rgba(230, 126, 34, 0.28);
+  box-shadow: none;
   transition:
-    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.2s ease,
-    border-color 0.18s ease;
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease;
 }
 
 html.theme-dark .btn-accent,
 html.theme-dark .btn-shopping-hero {
-  background: linear-gradient(180deg, rgba(230, 126, 34, 0.2) 0%, rgba(230, 126, 34, 0.12) 100%);
-  border-color: rgba(251, 146, 60, 0.42);
-  box-shadow:
-    0 4px 16px -4px rgba(230, 126, 34, 0.26),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: rgba(230, 126, 34, 0.14);
+  border-color: rgba(251, 146, 60, 0.32);
+  box-shadow: none;
 }
 
 .btn-accent:active,
 .btn-shopping-hero:active {
-  transform: scale(0.965);
+  transform: scale(0.98);
 }
 
-/* Тактильные вторичные кнопки в стиле iOS 18 */
+/* Чистые вторичные кнопки с тонкой рамкой */
 .btn-secondary {
-  border-color: rgba(15, 23, 42, 0.1);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  border-color: var(--border-strong);
+  box-shadow: none;
   transition:
-    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.18s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.16s ease,
     border-color 0.16s ease;
 }
 
 html.theme-dark .btn-secondary {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
 }
 
 .btn-secondary:active,
@@ -10335,23 +10322,23 @@ html.theme-dark .btn-secondary {
 .suggest-chip:active,
 .ing-step-btn:active,
 .eaten-toggle-btn:active {
-  transform: scale(0.955);
+  transform: scale(0.98);
 }
 
-/* Разведение визуального веса кнопок в Дневнике */
+/* Спокойные кнопки отметки «Съел» в Дневнике */
 .diary-eaten-btn {
-  border-color: rgba(22, 138, 86, 0.34);
+  border-color: rgba(22, 138, 86, 0.28);
   background: var(--surface);
   color: var(--brand-hover);
-  box-shadow: 0 1px 3px rgba(22, 138, 86, 0.1);
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, box-shadow 0.18s ease, color 0.16s ease;
+  box-shadow: none;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .diary-eaten-btn.active {
-  background: linear-gradient(180deg, #1A9E62 0%, #147E4E 100%);
+  background: var(--brand);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 4px 12px -2px rgba(22, 138, 86, 0.42);
+  box-shadow: none;
 }
 
 html.theme-dark .diary-eaten-btn {
@@ -10395,7 +10382,7 @@ html.theme-dark .diary-add-food-btn {
 
 .water-pop-anim {
   display: inline-block;
-  animation: waterPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: waterPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Мягкий переход внизу фото блюда */
@@ -10629,7 +10616,7 @@ html.theme-dark .vote-btn.active-lock {
   background: var(--bg);
   border: 1px solid var(--border);
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease, transform 0.16s ease;
 }
 
 .cook-wakelock-btn.active {
@@ -10701,7 +10688,7 @@ html.theme-dark .cook-active-timer-bar {
 }
 
 .cook-active-timer-left .ui-icon-sm {
-  animation: timerPulse 1.4s ease-in-out infinite;
+  opacity: 0.9;
 }
 
 .cook-active-timer-bar.is-paused .cook-active-timer-left .ui-icon-sm {
@@ -11172,17 +11159,18 @@ html.theme-dark .skel-shimmer {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 14px;
+  padding: 16px;
   margin-bottom: 12px;
-  border-radius: var(--radius-lg, 18px);
-  background: linear-gradient(135deg, #E8F7EF 0%, #FDF2E4 100%);
-  border: 1px solid rgba(22, 138, 86, 0.22);
+  border-radius: var(--radius-lg, 16px);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-xs);
 }
 
 html.theme-dark .stories-cta-card {
-  background: linear-gradient(135deg, rgba(21, 128, 79, 0.22) 0%, rgba(230, 126, 34, 0.16) 100%);
-  border-color: rgba(52, 211, 153, 0.28);
+  background: var(--surface);
+  border-color: var(--border-strong);
+  box-shadow: none;
 }
 
 .stories-cta-left {
@@ -11632,4 +11620,210 @@ html.theme-dark .fridge-collapse-pill.is-urgent {
   margin-bottom: 12px;
   background: var(--surface) !important;
   box-shadow: var(--shadow-xs);
+}
+
+/* ===== Unslop Polish Layer: quiet chrome, calm weights, 4px rhythm ===== */
+.btn-primary,
+.btn-secondary,
+.btn-accent,
+.pill-btn,
+.stories-cta-title,
+.fridge-collapse-title,
+.day-heading {
+  font-weight: 600;
+}
+
+.stories-cta-btn,
+.fridge-collapse-pill,
+.suggest-chip-meta {
+  font-weight: 600;
+}
+
+.extras-suggest-quick-grid .suggest-chip-quick {
+  padding: 12px !important;
+  gap: 4px;
+}
+
+.fridge-collapse-summary {
+  padding: 12px 16px;
+}
+
+.fridge-collapse-body {
+  padding: 12px 16px 16px;
+}
+
+html.theme-dark .panel,
+html.theme-dark .extras-card,
+html.theme-dark .diary-panel,
+html.theme-dark .fridge-collapse-card,
+html.theme-dark .fridge-v2-hero,
+html.theme-dark .fridge-apply-bar,
+html.theme-dark .meal-card {
+  box-shadow: none;
+}
+
+/* ===== Модалка выбора блюда при замене ===== */
+.swap-picker-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.swap-picker-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 28px;
+  font-size: 13.5px;
+  color: var(--ink);
+  user-select: none;
+}
+
+.swap-picker-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--brand);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.swap-picker-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.swap-picker-muted {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.swap-picker-hint {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.swap-picker-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.swap-picker-search {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.swap-picker-random-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.swap-picker-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.swap-picker-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.swap-picker-tab.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.swap-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 48vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.swap-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.swap-picker-item:hover,
+.swap-picker-item:focus-visible {
+  border-color: var(--brand);
+}
+
+.swap-picker-item.is-current {
+  border-color: var(--brand);
+  background: var(--surface-soft);
+}
+
+.swap-picker-item-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.swap-picker-item-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.swap-picker-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.swap-picker-item-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 3px;
+}
+
+.swap-picker-empty {
+  text-align: center;
+  padding: 20px 12px;
+  font-size: 13.5px;
+  color: var(--ink-muted);
 }

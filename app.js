@@ -3903,7 +3903,7 @@
 
         ${state.activeTab === 'shopping' && !isStoreFocus ? `
           <button type="button" id="btn-toggle-store-mode" class="btn-primary shopping-go-btn">
-            ${uiIcon('search_cart', 'ui-icon-md')} За покупками!
+            ${uiIcon('search_cart', 'ui-icon-md')} За покупками
           </button>
 
           ${renderCheckoutReceiptCard(summary, { ownedSavings, isOver, diff, toBuyCount })}
@@ -4448,7 +4448,7 @@
       <div class="panel" style="margin-top:14px; margin-bottom:0;">
         ${day ? `
           <div class="diary-section-head">
-            <div style="font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} ОТМЕТЬ СЪЕДЕННОЕ</div>
+            <div style="font-weight:700; font-size:15px; display:flex; align-items:center; gap:8px;">${uiIcon('plate_done', 'ui-icon-md')} Отметь съеденное</div>
             <span class="diary-eaten-counter tabular">${fact.mealsEaten} / ${fact.mealsTotal}</span>
           </div>
           <div class="diary-meals-list">
@@ -4581,7 +4581,7 @@
       <div class="extras-card">
         <div class="extras-header" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:nowrap;">
           <div style="min-width:0;">
-            <div style="font-weight:800; font-size:15px;">🍎 Перекусы и доборы</div>
+            <div style="font-weight:700; font-size:15px;">Перекусы и доборы</div>
             <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">Кофе, фрукты или сладкое между приёмами</div>
           </div>
           <button type="button" id="btn-open-extra-modal" class="btn-primary" style="width:auto; min-height:36px; padding:7px 13px; font-size:13px; flex-shrink:0;">+ Добавить</button>
@@ -5280,7 +5280,7 @@
     return `
       <div class="stories-cta-card">
         <div class="stories-cta-left">
-          <div class="stories-cta-title">📸 Карточка для Stories и чатов</div>
+          <div class="stories-cta-title">Карточка для Stories и чатов</div>
           <div class="stories-cta-sub">Красивый PNG с твоим бюджетом, экономией, КБЖУ и топ-блюдом</div>
         </div>
         <button type="button" id="btn-open-story-card" class="btn-primary stories-cta-btn">Открытка</button>
@@ -6969,9 +6969,7 @@
 
     document.querySelectorAll('[data-swap-meal]').forEach(btn => {
       btn.addEventListener('click', () => {
-        state.plan = window.RationEngine.swapMeal(state.plan, Number(btn.dataset.dayIdx), btn.dataset.swapMeal, state.profile);
-        render();
-        showToast('Блюдо заменено, чек пересчитан.');
+        openSwapMealPickerModal(Number(btn.dataset.dayIdx), btn.dataset.swapMeal);
       });
     });
 
@@ -8314,7 +8312,7 @@
       <div class="stat-field" style="margin-bottom:10px;">
         <label for="ex-edit-meal">Приём пищи</label>
         <select id="ex-edit-meal" class="select-field" style="min-height:40px;">
-          <option value="extra" ${curExMeal === 'extra' ? 'selected' : ''}>🍬 Внепланово (общий добор)</option>
+          <option value="extra" ${curExMeal === 'extra' ? 'selected' : ''}>Внепланово (общий добор)</option>
           ${Object.entries(dayMealsForEdit).map(([mk, e]) => `
             <option value="${mk}" ${curExMeal === mk ? 'selected' : ''}>${escapeHtml(e?.extraMealLabel || window.RationEngine.getMealLabel(mk))}</option>
           `).join('')}
@@ -8331,7 +8329,7 @@
           ${stepBtns.map(b => `<button type="button" class="suggest-chip" data-ex-qty-delta="${b.d}" style="margin:0;">${b.lbl}</button>`).join('')}
         </div>
       </div>
-      <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin:12px 0 6px; letter-spacing:0.02em;">КБЖУ НА ${perLabel.toUpperCase()}</div>
+      <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin:12px 0 6px;">КБЖУ на ${perLabel}</div>
       <div class="grid-2" style="margin-bottom:10px;">
         <div class="stat-field">
           <label for="ex-edit-kcal100">Ккал / ${perLabel}</label>
@@ -8354,8 +8352,8 @@
       </div>
       <div id="ex-edit-preview" class="cf-live-preview tabular"></div>
       <div style="display:flex; flex-direction:column; gap:8px;">
-        <button type="button" id="btn-save-ex-edit" class="btn-primary">💾 Сохранить изменения</button>
-        <button type="button" id="btn-del-ex-edit" class="btn-secondary" style="justify-content:center; color:#c0392b;">🗑️ Удалить из дневника</button>
+        <button type="button" id="btn-save-ex-edit" class="btn-primary">Сохранить изменения</button>
+        <button type="button" id="btn-del-ex-edit" class="btn-secondary" style="justify-content:center; color:#c0392b; gap:6px;">${window.Visuals.icon('trash', 14)} Удалить из дневника</button>
       </div>
     `;
 
@@ -8723,6 +8721,185 @@
     profile.myMeals = { ...pr.meals };
   }
 
+  function openSwapMealPickerModal(dayIdx, mealKey) {
+    const day = state.plan?.days?.[dayIdx];
+    const prevSlot = day?.meals?.[mealKey];
+    if (!day || !prevSlot) return;
+
+    const mealLabel = window.RationEngine.getMealLabel(mealKey);
+    const poolKey = window.RationEngine.getSlotPoolKey(mealKey);
+    const currentId = prevSlot.recipeId;
+    const customList = Array.isArray(state.customRecipes) ? state.customRecipes : [];
+    const currentRecipe = window.RationEngine.findRecipe(currentId, customList);
+    const planDaysCount = (state.plan?.days || []).filter(d => Boolean(d?.meals?.[mealKey])).length;
+    const swipes = state.profile?.swipes || {};
+    const calScale = Number(prevSlot.calScale || state.plan?.calScale || 1) || 1;
+
+    const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+    const dbRecipes = Array.isArray(window.RECIPES_DB) ? window.RECIPES_DB : [];
+    const slotRecipes = dbRecipes.filter(r => r.meal === poolKey);
+    const allRecipes = [...customList, ...dbRecipes];
+
+    const sortList = (arr) => [...arr].sort((a, b) => {
+      const aLike = swipes[a.id] === 'like' ? 1 : 0;
+      const bLike = swipes[b.id] === 'like' ? 1 : 0;
+      if (aLike !== bLike) return bLike - aLike;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ru');
+    });
+
+    let activeScope = 'slot'; // 'slot' | 'all' | 'custom'
+    let query = '';
+    let applyAllDays = false;
+    let adjustMacros = false;
+
+    document.getElementById('modal-hero').classList.add('hidden');
+    document.getElementById('modal-header-std').classList.remove('hidden');
+    document.getElementById('modal-emoji').textContent = '🔄';
+    document.getElementById('modal-title').textContent = `Заменить ${mealLabel.toLowerCase()}`;
+    document.getElementById('modal-subtitle').textContent = `${day.dayName} · сейчас: ${currentRecipe?.name || '—'}`;
+
+    const applyPickedRecipe = (recipe) => {
+      if (!recipe) return;
+      const res = window.RationEngine.replaceMealRecipe(
+        state.plan,
+        dayIdx,
+        mealKey,
+        recipe.id,
+        state.profile,
+        { adjustMacros, applyAllDays, customRecipes: customList }
+      );
+      haptic('light');
+      closeRecipeModal();
+      render();
+      const scopeTxt = applyAllDays && res.changedDays > 1
+        ? `на все дни плана (${res.changedDays} дн.)`
+        : `в ${day.dayShort}`;
+      const macroTxt = adjustMacros ? 'порции подогнаны под КБЖУ' : 'остальные приёмы не тронуты';
+      showToast(`✅ «${recipe.name}» — ${scopeTxt} (${macroTxt}).`);
+    };
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="swap-picker-opts">
+        <label class="swap-picker-check">
+          <input type="checkbox" id="swap-all-days" />
+          <span class="swap-picker-check-text">
+            <strong>На все дни плана</strong>${planDaysCount > 1 ? ` <span class="swap-picker-muted">(${planDaysCount} дн.)</span>` : ''}
+          </span>
+        </label>
+        <label class="swap-picker-check">
+          <input type="checkbox" id="swap-adjust-macros" />
+          <span class="swap-picker-check-text">
+            <strong>Подстроить порции дня под КБЖУ</strong>
+            <span class="swap-picker-hint">Выкл. — остальные приёмы и граммовки не меняются</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="swap-picker-search-row">
+        <input type="search" id="swap-picker-search" class="text-input swap-picker-search" placeholder="Поиск блюда, например: овсяноблин..." autocomplete="off" />
+        <button type="button" id="swap-picker-random" class="btn-secondary swap-picker-random-btn" title="Подобрать случайную замену">🎲 Случайно</button>
+      </div>
+
+      <div class="swap-picker-tabs" id="swap-picker-tabs">
+        <button type="button" class="swap-picker-tab active" data-swap-scope="slot">${escapeHtml(mealLabel)} (${slotRecipes.length})</button>
+        <button type="button" class="swap-picker-tab" data-swap-scope="all">Все блюда (${allRecipes.length})</button>
+        ${customList.length > 0 ? `<button type="button" class="swap-picker-tab" data-swap-scope="custom">Мои (${customList.length})</button>` : ''}
+      </div>
+
+      <div id="swap-picker-list" class="swap-picker-list"></div>
+    `;
+
+    const listEl = document.getElementById('swap-picker-list');
+    const searchEl = document.getElementById('swap-picker-search');
+    const allDaysEl = document.getElementById('swap-all-days');
+    const adjustMacrosEl = document.getElementById('swap-adjust-macros');
+
+    const renderList = () => {
+      const q = norm(query);
+      let source;
+      if (q) {
+        source = allRecipes.filter(r => norm(r.name).includes(q));
+      } else if (activeScope === 'custom') {
+        source = customList;
+      } else if (activeScope === 'all') {
+        source = allRecipes;
+      } else {
+        source = slotRecipes;
+      }
+      const sorted = sortList(source);
+
+      if (sorted.length === 0) {
+        listEl.innerHTML = `<div class="swap-picker-empty">Ничего не нашлось по запросу «${escapeHtml(query)}»</div>`;
+        return;
+      }
+
+      listEl.innerHTML = sorted.map(r => {
+        const isCurrent = r.id === currentId;
+        const isLiked = swipes[r.id] === 'like';
+        const isCustom = Boolean(r.isCustom) || customList.some(c => c.id === r.id);
+        const kcal = Math.round((r.kcal || 0) * (isCustom ? 1 : calScale));
+        const p = Math.round((r.p || 0) * (isCustom ? 1 : calScale));
+        const f = Math.round((r.f || 0) * (isCustom ? 1 : calScale));
+        const c = Math.round((r.c || 0) * (isCustom ? 1 : calScale));
+        const mealTag = (q || activeScope === 'all')
+          ? (isCustom ? 'Мой рецепт' : window.RationEngine.getMealLabel(r.meal))
+          : '';
+        return `
+          <button type="button" class="swap-picker-item ${isCurrent ? 'is-current' : ''}" data-pick-recipe="${escapeHtml(r.id)}">
+            <img class="cr-list-thumb" src="${escapeHtml(window.Visuals.getRecipePhoto(r))}" alt="" loading="lazy" />
+            <div class="swap-picker-item-body">
+              <div class="swap-picker-item-title">
+                <span>${escapeHtml(r.name)}</span>
+                ${isLiked ? '<span title="Любимое">❤️</span>' : ''}
+                ${isCurrent ? '<span class="swap-picker-badge">Сейчас</span>' : ''}
+              </div>
+              <div class="swap-picker-item-meta tabular">
+                ${kcal} ккал · Б ${p} / Ж ${f} / У ${c}${r.time ? ` · ${r.time} мин` : ''}${mealTag ? ` · ${escapeHtml(mealTag)}` : ''}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    };
+
+    allDaysEl?.addEventListener('change', () => { applyAllDays = Boolean(allDaysEl.checked); });
+    adjustMacrosEl?.addEventListener('change', () => { adjustMacros = Boolean(adjustMacrosEl.checked); });
+    searchEl?.addEventListener('input', () => {
+      query = searchEl.value || '';
+      renderList();
+    });
+
+    document.querySelectorAll('#swap-picker-tabs [data-swap-scope]').forEach(tabBtn => {
+      tabBtn.addEventListener('click', () => {
+        activeScope = tabBtn.dataset.swapScope || 'slot';
+        document.querySelectorAll('#swap-picker-tabs [data-swap-scope]').forEach(b => b.classList.toggle('active', b === tabBtn));
+        renderList();
+      });
+    });
+
+    document.getElementById('swap-picker-random')?.addEventListener('click', () => {
+      const cand = window.RationEngine.getCandidatePool(poolKey, state.profile).filter(r => r.id !== currentId);
+      const pool = cand.length > 0 ? cand : slotRecipes.filter(r => r.id !== currentId);
+      if (pool.length === 0) {
+        showToast('Нет других подходящих блюд для случайной замены.');
+        return;
+      }
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      applyPickedRecipe(picked);
+    });
+
+    listEl?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-recipe]');
+      if (!btn) return;
+      const rId = btn.dataset.pickRecipe;
+      const picked = window.RationEngine.findRecipe(rId, customList);
+      applyPickedRecipe(picked);
+    });
+
+    renderList();
+    openRecipeModalShell();
+  }
+
   function openAddMealSlotModal(dayIdx) {
     const day = state.plan?.days?.[dayIdx];
     if (!day) return;
@@ -8983,24 +9160,24 @@
     let targetMeal = opts.defaultMeal || (availMeals.includes('lunch') ? 'lunch' : availMeals[0]);
     const targetDiaryMeal = opts.defaultDiaryMeal || 'extra';
     const diaryBtnLabel = targetDiaryMeal !== 'extra'
-      ? `🔥 В ${window.RationEngine.getMealLabel(targetDiaryMeal)}`
-      : '🔥 В дневник';
+      ? `В ${window.RationEngine.getMealLabel(targetDiaryMeal)}`
+      : 'В дневник';
 
     const renderBook = () => {
       const list = Array.isArray(state.customRecipes) ? state.customRecipes : [];
       document.getElementById('modal-body').innerHTML = `
         ${opts.returnToExtra ? `
-          <button type="button" id="btn-book-back-to-extra" class="btn-secondary" style="width:100%; justify-content:center; min-height:38px; font-weight:700; margin-bottom:8px;">
+          <button type="button" id="btn-book-back-to-extra" class="btn-secondary" style="width:100%; justify-content:center; min-height:38px; font-weight:600; margin-bottom:8px;">
             ← Назад к добавлению продукта
           </button>
         ` : ''}
-        <button type="button" id="btn-book-new-recipe" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-weight:800; margin-bottom:12px;">
-          ➕ Создать свой рецепт
+        <button type="button" id="btn-book-new-recipe" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-weight:600; gap:6px; margin-bottom:12px;">
+          ${window.Visuals.icon('plus', 15)} Создать свой рецепт
         </button>
 
         ${list.length > 0 ? `
-          <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:9px 11px; margin-bottom:12px;">
-            <div style="font-size:11px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">КУДА СТАВИТЬ ПРИ НАЖАТИИ «В ПЛАН + КОРЗИНУ»</div>
+          <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px;">
+            <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;">Куда поставить в план</div>
             <div class="grid-2" style="gap:8px;">
               <select id="book-plan-day" class="select-field" style="min-height:36px; padding:5px 9px; font-size:13px;">
                 ${planDays.map((d, i) => `<option value="${i}" ${i === targetDay ? 'selected' : ''}>${d.dayName}</option>`).join('')}
@@ -9040,7 +9217,7 @@
                     </div>
                   </div>
                   <div style="display:grid; grid-template-columns:1.35fr 1fr; gap:6px; margin-top:9px;">
-                    <button type="button" class="btn-primary" data-book-to-plan="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">📅 В план + корзину</button>
+                    <button type="button" class="btn-primary" data-book-to-plan="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">В план + корзину</button>
                     <button type="button" class="btn-secondary" data-book-to-diary="${escapeHtml(r.id)}" style="min-height:38px; font-size:12.5px; padding:6px 10px; justify-content:center;">${escapeHtml(diaryBtnLabel)}</button>
                   </div>
                 </div>
@@ -10895,16 +11072,16 @@
         : '';
       return `
         <div style="padding-bottom:6px; margin-bottom:6px; border-bottom:1px dashed var(--border-strong);">
-          <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">ВСЕГО В БЛЮДЕ (${calc.rawWeightG} Г СЫРОГО → ${calc.finalCookedG} Г ГОТОВОГО)</div>
+          <div style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">Всего в блюде (${calc.rawWeightG} г сырого → ${calc.finalCookedG} г готового)</div>
           <div style="font-weight:700; font-size:13px;">${calc.total.kcal} ккал · Б ${calc.total.p} / Ж ${calc.total.f} / У ${calc.total.c}</div>
         </div>
         <div>
-          <div style="font-size:11px; font-weight:800; color:var(--ink-muted);">НА 100 Г ГОТОВОГО${diffNote}</div>
-          <div style="font-weight:800; font-size:14px;">${calc.per100.kcal} ккал · Б ${calc.per100.p} / Ж ${calc.per100.f} / У ${calc.per100.c}</div>
+          <div style="font-size:11.5px; font-weight:600; color:var(--ink-muted);">На 100 г готового${diffNote}</div>
+          <div style="font-weight:700; font-size:14px;">${calc.per100.kcal} ккал · Б ${calc.per100.p} / Ж ${calc.per100.f} / У ${calc.per100.c}</div>
         </div>
         <div style="border-top:1px dashed var(--border-strong); padding-top:6px; margin-top:6px;">
-          <div style="font-size:11px; font-weight:800; color:var(--brand-hover);">В ТВОЕЙ ТАРЕЛКЕ (${eatenNum} Г)</div>
-          <div style="font-weight:800; font-size:15px; color:var(--brand-hover);">${plate.kcal} ккал · Б ${plate.p} / Ж ${plate.f} / У ${plate.c}</div>
+          <div style="font-size:11.5px; font-weight:600; color:var(--brand-hover);">В твоей тарелке (${eatenNum} г)</div>
+          <div style="font-weight:700; font-size:15px; color:var(--brand-hover);">${plate.kcal} ккал · Б ${plate.p} / Ж ${plate.f} / У ${plate.c}</div>
         </div>
       `;
     };
@@ -10955,7 +11132,7 @@
       }
       const saveDiaryBtn = document.getElementById('btn-save-custom-recipe');
       if (saveDiaryBtn) {
-        saveDiaryBtn.textContent = `💾 Сохранить и записать в дневник (${crEatenNum} г)`;
+        saveDiaryBtn.textContent = `Сохранить и в дневник (${crEatenNum} г)`;
       }
     };
 
@@ -11109,18 +11286,18 @@
       const hasMyCustomFoods = (state.customFoods || []).length > 0;
       const crCats = [
         ...(hasMyCustomFoods ? [
-          { id: '__my_custom', label: '⭐ Мои' },
+          { id: '__my_custom', label: 'Мои' },
         ] : []),
         ...(hasRecents ? [
-          { id: '__frequent', label: '🔥 Частые' },
-          { id: '__recent', label: '🕒 Недавние' },
+          { id: '__frequent', label: 'Частые' },
+          { id: '__recent', label: 'Недавние' },
         ] : []),
         { id: 'all', label: 'Все' },
-        { id: 'Мясо и рыба', label: '🥩 Мясо/рыба' },
-        { id: 'Бакалея и крупы', label: '🌾 Крупы' },
-        { id: 'Молочка и яйца', label: '🥛 Молочка' },
-        { id: 'Овощи и фрукты', label: '🥦 Овощи' },
-        { id: 'Масла и соусы', label: '🧂 Соусы' },
+        { id: 'Мясо и рыба', label: 'Мясо и рыба' },
+        { id: 'Бакалея и крупы', label: 'Крупы' },
+        { id: 'Молочка и яйца', label: 'Молочка' },
+        { id: 'Овощи и фрукты', label: 'Овощи' },
+        { id: 'Масла и соусы', label: 'Соусы' },
       ];
       let crCatalogMatches = getCrCatalogMatches(catalog, recentList, frequentList);
       const crCalc = window.RationEngine.calcCustomRecipeMacros(crItems, Number(crCookedG) || 0);
@@ -11152,7 +11329,7 @@
           <div class="pill-group modal-tabs-4" style="margin-bottom:10px;">
             <button type="button" class="pill-btn ${mode === 'search' ? 'active' : ''}" id="ex-tab-search">${uiIcon('search_cart')} База</button>
             <button type="button" class="pill-btn ${mode === 'off' ? 'active' : ''}" id="ex-tab-off">${uiIcon('globe')} Онлайн</button>
-            <button type="button" class="pill-btn" id="ex-tab-my-recipes">📖 Рецепты</button>
+            <button type="button" class="pill-btn" id="ex-tab-my-recipes">${window.Visuals.icon('book', 14)} Рецепты</button>
             <button type="button" class="pill-btn ${mode === 'custom' ? 'active' : ''}" id="ex-tab-custom">${uiIcon('custom_note')} Своё</button>
           </div>
           ${(() => {
@@ -11163,12 +11340,12 @@
             if (!mealKeys.length) return '';
             return `
               <div style="margin-bottom:10px;">
-                <div style="font-size:11px; font-weight:800; color:var(--ink-muted); margin-bottom:5px; letter-spacing:0.02em;">КУДА ДОБАВИТЬ</div>
-                <div class="extras-suggest-chips" style="gap:5px;">
+                <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;">Куда добавить</div>
+                <div class="extras-suggest-chips" style="gap:6px;">
                   ${mealKeys.map(mk => `
                     <button type="button" class="suggest-chip ${diaryMealKey === mk ? 'active-cat' : ''}" data-diary-target-meal="${mk}" style="${diaryMealKey === mk ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">${escapeHtml(targetDayMeals[mk]?.extraMealLabel || window.RationEngine.getMealLabel(mk))}</button>
                   `).join('')}
-                  <button type="button" class="suggest-chip ${diaryMealKey === 'extra' ? 'active-cat' : ''}" data-diary-target-meal="extra" style="${diaryMealKey === 'extra' ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">🍬 Внепланово</button>
+                  <button type="button" class="suggest-chip ${diaryMealKey === 'extra' ? 'active-cat' : ''}" data-diary-target-meal="extra" style="${diaryMealKey === 'extra' ? 'background:var(--brand); color:#fff; border-color:var(--brand);' : ''}">Внепланово</button>
                 </div>
               </div>
             `;
@@ -11264,8 +11441,8 @@
             </div>
           ` : ''}
 
-          <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:14px; padding:12px; margin-top:6px;">
-            <div style="font-weight:800; font-size:13.5px; margin-bottom:4px;">✨ ИИ-разбор по тексту или фото тарелки</div>
+          <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:14px; padding:12px; margin-top:8px;">
+            <div style="font-weight:700; font-size:13.5px; margin-bottom:4px; display:flex; align-items:center; gap:6px;">${window.Visuals.icon('spark', 15)} Разбор по тексту или фото тарелки</div>
             <div style="font-size:12px; color:var(--ink-muted); margin-bottom:8px;">
               Опиши приём пищи словами или сфоткай тарелку - КБЖУ посчитается автоматически.
             </div>
@@ -11346,17 +11523,17 @@
           </div>
           ${(state.customFoods || []).length > 0 ? `
             <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">⭐ МОИ СОХРАНЁННЫЕ ПРОДУКТЫ</div>
+              <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;">Мои сохранённые продукты</div>
               <div style="display:flex; flex-direction:column; gap:6px;">
                 ${state.customFoods.map(cf => `
                   <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border);">
                     <div style="min-width:0; flex:1;">
-                      <div style="font-weight:700; font-size:13px; color:var(--ink);">${cf.emoji || '⭐'} ${escapeHtml(cf.name)}</div>
+                      <div style="font-weight:600; font-size:13px; color:var(--ink);">${escapeHtml(cf.name)}</div>
                       <div class="tabular" style="font-size:11.5px; color:var(--ink-muted);">на 100 г: ${Math.round(cf.kcal)} ккал · Б ${cf.p} / Ж ${cf.f} / У ${cf.c}</div>
                     </div>
                     <div style="display:flex; gap:4px; flex-shrink:0;">
-                      <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(cf.id)}" title="Редактировать" style="width:28px; height:28px; font-size:13px;">✎</button>
-                      <button type="button" class="icon-btn" data-del-cf="${escapeHtml(cf.id)}" title="Удалить" style="width:28px; height:28px; font-size:13px;">🗑️</button>
+                      <button type="button" class="icon-btn" data-edit-cf="${escapeHtml(cf.id)}" title="Редактировать" style="width:28px; height:28px;">${window.Visuals.icon('edit', 13)}</button>
+                      <button type="button" class="icon-btn" data-del-cf="${escapeHtml(cf.id)}" title="Удалить" style="width:28px; height:28px;">${window.Visuals.icon('trash', 13)}</button>
                     </div>
                   </div>
                 `).join('')}
@@ -11445,12 +11622,12 @@
                 <div class="cr-photo-row">
                   <img class="cr-photo-thumb" src="${escapeHtml(previewSrc)}" alt="Фото блюда" />
                   <div style="min-width:0; flex:1;">
-                    <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">ФОТО БЛЮДА</div>
+                    <div style="font-size:12px; font-weight:600; color:var(--ink-muted);">Фото блюда</div>
                     <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">${photoStatus}</div>
                     <div class="cr-photo-actions">
-                      <label for="cr-photo-camera" class="cr-photo-btn">📷 Снять</label>
+                      <label for="cr-photo-camera" class="cr-photo-btn">${window.Visuals.icon('camera', 13)} Снять</label>
                       <input id="cr-photo-camera" type="file" accept="image/*" capture="environment" style="display:none;" />
-                      <label for="cr-photo-upload" class="cr-photo-btn">🖼️ Загрузить</label>
+                      <label for="cr-photo-upload" class="cr-photo-btn">Загрузить</label>
                       <input id="cr-photo-upload" type="file" accept="image/*" style="display:none;" />
                       ${crPhoto ? `<button type="button" id="btn-cr-photo-reset" class="cr-photo-btn">✕ Сбросить</button>` : ''}
                     </div>
@@ -11462,8 +11639,8 @@
 
           <div class="cr-builder-box">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">1. ДОБАВЬ ПРОДУКТЫ</div>
-              <button type="button" id="btn-cr-toggle-custom" class="cr-photo-btn ${crCustomOpen ? 'is-active' : ''}">${crCustomOpen ? '✕ Скрыть форму' : '➕ Свой продукт'}</button>
+              <div style="font-size:12.5px; font-weight:600; color:var(--ink-muted);">1. Добавь продукты</div>
+              <button type="button" id="btn-cr-toggle-custom" class="cr-photo-btn ${crCustomOpen ? 'is-active' : ''}">${crCustomOpen ? 'Скрыть форму' : '+ Свой продукт'}</button>
             </div>
             ${crCustomOpen ? (() => {
               const perLabel = crCustomDraft.unit === 'шт' ? '1 шт' : `100 ${crCustomDraft.unit}`;
@@ -11579,7 +11756,7 @@
 
           ${crItems.length > 0 ? `
             <div class="cr-result-card tabular">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:8px; letter-spacing:0.03em;">2. ВЕС ГОТОВОГО БЛЮДА (УЖАРКА / РАЗВАРКА)</div>
+              <div style="font-size:12.5px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;">2. Вес готового блюда (ужарка / разварка)</div>
               <div class="cr-weights-info" id="cr-weights-info">
                 <span>Сырой вес: <strong>${crCalc.rawWeightG} г</strong></span>
                 <span>Авто-оценка готового: <strong>~${crCalc.estCookedG} г</strong> (×${crCalc.yieldRatio})</span>
@@ -11609,7 +11786,7 @@
 
           <div class="cr-steps-box">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); letter-spacing:0.03em;">${crItems.length > 0 ? '3' : '2'}. ШАГИ ПРИГОТОВЛЕНИЯ (ПО ЖЕЛАНИЮ)</div>
+              <div style="font-size:12.5px; font-weight:600; color:var(--ink-muted);">${crItems.length > 0 ? '3' : '2'}. Шаги приготовления (по желанию)</div>
               <button type="button" id="btn-cr-add-step" class="cr-photo-btn">+ Добавить шаг</button>
             </div>
             ${crSteps.length > 0 ? `
@@ -11631,24 +11808,24 @@
 
           ${crItems.length > 0 ? `
             ${editingRec ? `
-              <button type="button" id="btn-save-recipe-book-only" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-size:14px; font-weight:800; margin-bottom:10px;">
-                💾 Сохранить изменения в книгу
+              <button type="button" id="btn-save-recipe-book-only" class="btn-primary" style="width:100%; justify-content:center; min-height:44px; font-size:14px; font-weight:600; margin-bottom:12px;">
+                Сохранить изменения в книгу
               </button>
             ` : ''}
-            <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:10px;">
-              <div style="font-size:11.5px; font-weight:800; color:var(--ink-muted); margin-bottom:6px; letter-spacing:0.03em;">📅 ПОСТАВИТЬ В ПЛАН МЕНЮ И КОРЗИНУ</div>
+            <div style="background:var(--surface-soft); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px;">
+              <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;">Поставить в план меню и корзину</div>
               <div class="grid-2" style="margin-bottom:8px;">
                 <select id="cr-plan-day" class="select-field" style="min-height:38px; padding:6px 10px; font-size:13px;">
                   ${(state.plan?.days || []).map((d, i) => `<option value="${i}" ${i === crPlanDay ? 'selected' : ''}>${d.dayName}</option>`).join('')}
                 </select>
                 <select id="cr-plan-meal" class="select-field" style="min-height:38px; padding:6px 10px; font-size:13px;">
                   ${activePlanMeals.map(m => `<option value="${m}" ${m === crPlanMeal ? 'selected' : ''}>${window.RationEngine.MEAL_LABELS[m]}</option>`).join('')}
-                  <option value="__extra__" ${crPlanMeal === '__extra__' ? 'selected' : ''}>➕ Доп. приём (поверх меню)</option>
+                  <option value="__extra__" ${crPlanMeal === '__extra__' ? 'selected' : ''}>Доп. приём (поверх меню)</option>
                 </select>
               </div>
-              <button type="button" id="btn-save-recipe-to-plan" class="btn-primary" style="min-height:40px; font-size:13.5px;">📅 Сохранить и поставить в план + корзину</button>
+              <button type="button" id="btn-save-recipe-to-plan" class="btn-primary" style="min-height:40px; font-size:13.5px;">Сохранить и поставить в план + корзину</button>
             </div>
-            <button type="button" id="btn-save-custom-recipe" class="btn-secondary" style="width:100%; justify-content:center; min-height:40px;">💾 Сохранить и записать в дневник (${crEatenNum} г)</button>
+            <button type="button" id="btn-save-custom-recipe" class="btn-secondary" style="width:100%; justify-content:center; min-height:40px;">Сохранить и в дневник (${crEatenNum} г)</button>
           ` : ''}
             `}
           `;
