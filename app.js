@@ -3815,7 +3815,7 @@
           <div class="sc-receipt-tear-divider"></div>
 
           <div class="sc-receipt-row main">
-            <span class="sc-receipt-label">${isOver ? 'На кассе (сверх бюджета)' : 'Осталось на кассе'}</span>
+            <span class="sc-receipt-label">${isOver ? 'ИТОГО' : 'Осталось на кассе'}</span>
             <span class="sc-leader-line"></span>
             <span class="sc-receipt-total-big tabular">${window.RationEngine.formatRub(checkoutTotal)}</span>
           </div>
@@ -5142,33 +5142,6 @@
 
     return `
       <div class="sc-root">
-        ${compStores.length > 1 ? `
-          <div class="sc-section-eyebrow">
-            <span>Сравнение по сетям</span>
-            <span style="text-transform:none; letter-spacing:0; font-weight:500;">vs ${escapeHtml(baseStore?.name || '')}</span>
-          </div>
-          <div class="sc-store-strip" role="tablist" aria-label="Выбор магазина">
-            ${compStores.map(st => {
-              const diffSt = Math.round((Number(st.price) || 0) - basePrice);
-              const isBase = baseStore && st.id === baseStore.id;
-              const deltaCls = isBase ? 'base' : (diffSt < 0 ? 'neg' : 'pos');
-              const deltaLbl = isBase ? 'база' : (diffSt < 0 ? `−${window.RationEngine.formatRub(Math.abs(diffSt))}` : `+${window.RationEngine.formatRub(diffSt)}`);
-              return `
-                <button type="button" class="sc-store-chip ${st.isCurrent && !state.cartSplitMode ? 'active' : ''}" data-switch-store="${st.id}" role="tab" aria-selected="${Boolean(st.isCurrent)}">
-                  <div class="sc-store-chip-top">
-                    <div class="sc-store-dot-badge" style="background:${st.bg || 'var(--brand-soft)'};">${window.Visuals.getStoreLogoSvg(st.id)}</div>
-                    <span class="sc-store-chip-name">${escapeHtml(st.name)}</span>
-                  </div>
-                  <div class="sc-store-chip-bottom">
-                    <span class="sc-store-chip-delta tabular ${deltaCls}">${deltaLbl}</span>
-                    <span class="sc-store-chip-sum tabular">${window.RationEngine.formatRub(st.price)}</span>
-                  </div>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        ` : ''}
-
         ${summary.multiStoreSplit ? `
           <div style="margin-bottom:12px;">
             <button type="button" id="btn-toggle-cart-split" class="custom-period-chip ${state.cartSplitMode ? 'active' : ''}" style="width:100%; padding:9px 12px; justify-content:center; text-align:center; ${state.cartSplitMode ? 'background:var(--accent); border-color:var(--accent); color:#fff;' : 'border-color:var(--accent); color:#B45309;'}">
@@ -5212,10 +5185,6 @@
                 </button>
               </div>
             </div>
-
-            <button type="button" id="btn-open-live-cart" class="btn-secondary" style="width:100%; min-height:40px; padding:8px 12px; font-size:13px; font-weight:800; justify-content:center; gap:6px; margin-bottom:10px; border-color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--border)'}; color:${state.liveCart?.roomId ? 'var(--green-600)' : 'var(--ink)'};">
-              👨‍👩‍👧‍👦 ${state.liveCart?.roomId ? `Общая корзина (${escapeHtml(state.liveCart.roomId)}) · открыть` : 'Создать общую корзину'}
-            </button>
 
             <button type="button" id="btn-cart-go-fridge" class="cart-home-box cart-home-summary" style="width:100%; text-align:left; margin-bottom:12px;">
               <img class="cart-home-fridge-img" src="tab_fridge.png" alt="" decoding="async" />
@@ -10574,8 +10543,9 @@
     const fontDisplay = "'Rubik', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     const fontBody = "'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
-    // Предзагрузка картинок (важно: './brand_logo.png' корректно переписывается deploy_gh_pages.ps1)
-    const logoPromise = loadCanvasImage('./brand_logo.png');
+    // Предзагрузка картинок (важно: './brand_wordmark_*.png' корректно переписывается deploy_gh_pages.ps1)
+    const logoSrc = isDark ? './brand_wordmark_dark.png' : './brand_wordmark_light.png';
+    const logoPromise = loadCanvasImage(logoSrc);
     const dishPhotosToLoad = mode === 'summary'
       ? (metrics.topDish ? [metrics.topDish.photo] : [])
       : metrics.featuredDishes.map(d => d.photo);
@@ -10600,28 +10570,28 @@
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
 
-    // Верхняя шапка бренда (y: 86..210)
+    // Верхняя шапка бренда: центрированный каллиграфический логотип без фона (y: 56..210)
     const padX = 72;
     const contentW = W - padX * 2;
-    if (logoImg) {
-      drawImageCover(ctx, logoImg, padX, 88, 92, 92, 24);
+    ctx.save();
+    if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+      const wmH = 104;
+      const wmW = Math.round(wmH * (logoImg.naturalWidth / logoImg.naturalHeight));
+      const wmX = Math.round((W - wmW) / 2);
+      ctx.drawImage(logoImg, wmX, 58, wmW, wmH);
     } else {
-      drawRoundRect(ctx, padX, 88, 92, 92, 24);
-      ctx.fillStyle = pal.brand;
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = `800 42px ${fontDisplay}`;
-      ctx.fillText('СБ', padX + 18, 150);
+      ctx.fillStyle = pal.ink;
+      ctx.font = `800 54px ${fontDisplay}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('Сытый Бэг', W / 2, 134);
     }
 
-    ctx.fillStyle = pal.ink;
-    ctx.font = `800 44px ${fontDisplay}`;
-    ctx.fillText('Сытый Бэг', padX + 114, 134);
-
+    ctx.textAlign = 'center';
     ctx.fillStyle = pal.muted;
     ctx.font = `700 26px ${fontBody}`;
     const cycleMeta = `Цикл ${state.weekNumber} · ${summary.periodMeta.short} · ${summary.store.name}`;
-    ctx.fillText(cycleMeta.slice(0, 42), padX + 114, 174);
+    ctx.fillText(cycleMeta.slice(0, 48), W / 2, 198);
+    ctx.restore();
 
     if (mode === 'summary') {
       // === РЕЖИМ 1: ИТОГИ НЕДЕЛИ ===

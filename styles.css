@@ -13403,7 +13403,7 @@ html.theme-dark .sc-messenger-btn.tg { color: #38BDF8; }
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 24px);
-  padding-bottom: 86px;
+  padding-bottom: calc(124px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)));
   font-family: 'Rubik', var(--font-body);
 }
 
