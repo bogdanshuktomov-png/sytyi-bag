@@ -4488,19 +4488,21 @@
                       <img src="${photo}" alt="${escapeHtml(r.name)}" loading="eager" decoding="async" />
                       ${log.eaten ? '<span class="diary-meal-thumb-check" aria-hidden="true">✓</span>' : ''}
                     </div>
-                    <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
-                      <div class="diary-meal-meta">
-                        <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
-                        <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
+                    <div class="diary-meal-right">
+                      <div class="diary-meal-info" data-open-recipe="${r.id}" data-day-idx="${day.dayIndex}" data-meal-key="${mealKey}" style="cursor:pointer;">
+                        <div class="diary-meal-meta">
+                          <span class="diary-meal-type">${escapeHtml(entry.extraMealLabel || window.RationEngine.getMealLabel(mealKey))}</span>
+                          <span class="diary-meal-portion tabular">${log.eaten ? `Съедено ${eatenGrams} г` : `~${cInfo.portionCookedG} г`}</span>
+                        </div>
+                        <div class="diary-meal-name">${escapeHtml(r.name)}</div>
+                        <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
                       </div>
-                      <div class="diary-meal-name">${escapeHtml(r.name)}</div>
-                      <div class="diary-meal-macros tabular">${macroPills(kcal, p, f, c)}</div>
-                    </div>
-                    <div class="diary-meal-actions-col">
-                      <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-diary-ymd="${activeYmd}" data-default-grams="${cInfo.portionCookedG}">
-                        ${log.eaten ? '✓ Съел' : '○ Съел'}
-                      </button>
-                      <button type="button" class="suggest-chip diary-add-food-btn" data-add-extra-to-meal="${mealKey}" data-diary-ymd="${activeYmd}">+ Добавить еду</button>
+                      <div class="diary-meal-actions-col">
+                        <button type="button" class="suggest-chip diary-add-food-btn" data-add-extra-to-meal="${mealKey}" data-diary-ymd="${activeYmd}">+ Добавить еду</button>
+                        <button type="button" class="eaten-toggle-btn diary-eaten-btn ${log.eaten ? 'active' : ''}" data-toggle-eaten="${mealKey}" data-day-idx="${day.dayIndex}" data-diary-ymd="${activeYmd}" data-default-grams="${cInfo.portionCookedG}">
+                          ${log.eaten ? '✓ Съел' : '○ Съел'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   ${renderMealExtrasBlock(mealExtras, mealKey)}

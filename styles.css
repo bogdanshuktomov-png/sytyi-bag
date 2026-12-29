@@ -11895,3 +11895,81 @@ html.theme-dark .meal-card {
   font-size: 13.5px;
   color: var(--ink-muted);
 }
+
+/* ===== Дневник: «Отметь съеденное» — фото на всю высоту плашки, справа ровно текст + кнопки ===== */
+.diary-meal-card {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.diary-meal-top {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+}
+
+.diary-meal-thumb {
+  position: relative;
+  width: 104px;
+  height: auto;
+  min-height: 96px;
+  align-self: stretch;
+  border-radius: 0;
+  border: none;
+  border-right: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.diary-meal-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.diary-meal-right {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.diary-meal-right .diary-meal-info {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.diary-meal-right .diary-meal-actions-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  margin-left: 0;
+}
+
+.diary-meal-right .diary-eaten-btn,
+.diary-meal-right .diary-add-food-btn {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 12px;
+  justify-content: center;
+  text-align: center;
+}
+
+.diary-meal-card > details[data-diary-extras-key] {
+  margin-top: 0 !important;
+  padding: 8px 11px 10px !important;
+}
+
+.diary-meal-card .diary-meal-controls-bar {
+  padding: 8px 11px 10px;
+}
