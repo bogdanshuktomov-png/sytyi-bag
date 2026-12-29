@@ -4572,7 +4572,7 @@
       ${(() => {
         const myCnt = Array.isArray(state.customRecipes) ? state.customRecipes.length : 0;
         return `
-          <div style="margin-bottom:12px;">
+          <div style="margin:12px 0;">
             <button type="button" id="btn-diary-my-recipes" class="menu-cr-card-btn" style="width:100%; justify-content:center;">
               <img class="menu-cr-card-icon" src="icon_my_recipes.png" alt="" decoding="async" />
               <span class="menu-cr-card-label">Добавить из «Моих рецептов»${myCnt > 0 ? ` <span class="menu-cr-count">${myCnt}</span>` : ''}</span>
@@ -4744,8 +4744,12 @@
                       </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
-                      <div class="tabular" style="font-weight:800; font-size:14.5px; white-space:nowrap;">${window.RationEngine.formatRub(item.price)}</div>
                       <button type="button" class="store-sub-btn ${subOpen ? 'active' : ''}" data-store-sub-toggle="${item.id}" title="Нет в магазине - чем заменить">⇄ Нет?</button>
+                      <button type="button" class="shop-price tabular" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену" style="background:none; border:none; padding:4px 2px; cursor:pointer; font-weight:800; font-size:14.5px; color:inherit; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
+                        ${(item.price === 0 && item.boughtQty > 0)
+                          ? `<span style="color:var(--brand); font-size:12.5px;">+ цена</span><span style="display:inline-flex; opacity:0.75;">${window.Visuals.icon('edit', 12)}</span>`
+                          : `<span style="${item.hasCustomPrice ? 'color:var(--brand-hover);' : ''}">${window.RationEngine.formatRub(item.price)}</span><span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>`}
+                      </button>
                     </div>
                   </div>
                   ${subOpen ? `
@@ -4766,15 +4770,21 @@
           <details class="store-bought-box">
             <summary>✓ В тележке (${boughtInStore.length})</summary>
             <div style="margin-top:8px;">
-              ${boughtInStore.map(item => `
+              ${boughtInStore.map(item => {
+                const buyLabel = item.packsCount ? `${item.packsCount} × ${item.packLabel}` : window.RationEngine.formatQty(item.boughtQty, item.unit);
+                return `
                 <div class="shop-item owned" data-toggle-owned="${item.id}">
                   <div class="shop-item-left">
                     <div class="check-box" style="background:var(--brand); border-color:var(--brand);">${window.Visuals.icon('check', 13)}</div>
                     <span style="font-weight:700; font-size:14px;">${item.name}</span>
                   </div>
-                  <div class="tabular" style="font-size:13px; color:var(--ink-muted);">${window.RationEngine.formatRub(item.price)}</div>
+                  <button type="button" class="shop-price tabular" data-edit-price="${item.id}" data-bought-qty="${item.boughtQty}" data-cur-price="${item.price}" data-buy-label="${escapeHtml(buyLabel)}" title="Нажми, чтобы вбить свою цену" style="background:none; border:none; padding:4px 2px; cursor:pointer; font-size:13px; color:var(--ink-muted); white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
+                    <span style="${item.hasCustomPrice ? 'color:var(--brand-hover); font-weight:700;' : ''}">${window.RationEngine.formatRub(item.price)}</span>
+                    <span style="display:inline-flex; opacity:0.55;">${item.hasCustomPrice ? window.Visuals.icon('check', 11) : window.Visuals.icon('edit', 11)}</span>
+                  </button>
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           </details>
         ` : ''}
