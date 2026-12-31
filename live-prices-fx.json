@@ -1,14 +1,14 @@
 {
   "source": "open.er-api.com",
-  "updatedAt": 1798123076516,
+  "updatedAt": 1798729395825,
   "ratesPerRub": {
-    "RSD": 1.335103,
-    "EUR": 0.011348,
-    "USD": 0.012113
+    "RSD": 1.345095,
+    "EUR": 0.011339,
+    "USD": 0.012043
   },
   "scaleMultipliers": {
-    "rs": 1.161,
-    "me": 1.1699,
-    "us": 1.1536
+    "rs": 1.1696,
+    "me": 1.169,
+    "us": 1.147
   }
 }
